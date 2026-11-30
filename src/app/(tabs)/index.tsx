@@ -2,10 +2,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { FlatList, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useFocusEffect } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { colors, radius, currency } from "../../theme/theme";
-import { fonts, type } from "../../theme/fonts";
+import { type } from "../../theme/fonts";
 import {
   getRecentTransactions,
   getMonthlyTotals,
@@ -13,7 +12,6 @@ import {
 } from "../../db/transactions";
 
 export default function HomeScreen() {
-  const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ refresh?: string }>();
 
   const [totals, setTotals] = useState({ income: 0, expense: 0, balance: 0 });

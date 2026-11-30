@@ -3,13 +3,9 @@ import { Ionicons } from "@expo/vector-icons";
 import { View } from "react-native";
 import FloatingTabBar from "../../components/FloatingTabBar";
 
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-
 import { colors } from "../../theme/theme";
-import { fonts } from "../../theme/fonts";
 
 export default function TabsLayout() {
-  const insets = useSafeAreaInsets();
   return (
     <Tabs
       screenOptions={{ headerShown: false }}

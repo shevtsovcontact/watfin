@@ -1,7 +1,7 @@
 // theme/styles.ts
 import { StyleSheet } from "react-native";
 import { colors, radius } from "./theme";
-import { type, fonts } from "../theme/fonts";
+import { fonts } from "../theme/fonts";
 
 export const card = StyleSheet.create({
   container: {

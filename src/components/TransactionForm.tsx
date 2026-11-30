@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Pressable,
   ScrollView,
@@ -27,13 +27,6 @@ type Props = {
   submitLabel?: string;
   focusTrigger?: number;
   onSave: (values: TransactionFormValues) => Promise<void>;
-};
-
-const todayLocal = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
-    d.getDate(),
-  ).padStart(2, "0")}`;
 };
 
 const parseLocalDate = (ymd: string) => {
