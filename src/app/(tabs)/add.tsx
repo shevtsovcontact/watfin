@@ -1,7 +1,7 @@
 // app/(tabs)/add.tsx
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 
 import { colors } from "../../theme/theme";
 import { type as typeStyles } from "../../theme/fonts";
@@ -9,18 +9,27 @@ import { addTransaction } from "../../db/transactions";
 import TransactionForm from "../../components/TransactionForm";
 
 export default function AddScreen() {
-  // ключ для принудительного ремоунта формы после сохранения
   const [formKey, setFormKey] = useState(0);
+  const [focusTrigger, setFocusTrigger] = useState(0);
+
+  // при каждом возврате на экран увеличиваем счётчик —
+  // TransactionForm перезагрузит категории, но не сбросит поля
+  useFocusEffect(
+    useCallback(() => {
+      setFocusTrigger((k) => k + 1);
+    }, []),
+  );
 
   return (
     <View style={styles.container}>
       <Text style={styles.title}>Операции</Text>
       <TransactionForm
         key={formKey}
+        focusTrigger={focusTrigger}
         submitLabel="Сохранить"
         onSave={async (values) => {
           await addTransaction(values);
-          setFormKey((k) => k + 1); // сбрасываем поля
+          setFormKey((k) => k + 1);
           router.replace({
             pathname: "/(tabs)",
             params: { refresh: Date.now().toString() },

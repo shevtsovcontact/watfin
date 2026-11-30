@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Pressable,
   ScrollView,
@@ -25,6 +25,7 @@ export type TransactionFormValues = {
 type Props = {
   initialValues?: Partial<TransactionFormValues>;
   submitLabel?: string;
+  focusTrigger?: number;
   onSave: (values: TransactionFormValues) => Promise<void>;
 };
 
@@ -48,6 +49,7 @@ const toLocalYmd = (date: Date) =>
 export default function TransactionForm({
   initialValues,
   submitLabel = "Сохранить",
+  focusTrigger = 0,
   onSave,
 }: Props) {
   const [txType, setTxType] = useState<TxType>(
@@ -68,14 +70,18 @@ export default function TransactionForm({
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    let alive = true;
     getCategories(txType).then((rows) => {
+      if (!alive) return;
       setCategories(rows);
-      // оставляем выбранную категорию, если она есть в этом типе; иначе сбрасываем
       setCategoryId((prev) =>
         prev !== null && rows.some((r) => r.id === prev) ? prev : null,
       );
     });
-  }, [txType]);
+    return () => {
+      alive = false;
+    };
+  }, [txType, focusTrigger]);
 
   const parsedAmount = useMemo(
     () => Number(amount.replace(",", ".")),

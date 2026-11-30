@@ -86,3 +86,17 @@ export async function seedDefaultCategories(db: SQLiteDatabase) {
     "INSERT OR REPLACE INTO app_meta (key, value) VALUES ('seeded', '1')",
   );
 }
+
+export async function updateCategory(
+  id: number,
+  patch: { name: string; emoji: string },
+) {
+  const name = patch.name.trim();
+  if (!name) throw new Error("Category name cannot be empty");
+  const db = await getDb();
+  await db.runAsync("UPDATE categories SET name = ?, emoji = ? WHERE id = ?", [
+    name,
+    patch.emoji,
+    id,
+  ]);
+}
