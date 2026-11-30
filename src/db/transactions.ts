@@ -109,3 +109,31 @@ export async function deleteTransaction(id: number) {
   const db = await getDb();
   await db.runAsync("DELETE FROM transactions WHERE id = ?", [id]);
 }
+
+export interface CategoryStat {
+  categoryId: number | null;
+  categoryName: string | null;
+  categoryEmoji: string | null;
+  categoryColor: string | null;
+  total: number;
+}
+
+export async function getCategoryStats(
+  month: string,
+  type: TxType = "expense",
+): Promise<CategoryStat[]> {
+  const db = await getDb();
+  return db.getAllAsync<CategoryStat>(
+    `SELECT t.category_id AS categoryId,
+            c.name  AS categoryName,
+            c.emoji AS categoryEmoji,
+            c.color AS categoryColor,
+            SUM(t.amount) AS total
+     FROM transactions t
+     LEFT JOIN categories c ON c.id = t.category_id
+     WHERE t.type = ? AND t.date LIKE ? || '%'
+     GROUP BY t.category_id
+     ORDER BY total DESC`,
+    [type, month],
+  );
+}

@@ -17,6 +17,7 @@ import {
 } from "../../db/transactions";
 import TransactionItem from "../../components/TransactionItem";
 import ConfirmDialog from "../../components/ConfirmDialog";
+import HistoryStats from "../../components/HistoryStats";
 
 const monthKey = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -43,8 +44,11 @@ const formatDateLabel = (ymd: string) => {
   });
 };
 
+type HistoryTab = "operations" | "stats";
+
 export default function HistoryScreen() {
   const router = useRouter();
+  const [tab, setTab] = useState<HistoryTab>("operations");
   const [month, setMonth] = useState(monthKey(new Date()));
   const [txs, setTxs] = useState<TransactionWithCategory[]>([]);
   const [toDelete, setToDelete] = useState<TransactionWithCategory | null>(
@@ -84,7 +88,34 @@ export default function HistoryScreen() {
     <View style={styles.container}>
       <Text style={styles.title}>История</Text>
 
-      {/* Переключатель месяца */}
+      {/* Под-табы */}
+      <View style={styles.tabsRow}>
+        <TouchableOpacity
+          style={[styles.tab, tab === "operations" && styles.tabActive]}
+          onPress={() => setTab("operations")}
+        >
+          <Text
+            style={[
+              styles.tabText,
+              tab === "operations" && styles.tabTextActive,
+            ]}
+          >
+            Операции
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.tab, tab === "stats" && styles.tabActive]}
+          onPress={() => setTab("stats")}
+        >
+          <Text
+            style={[styles.tabText, tab === "stats" && styles.tabTextActive]}
+          >
+            Статистика
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Переключатель месяца (общий для обеих вкладок) */}
       <View style={styles.monthRow}>
         <TouchableOpacity
           style={styles.monthBtn}
@@ -101,32 +132,36 @@ export default function HistoryScreen() {
         </TouchableOpacity>
       </View>
 
-      <SectionList
-        sections={sections}
-        keyExtractor={(item) => String(item.id)}
-        renderSectionHeader={({ section }) => (
-          <Text style={styles.sectionHeader}>
-            {formatDateLabel(section.title)}
-          </Text>
-        )}
-        renderItem={({ item }) => (
-          <TransactionItem
-            tx={item}
-            onPress={() =>
-              router.push({
-                pathname: "/edit/[id]",
-                params: { id: String(item.id) },
-              })
-            }
-            onLongPress={() => setToDelete(item)}
-          />
-        )}
-        ListEmptyComponent={
-          <Text style={styles.empty}>За этот месяц операций нет</Text>
-        }
-        contentContainerStyle={styles.listContent}
-        stickySectionHeadersEnabled={false}
-      />
+      {tab === "operations" ? (
+        <SectionList
+          sections={sections}
+          keyExtractor={(item) => String(item.id)}
+          renderSectionHeader={({ section }) => (
+            <Text style={styles.sectionHeader}>
+              {formatDateLabel(section.title)}
+            </Text>
+          )}
+          renderItem={({ item }) => (
+            <TransactionItem
+              tx={item}
+              onPress={() =>
+                router.push({
+                  pathname: "/edit/[id]",
+                  params: { id: String(item.id) },
+                })
+              }
+              onLongPress={() => setToDelete(item)}
+            />
+          )}
+          ListEmptyComponent={
+            <Text style={styles.empty}>За этот месяц операций нет</Text>
+          }
+          contentContainerStyle={styles.listContent}
+          stickySectionHeadersEnabled={false}
+        />
+      ) : (
+        <HistoryStats month={month} />
+      )}
 
       <ConfirmDialog
         visible={toDelete !== null}
@@ -152,6 +187,24 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     paddingHorizontal: 16,
   },
+
+  tabsRow: {
+    flexDirection: "row",
+    gap: 8,
+    paddingHorizontal: 16,
+    marginBottom: 12,
+  },
+  tab: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: radius.m,
+    alignItems: "center",
+    backgroundColor: colors.surface,
+  },
+  tabActive: { backgroundColor: colors.goldBright },
+  tabText: { ...typeStyles.body, color: colors.textMuted, fontWeight: "600" },
+  tabTextActive: { color: colors.background },
+
   monthRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -177,6 +230,7 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     textTransform: "capitalize",
   },
+
   sectionHeader: {
     ...typeStyles.caption,
     color: colors.textSecondary,
