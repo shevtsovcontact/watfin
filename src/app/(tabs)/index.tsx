@@ -6,8 +6,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { colors, radius, currency } from "../../theme/theme";
 import { fonts, type } from "../../theme/fonts";
-import { getMonthlyTotals } from "../../db/transactions";
-import { getRecentTransactions, type Transaction } from "../../db/transactions";
+import {
+  getRecentTransactions,
+  getMonthlyTotals,
+  type Transaction,
+} from "../../db/transactions";
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
@@ -59,6 +62,7 @@ export default function HomeScreen() {
       {/* Последние операции */}
       <Text style={styles.sectionTitle}>Последние операции</Text>
       <FlatList
+        style={{ flex: 1 }}
         data={recent}
         keyExtractor={(item) => String(item.id)}
         renderItem={({ item }) => (
@@ -70,7 +74,7 @@ export default function HomeScreen() {
               }
             >
               {item.type === "income" ? "+" : "−"}
-              {fmt(item.amount)} ₽
+              {fmt(item.amount)} {currency}
             </Text>
           </View>
         )}

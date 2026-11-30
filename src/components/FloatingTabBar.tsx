@@ -1,5 +1,6 @@
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 import { colors } from "../theme/theme";
+import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 
 type TabBarIconFn = (p: {
   focused: boolean;
@@ -23,26 +24,23 @@ type FloatingTabBarProps = {
 export default function FloatingTabBar({
   state,
   descriptors,
-  emitter,
-  navigateToTab,
-}: FloatingTabBarProps) {
+  navigation,
+}: BottomTabBarProps) {
   return (
     <View style={styles.bar}>
       {state.routes.map((route, index) => {
         const { options } = descriptors[route.key];
         const focused = state.index === index;
-
         const onPress = () => {
-          const event = emitter.emit({
+          const event = navigation.emit({
             type: "tabPress",
             target: route.key,
             canPreventDefault: true,
           });
           if (!focused && !event.defaultPrevented) {
-            navigateToTab(route.key);
+            navigation.navigate(route.name, route.params);
           }
         };
-
         return (
           <TouchableOpacity
             key={route.key}

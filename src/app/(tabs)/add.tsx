@@ -43,7 +43,7 @@ export default function AddScreen() {
 
   const save = async () => {
     if (!canSave || categoryId === null) return;
-    const ymd = date.toISOString().slice(0, 10); // 'YYYY-MM-DD'
+    const ymd = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
     await addTransaction({
       amount: parsedAmount,
       type: txType,
@@ -52,7 +52,7 @@ export default function AddScreen() {
       date: ymd,
     });
     router.replace({
-      pathname: "/tabs",
+      pathname: "/(tabs)",
       params: { refresh: Date.now().toString() },
     });
   };
