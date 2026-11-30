@@ -1,21 +1,30 @@
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 import { colors } from "../theme/theme";
-import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 
-type TabBarIconFn = (p: {
-  focused: boolean;
-  color: string;
-  size: number;
-}) => React.ReactNode;
-
+// Expo Router SDK 58 передаёт в tabBar именно эти поля,
+// а не navigation из @react-navigation/bottom-tabs.
 type FloatingTabBarProps = {
-  state: { index: number; routes: { key: string }[] };
-  descriptors: Record<string, { options: { tabBarIcon?: TabBarIconFn } }>;
+  state: {
+    index: number;
+    routes: { key: string; name: string }[];
+  };
+  descriptors: Record<
+    string,
+    {
+      options: {
+        tabBarIcon?: (props: {
+          focused: boolean;
+          color: string;
+          size: number;
+        }) => React.ReactNode;
+      };
+    }
+  >;
   emitter: {
     emit: (event: {
       type: "tabPress";
       target: string;
-      canPreventDefault: boolean;
+      canPreventDefault: true;
     }) => { defaultPrevented: boolean };
   };
   navigateToTab: (routeKey: string) => void;
@@ -24,23 +33,26 @@ type FloatingTabBarProps = {
 export default function FloatingTabBar({
   state,
   descriptors,
-  navigation,
-}: BottomTabBarProps) {
+  emitter,
+  navigateToTab,
+}: FloatingTabBarProps) {
   return (
     <View style={styles.bar}>
       {state.routes.map((route, index) => {
-        const { options } = descriptors[route.key];
+        const options = descriptors[route.key]?.options ?? {};
         const focused = state.index === index;
+
         const onPress = () => {
-          const event = navigation.emit({
+          const event = emitter.emit({
             type: "tabPress",
             target: route.key,
             canPreventDefault: true,
           });
           if (!focused && !event.defaultPrevented) {
-            navigation.navigate(route.name, route.params);
+            navigateToTab(route.key);
           }
         };
+
         return (
           <TouchableOpacity
             key={route.key}

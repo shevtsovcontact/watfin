@@ -1,0 +1,84 @@
+import { useEffect, useState } from "react";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { router, useLocalSearchParams } from "expo-router";
+
+import { colors } from "../../theme/theme";
+import { type as typeStyles } from "../../theme/fonts";
+import {
+  getTransactionById,
+  updateTransaction,
+  type TransactionWithCategory,
+} from "../../db/transactions";
+import TransactionForm from "../../components/TransactionForm";
+
+export default function EditScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const txId = Number(id);
+  const [tx, setTx] = useState<TransactionWithCategory | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!Number.isFinite(txId)) {
+      setError("Некорректный id");
+      return;
+    }
+    getTransactionById(txId)
+      .then((row) => {
+        if (!row) setError("Операция не найдена");
+        else setTx(row);
+      })
+      .catch((e) => setError(String(e)));
+  }, [txId]);
+
+  if (error) {
+    return (
+      <View style={styles.centered}>
+        <Text style={styles.error}>{error}</Text>
+      </View>
+    );
+  }
+  if (!tx) {
+    return (
+      <View style={styles.centered}>
+        <ActivityIndicator color={colors.goldBright} />
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.container}>
+      <Text style={styles.title}>Редактировать</Text>
+      <TransactionForm
+        submitLabel="Сохранить"
+        initialValues={{
+          amount: tx.amount,
+          type: tx.type,
+          categoryId: tx.categoryId ?? undefined,
+          note: tx.note ?? "",
+          date: tx.date,
+        }}
+        onSave={async (values) => {
+          await updateTransaction(tx.id, values);
+          router.back();
+        }}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.background },
+  title: {
+    ...typeStyles.h1,
+    color: colors.textPrimary,
+    marginBottom: 16,
+    paddingHorizontal: 16,
+  },
+  centered: {
+    flex: 1,
+    backgroundColor: colors.background,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  error: { ...typeStyles.body, color: colors.expense },
+});

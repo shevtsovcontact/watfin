@@ -47,3 +47,65 @@ export async function getRecentTransactions(limit = 10) {
     [limit],
   );
 }
+
+export interface TransactionWithCategory extends Transaction {
+  categoryName: string | null;
+  categoryEmoji: string | null;
+  categoryColor: string | null;
+}
+
+export async function getTransactionsByMonth(
+  month: string,
+): Promise<TransactionWithCategory[]> {
+  const db = await getDb();
+  return db.getAllAsync<TransactionWithCategory>(
+    `SELECT t.id, t.amount, t.type, t.category_id AS categoryId, t.note, t.date,
+            c.name  AS categoryName,
+            c.emoji AS categoryEmoji,
+            c.color AS categoryColor
+     FROM transactions t
+     LEFT JOIN categories c ON c.id = t.category_id
+     WHERE t.date LIKE ? || '%'
+     ORDER BY t.date DESC, t.id DESC`,
+    [month],
+  );
+}
+
+export async function getTransactionById(
+  id: number,
+): Promise<TransactionWithCategory | null> {
+  const db = await getDb();
+  return db.getFirstAsync<TransactionWithCategory>(
+    `SELECT t.id, t.amount, t.type, t.category_id AS categoryId, t.note, t.date,
+            c.name  AS categoryName,
+            c.emoji AS categoryEmoji,
+            c.color AS categoryColor
+     FROM transactions t
+     LEFT JOIN categories c ON c.id = t.category_id
+     WHERE t.id = ?`,
+    [id],
+  );
+}
+
+export async function updateTransaction(
+  id: number,
+  tx: Omit<Transaction, "id">,
+) {
+  const db = await getDb();
+  await db.runAsync(
+    `UPDATE transactions
+     SET amount = ?, type = ?, category_id = ?, note = ?, date = ?
+     WHERE id = ?`,
+    tx.amount,
+    tx.type,
+    tx.categoryId,
+    tx.note,
+    tx.date,
+    id,
+  );
+}
+
+export async function deleteTransaction(id: number) {
+  const db = await getDb();
+  await db.runAsync("DELETE FROM transactions WHERE id = ?", [id]);
+}
