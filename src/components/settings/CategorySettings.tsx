@@ -37,6 +37,8 @@ const CATEGORY_COLORS = [
   "#64748B",
 ];
 
+const DEFAULT_COLOR = "#64748B";
+
 const defaultEmoji =
   DEFAULT_CATEGORIES.find((c) => c.type === "income" && c.name === "Прочее")
     ?.emoji ?? "😀";
@@ -52,12 +54,14 @@ export default function CategorySettings() {
   const [newName, setNewName] = useState("");
   const [newCatType, setNewCatType] = useState<CategoryType>("expense");
   const [newEmoji, setNewEmoji] = useState(defaultEmoji);
+  const [newColor, setNewColor] = useState<string>(DEFAULT_COLOR);
   const [saving, setSaving] = useState(false);
 
   // ---- редактирование ----
   const [editing, setEditing] = useState<Category | null>(null);
   const [editName, setEditName] = useState("");
   const [editEmoji, setEditEmoji] = useState(defaultEmoji);
+  const [editColor, setEditColor] = useState<string>(DEFAULT_COLOR);
   const [editSaving, setEditSaving] = useState(false);
 
   // ---- общий пикер эмодзи ----
@@ -87,10 +91,9 @@ export default function CategorySettings() {
     if (!name || saving) return;
     setSaving(true);
     try {
-      const color =
-        CATEGORY_COLORS[Math.floor(Math.random() * CATEGORY_COLORS.length)];
-      await addCategory(name, newCatType, newEmoji, color);
+      await addCategory(name, newCatType, newEmoji, newColor);
       setNewName("");
+      setNewColor(DEFAULT_COLOR);
       setNewEmoji(defaultEmoji);
       setFormOpen(false);
       await loadCategories();
@@ -105,6 +108,7 @@ export default function CategorySettings() {
     setEditing(category);
     setEditName(category.name);
     setEditEmoji(category.emoji || defaultEmoji);
+    setEditColor(category.color ?? DEFAULT_COLOR);
   };
 
   const handleUpdate = async () => {
@@ -113,7 +117,11 @@ export default function CategorySettings() {
     if (!name) return;
     setEditSaving(true);
     try {
-      await updateCategory(editing.id, { name, emoji: editEmoji });
+      await updateCategory(editing.id, {
+        name: editName.trim(),
+        emoji: editEmoji,
+        color: editColor,
+      });
       setEditing(null);
       await loadCategories();
     } finally {
@@ -215,7 +223,7 @@ export default function CategorySettings() {
 
             <View style={styles.emojiNameRow}>
               <TouchableOpacity
-                style={styles.emojiButton}
+                style={[styles.emojiButton, { backgroundColor: newColor }]}
                 onPress={() => setPickerTarget("add")}
               >
                 <Text style={styles.emojiButtonText}>{newEmoji}</Text>
@@ -230,7 +238,20 @@ export default function CategorySettings() {
                 onSubmitEditing={handleAdd}
               />
             </View>
-
+            <Text style={styles.paletteLabel}>Цвет</Text>
+            <View style={styles.palette}>
+              {CATEGORY_COLORS.map((c) => (
+                <TouchableOpacity
+                  key={c}
+                  style={[
+                    styles.colorSwatch,
+                    { backgroundColor: c },
+                    editColor === c && styles.colorSwatchActive,
+                  ]}
+                  onPress={() => setEditColor(c)}
+                />
+              ))}
+            </View>
             <View style={styles.formActions}>
               <TouchableOpacity
                 style={styles.cancelButton}
@@ -298,7 +319,7 @@ export default function CategorySettings() {
 
             <View style={styles.emojiNameRow}>
               <TouchableOpacity
-                style={styles.emojiButton}
+                style={[styles.emojiButton, { backgroundColor: editColor }]}
                 onPress={() => setPickerTarget("edit")}
               >
                 <Text style={styles.emojiButtonText}>{editEmoji}</Text>
@@ -313,7 +334,22 @@ export default function CategorySettings() {
                 onSubmitEditing={handleUpdate}
               />
             </View>
-
+            <Text style={styles.paletteLabel}>Цвет</Text>
+            <View style={styles.palette}>
+              {CATEGORY_COLORS.map((c) => (
+                <TouchableOpacity
+                  key={c}
+                  style={[
+                    styles.colorSwatch,
+                    { backgroundColor: c },
+                    editColor === c && styles.colorSwatchActive,
+                  ]}
+                  onPress={() => setEditColor(c)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Цвет ${c}`}
+                />
+              ))}
+            </View>
             <View style={styles.formActions}>
               <TouchableOpacity
                 style={styles.cancelButton}
@@ -566,5 +602,26 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     marginBottom: 16,
     textAlign: "center",
+  },
+  paletteLabel: {
+    ...typeStyles.caption,
+    color: colors.textSecondary,
+    marginBottom: 8,
+  },
+  palette: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginBottom: 16,
+  },
+  colorSwatch: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: "transparent",
+  },
+  colorSwatchActive: {
+    borderColor: colors.textPrimary,
   },
 });

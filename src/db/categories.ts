@@ -89,14 +89,13 @@ export async function seedDefaultCategories(db: SQLiteDatabase) {
 
 export async function updateCategory(
   id: number,
-  patch: { name: string; emoji: string },
+  patch: { name: string; emoji: string; color: string },
 ) {
   const name = patch.name.trim();
   if (!name) throw new Error("Category name cannot be empty");
   const db = await getDb();
-  await db.runAsync("UPDATE categories SET name = ?, emoji = ? WHERE id = ?", [
-    name,
-    patch.emoji,
-    id,
-  ]);
+  await db.runAsync(
+    "UPDATE categories SET name = ?, emoji = ?, color = ? WHERE id = ?",
+    [name, patch.emoji, patch.color, id],
+  );
 }
