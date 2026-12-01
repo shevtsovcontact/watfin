@@ -3,6 +3,7 @@ import {
   SectionList,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -52,6 +53,7 @@ export default function HistoryScreen() {
   const router = useRouter();
   const [tab, setTab] = useState<HistoryTab>("operations");
   const [filter, setFilter] = useState<TxFilter>("all");
+  const [query, setQuery] = useState("");
   const [month, setMonth] = useState(monthKey(new Date()));
   const [txs, setTxs] = useState<TransactionWithCategory[]>([]);
   const [toDelete, setToDelete] = useState<TransactionWithCategory | null>(
@@ -72,11 +74,17 @@ export default function HistoryScreen() {
     }, [load]),
   );
 
-  // фильтрация по типу (клиентская, данные месяца уже загружены)
-  const filteredTxs = useMemo(
-    () => (filter === "all" ? txs : txs.filter((t) => t.type === filter)),
-    [txs, filter],
-  );
+  // фильтр по типу + поиск по заметке и названию категории
+  const filteredTxs = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return txs.filter((t) => {
+      if (filter !== "all" && t.type !== filter) return false;
+      if (!q) return true;
+      const inNote = t.note?.toLowerCase().includes(q) ?? false;
+      const inCategory = t.categoryName?.toLowerCase().includes(q) ?? false;
+      return inNote || inCategory;
+    });
+  }, [txs, filter, query]);
 
   const sections = useMemo(() => {
     const groups: Record<string, TransactionWithCategory[]> = {};
@@ -93,8 +101,10 @@ export default function HistoryScreen() {
     await load();
   };
 
-  const emptyText =
-    filter === "all"
+  const hasQuery = query.trim().length > 0;
+  const emptyText = hasQuery
+    ? "Ничего не найдено"
+    : filter === "all"
       ? "За этот месяц операций нет"
       : filter === "expense"
         ? "За этот месяц расходов нет"
@@ -131,7 +141,7 @@ export default function HistoryScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* Переключатель месяца (общий) */}
+      {/* Переключатель месяца */}
       <View style={styles.monthRow}>
         <TouchableOpacity
           style={styles.monthBtn}
@@ -148,27 +158,51 @@ export default function HistoryScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* Фильтр типа — только во вкладке операций */}
       {tab === "operations" && (
-        <View style={styles.filterRow}>
-          <FilterChip
-            label="Все"
-            active={filter === "all"}
-            onPress={() => setFilter("all")}
-          />
-          <FilterChip
-            label="Расходы"
-            active={filter === "expense"}
-            activeColor={colors.expense}
-            onPress={() => setFilter("expense")}
-          />
-          <FilterChip
-            label="Доходы"
-            active={filter === "income"}
-            activeColor={colors.income}
-            onPress={() => setFilter("income")}
-          />
-        </View>
+        <>
+          {/* Поиск */}
+          <View style={styles.searchRow}>
+            <TextInput
+              style={styles.searchInput}
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Поиск по заметке или категории"
+              placeholderTextColor={colors.textMuted}
+              autoCorrect={false}
+              returnKeyType="search"
+            />
+            {hasQuery && (
+              <TouchableOpacity
+                style={styles.clearBtn}
+                onPress={() => setQuery("")}
+                hitSlop={8}
+              >
+                <Text style={styles.clearText}>✕</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+
+          {/* Фильтр типа */}
+          <View style={styles.filterRow}>
+            <FilterChip
+              label="Все"
+              active={filter === "all"}
+              onPress={() => setFilter("all")}
+            />
+            <FilterChip
+              label="Расходы"
+              active={filter === "expense"}
+              activeColor={colors.expense}
+              onPress={() => setFilter("expense")}
+            />
+            <FilterChip
+              label="Доходы"
+              active={filter === "income"}
+              activeColor={colors.income}
+              onPress={() => setFilter("income")}
+            />
+          </View>
+        </>
       )}
 
       {tab === "operations" ? (
@@ -195,6 +229,7 @@ export default function HistoryScreen() {
           ListEmptyComponent={<Text style={styles.empty}>{emptyText}</Text>}
           contentContainerStyle={styles.listContent}
           stickySectionHeadersEnabled={false}
+          keyboardShouldPersistTaps="handled"
         />
       ) : (
         <HistoryStats month={month} />
@@ -296,6 +331,37 @@ const styles = StyleSheet.create({
     ...typeStyles.h2,
     color: colors.textPrimary,
     textTransform: "capitalize",
+  },
+
+  searchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    marginBottom: 8,
+  },
+  searchInput: {
+    flex: 1,
+    ...typeStyles.body,
+    color: colors.textPrimary,
+    backgroundColor: colors.surface,
+    borderRadius: radius.m,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    paddingRight: 36,
+  },
+  clearBtn: {
+    position: "absolute",
+    right: 26,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  clearText: {
+    ...typeStyles.caption,
+    color: colors.textMuted,
+    fontSize: 16,
   },
 
   filterRow: {
