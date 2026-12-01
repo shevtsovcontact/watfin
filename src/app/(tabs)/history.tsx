@@ -14,6 +14,7 @@ import {
   deleteTransaction,
   getTransactionsByMonth,
   type TransactionWithCategory,
+  type TxType,
 } from "../../db/transactions";
 import TransactionItem from "../../components/TransactionItem";
 import ConfirmDialog from "../../components/ConfirmDialog";
@@ -45,10 +46,12 @@ const formatDateLabel = (ymd: string) => {
 };
 
 type HistoryTab = "operations" | "stats";
+type TxFilter = "all" | TxType;
 
 export default function HistoryScreen() {
   const router = useRouter();
   const [tab, setTab] = useState<HistoryTab>("operations");
+  const [filter, setFilter] = useState<TxFilter>("all");
   const [month, setMonth] = useState(monthKey(new Date()));
   const [txs, setTxs] = useState<TransactionWithCategory[]>([]);
   const [toDelete, setToDelete] = useState<TransactionWithCategory | null>(
@@ -69,13 +72,19 @@ export default function HistoryScreen() {
     }, [load]),
   );
 
+  // фильтрация по типу (клиентская, данные месяца уже загружены)
+  const filteredTxs = useMemo(
+    () => (filter === "all" ? txs : txs.filter((t) => t.type === filter)),
+    [txs, filter],
+  );
+
   const sections = useMemo(() => {
     const groups: Record<string, TransactionWithCategory[]> = {};
-    for (const tx of txs) (groups[tx.date] ??= []).push(tx);
+    for (const tx of filteredTxs) (groups[tx.date] ??= []).push(tx);
     return Object.entries(groups)
       .sort(([a], [b]) => b.localeCompare(a))
       .map(([date, data]) => ({ title: date, data }));
-  }, [txs]);
+  }, [filteredTxs]);
 
   const confirmDelete = async () => {
     if (!toDelete) return;
@@ -83,6 +92,13 @@ export default function HistoryScreen() {
     setToDelete(null);
     await load();
   };
+
+  const emptyText =
+    filter === "all"
+      ? "За этот месяц операций нет"
+      : filter === "expense"
+        ? "За этот месяц расходов нет"
+        : "За этот месяц доходов нет";
 
   return (
     <View style={styles.container}>
@@ -115,7 +131,7 @@ export default function HistoryScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* Переключатель месяца (общий для обеих вкладок) */}
+      {/* Переключатель месяца (общий) */}
       <View style={styles.monthRow}>
         <TouchableOpacity
           style={styles.monthBtn}
@@ -131,6 +147,29 @@ export default function HistoryScreen() {
           <Text style={styles.monthArrow}>›</Text>
         </TouchableOpacity>
       </View>
+
+      {/* Фильтр типа — только во вкладке операций */}
+      {tab === "operations" && (
+        <View style={styles.filterRow}>
+          <FilterChip
+            label="Все"
+            active={filter === "all"}
+            onPress={() => setFilter("all")}
+          />
+          <FilterChip
+            label="Расходы"
+            active={filter === "expense"}
+            activeColor={colors.expense}
+            onPress={() => setFilter("expense")}
+          />
+          <FilterChip
+            label="Доходы"
+            active={filter === "income"}
+            activeColor={colors.income}
+            onPress={() => setFilter("income")}
+          />
+        </View>
+      )}
 
       {tab === "operations" ? (
         <SectionList
@@ -153,9 +192,7 @@ export default function HistoryScreen() {
               onLongPress={() => setToDelete(item)}
             />
           )}
-          ListEmptyComponent={
-            <Text style={styles.empty}>За этот месяц операций нет</Text>
-          }
+          ListEmptyComponent={<Text style={styles.empty}>{emptyText}</Text>}
           contentContainerStyle={styles.listContent}
           stickySectionHeadersEnabled={false}
         />
@@ -176,6 +213,36 @@ export default function HistoryScreen() {
         onCancel={() => setToDelete(null)}
       />
     </View>
+  );
+}
+
+function FilterChip({
+  label,
+  active,
+  activeColor,
+  onPress,
+}: {
+  label: string;
+  active: boolean;
+  activeColor?: string;
+  onPress: () => void;
+}) {
+  return (
+    <TouchableOpacity
+      style={[
+        styles.filterChip,
+        active && {
+          backgroundColor: activeColor ?? colors.goldBright,
+          borderColor: activeColor ?? colors.goldBright,
+        },
+      ]}
+      onPress={onPress}
+      activeOpacity={0.7}
+    >
+      <Text style={[styles.filterText, active && styles.filterTextActive]}>
+        {label}
+      </Text>
+    </TouchableOpacity>
   );
 }
 
@@ -229,6 +296,29 @@ const styles = StyleSheet.create({
     ...typeStyles.h2,
     color: colors.textPrimary,
     textTransform: "capitalize",
+  },
+
+  filterRow: {
+    flexDirection: "row",
+    gap: 8,
+    paddingHorizontal: 16,
+    marginBottom: 12,
+  },
+  filterChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  filterText: {
+    ...typeStyles.caption,
+    color: colors.textSecondary,
+    fontWeight: "600",
+  },
+  filterTextActive: {
+    color: colors.background,
   },
 
   sectionHeader: {

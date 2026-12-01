@@ -104,7 +104,6 @@ app_meta (key, value)   -- служебные флаги (например, си
 - В `index.tsx` / `history.tsx` дублируется загрузка: и `useEffect`, и `useFocusEffect`. Работает, но `useEffect` избыточен — можно оставить только `useFocusEffect`.
 - В `edit/[id].tsx` проверка `Number.isFinite(txId)` стоит внутри `useEffect` и делает `setState` синхронно — при включённом правиле `set-state-in-effect` это была бы ошибка. Сейчас правило выключено.
 - `src/theme/styles.ts` и `src/global.css` — не используются, кандидаты на удаление.
-- Валюта — `"Б"` в `theme.ts`, но в `index.tsx` ещё встречается жёсткий `₽` (проверить при следующей правке).
 
 ### Как воспроизвести окружение
 
