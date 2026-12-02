@@ -21,13 +21,13 @@
 - 📊 Статистика за месяц: разбивка по категориям с прогресс-барами и процентами, переключение расход/доход
 - 🏷️ Категории: дефолтный набор, добавление с эмодзи и цветом, редактирование (имя + эмодзи), удаление
 - 🌙 Тёмная тема
+- ☀️ Светлая тема
+- 🔍 Фильтры и поиск в истории
+- 🎨 Редактирование цвета категории
 
 ### В планах
 
-- ☀️ Светлая тема
-- 🔍 Фильтры и поиск в истории
 - 📤 Экспорт данных
-- 🎨 Редактирование цвета категории
 
 ## Запуск
 
@@ -98,6 +98,7 @@ app_meta (key, value)   -- служебные флаги (например, си
 - **Тема** — константы `colors` из `src/theme/theme.ts`, импортируются напрямую. `lightColors` и хуки `use-theme` / `use-color-scheme` — задел на светлую тему, пока не подключены.
 - **ESLint**: правило `react-hooks/set-state-in-effect` **отключено** в `eslint.config.js`. Оно ругается на загрузку данных в `useEffect`, что для этого проекта — нормальный паттерн. `expoConfig` в flat-конфиге **разворачивается через спред** (`...expoConfig`), иначе `TypeError: Unexpected array`.
 - **`patch-package`** обязателен в `devDependencies` — `postinstall` применяет патч для `react-native-emoji-selector`. Без него `npm install` падает с `sh: patch-package: not found`.
+- **Тема через `useTheme()`**. В компонентах: `const { colors } = useTheme();` и `const styles = useMemo(() => makeStyles(colors), [colors]);`. Стили — в функции `makeStyles(colors)` ниже компонента, не в `StyleSheet.create` на уровне модуля. Выбор темы хранится в `app_meta` через `src/db/settings.ts`. Прямой `import { colors } from ".../theme/theme"` — только в `_layout.tsx` и `FloatingTabBar` (последний всё же через `useTheme`).
 
 ### Известные шероховатости (не баги, можно улучшить)
 
