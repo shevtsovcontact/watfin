@@ -1,5 +1,8 @@
 import { useCallback, useMemo, useState } from "react";
 import {
+  Modal,
+  Pressable,
+  ScrollView,
   SectionList,
   StyleSheet,
   Text,
@@ -56,12 +59,17 @@ export default function HistoryScreen() {
 
   const [tab, setTab] = useState<HistoryTab>("operations");
   const [filter, setFilter] = useState<TxFilter>("all");
+  const [categoryFilter, setCategoryFilter] = useState<number | null>(null);
+  const [categoryPickerOpen, setCategoryPickerOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [month, setMonth] = useState(monthKey(new Date()));
   const [txs, setTxs] = useState<TransactionWithCategory[]>([]);
   const [toDelete, setToDelete] = useState<TransactionWithCategory | null>(
     null,
   );
+
+  const currentMonthKey = monthKey(new Date());
+  const isCurrentMonth = month === currentMonthKey;
 
   const load = useCallback(async () => {
     setTxs(await getTransactionsByMonth(month));
@@ -73,16 +81,43 @@ export default function HistoryScreen() {
     }, [load]),
   );
 
+  // Категории, которые реально есть в текущем месяце с учётом фильтра типа
+  const activeCategories = useMemo(() => {
+    const map = new Map<
+      number,
+      { id: number; name: string; emoji: string | null }
+    >();
+    for (const t of txs) {
+      if (filter !== "all" && t.type !== filter) continue;
+      if (t.categoryId === null) continue;
+      if (!map.has(t.categoryId)) {
+        map.set(t.categoryId, {
+          id: t.categoryId,
+          name: t.categoryName ?? "Без категории",
+          emoji: t.categoryEmoji,
+        });
+      }
+    }
+    return [...map.values()];
+  }, [txs, filter]);
+
+  const selectedCategory = useMemo(
+    () => activeCategories.find((c) => c.id === categoryFilter) ?? null,
+    [activeCategories, categoryFilter],
+  );
+
   const filteredTxs = useMemo(() => {
     const q = query.trim().toLowerCase();
     return txs.filter((t) => {
       if (filter !== "all" && t.type !== filter) return false;
+      if (categoryFilter !== null && t.categoryId !== categoryFilter)
+        return false;
       if (!q) return true;
       const inNote = t.note?.toLowerCase().includes(q) ?? false;
       const inCategory = t.categoryName?.toLowerCase().includes(q) ?? false;
       return inNote || inCategory;
     });
-  }, [txs, filter, query]);
+  }, [txs, filter, query, categoryFilter]);
 
   const sections = useMemo(() => {
     const groups: Record<string, TransactionWithCategory[]> = {};
@@ -99,14 +134,32 @@ export default function HistoryScreen() {
     await load();
   };
 
+  const handleSetTypeFilter = (f: TxFilter) => {
+    if (f === filter) return;
+    setFilter(f);
+    setCategoryFilter(null);
+  };
+
+  const changeMonth = (delta: number) => {
+    setMonth((k) => shiftMonth(k, delta));
+    setCategoryFilter(null);
+  };
+
+  const goToToday = () => {
+    setMonth(currentMonthKey);
+    setCategoryFilter(null);
+  };
+
   const hasQuery = query.trim().length > 0;
   const emptyText = hasQuery
     ? "Ничего не найдено"
-    : filter === "all"
-      ? "За этот месяц операций нет"
-      : filter === "expense"
-        ? "За этот месяц расходов нет"
-        : "За этот месяц доходов нет";
+    : categoryFilter !== null
+      ? "Нет операций по этой категории"
+      : filter === "all"
+        ? "За этот месяц операций нет"
+        : filter === "expense"
+          ? "За этот месяц расходов нет"
+          : "За этот месяц доходов нет";
 
   return (
     <View style={styles.container}>
@@ -141,14 +194,30 @@ export default function HistoryScreen() {
       <View style={styles.monthRow}>
         <TouchableOpacity
           style={styles.monthBtn}
-          onPress={() => setMonth((k) => shiftMonth(k, -1))}
+          onPress={() => changeMonth(-1)}
         >
           <Text style={styles.monthArrow}>‹</Text>
         </TouchableOpacity>
-        <Text style={styles.monthLabel}>{formatMonthLabel(month)}</Text>
+        <TouchableOpacity
+          style={styles.monthLabelWrap}
+          onPress={goToToday}
+          disabled={isCurrentMonth}
+        >
+          <Text
+            style={[
+              styles.monthLabel,
+              !isCurrentMonth && styles.monthLabelLink,
+            ]}
+          >
+            {formatMonthLabel(month)}
+          </Text>
+          {!isCurrentMonth && (
+            <Text style={styles.monthHint}>вернуться к текущему</Text>
+          )}
+        </TouchableOpacity>
         <TouchableOpacity
           style={styles.monthBtn}
-          onPress={() => setMonth((k) => shiftMonth(k, 1))}
+          onPress={() => changeMonth(1)}
         >
           <Text style={styles.monthArrow}>›</Text>
         </TouchableOpacity>
@@ -181,21 +250,63 @@ export default function HistoryScreen() {
             <FilterChip
               label="Все"
               active={filter === "all"}
-              onPress={() => setFilter("all")}
+              onPress={() => handleSetTypeFilter("all")}
             />
             <FilterChip
               label="Расходы"
               active={filter === "expense"}
               activeColor={colors.expense}
-              onPress={() => setFilter("expense")}
+              onPress={() => handleSetTypeFilter("expense")}
             />
             <FilterChip
               label="Доходы"
               active={filter === "income"}
               activeColor={colors.income}
-              onPress={() => setFilter("income")}
+              onPress={() => handleSetTypeFilter("income")}
             />
           </View>
+
+          {activeCategories.length > 0 && (
+            <View style={styles.categoryTriggerRow}>
+              <TouchableOpacity
+                style={[
+                  styles.categoryTrigger,
+                  categoryFilter !== null && styles.categoryTriggerActive,
+                ]}
+                onPress={() => setCategoryPickerOpen(true)}
+                activeOpacity={0.7}
+              >
+                <Text
+                  style={[
+                    styles.categoryTriggerText,
+                    categoryFilter !== null && styles.categoryTriggerTextActive,
+                  ]}
+                  numberOfLines={1}
+                >
+                  {selectedCategory
+                    ? `${selectedCategory.emoji ? `${selectedCategory.emoji} ` : ""}${selectedCategory.name}`
+                    : "Все категории"}
+                </Text>
+                <Text
+                  style={[
+                    styles.categoryTriggerChevron,
+                    categoryFilter !== null && styles.categoryTriggerTextActive,
+                  ]}
+                >
+                  ▾
+                </Text>
+              </TouchableOpacity>
+              {categoryFilter !== null && (
+                <TouchableOpacity
+                  style={styles.categoryClearBtn}
+                  onPress={() => setCategoryFilter(null)}
+                  hitSlop={8}
+                >
+                  <Text style={styles.clearText}>✕</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          )}
         </>
       )}
 
@@ -228,6 +339,71 @@ export default function HistoryScreen() {
       ) : (
         <HistoryStats month={month} />
       )}
+
+      {/* Модалка выбора категории */}
+      <Modal
+        visible={categoryPickerOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setCategoryPickerOpen(false)}
+      >
+        <View style={styles.pickerOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setCategoryPickerOpen(false)}
+          />
+          <View style={styles.pickerCard}>
+            <Text style={styles.pickerTitle}>Категория</Text>
+            <ScrollView
+              style={styles.pickerList}
+              keyboardShouldPersistTaps="handled"
+            >
+              <TouchableOpacity
+                style={[
+                  styles.pickerItem,
+                  categoryFilter === null && styles.pickerItemActive,
+                ]}
+                onPress={() => {
+                  setCategoryFilter(null);
+                  setCategoryPickerOpen(false);
+                }}
+              >
+                <Text
+                  style={[
+                    styles.pickerItemText,
+                    categoryFilter === null && styles.pickerItemTextActive,
+                  ]}
+                >
+                  Все категории
+                </Text>
+              </TouchableOpacity>
+              {activeCategories.map((c) => (
+                <TouchableOpacity
+                  key={c.id}
+                  style={[
+                    styles.pickerItem,
+                    categoryFilter === c.id && styles.pickerItemActive,
+                  ]}
+                  onPress={() => {
+                    setCategoryFilter(c.id);
+                    setCategoryPickerOpen(false);
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.pickerItemText,
+                      categoryFilter === c.id && styles.pickerItemTextActive,
+                    ]}
+                  >
+                    {c.emoji ? `${c.emoji} ` : ""}
+                    {c.name}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
 
       <ConfirmDialog
         visible={toDelete !== null}
@@ -328,10 +504,17 @@ const makeStyles = (colors: ThemeColors) =>
       color: colors.textPrimary,
       lineHeight: 22,
     },
+    monthLabelWrap: { alignItems: "center" },
     monthLabel: {
       ...typeStyles.h2,
       color: colors.textPrimary,
       textTransform: "capitalize",
+    },
+    monthLabelLink: { color: colors.gold },
+    monthHint: {
+      ...typeStyles.caption,
+      color: colors.textMuted,
+      marginTop: 2,
     },
 
     searchRow: {
@@ -369,7 +552,7 @@ const makeStyles = (colors: ThemeColors) =>
       flexDirection: "row",
       gap: 8,
       paddingHorizontal: 16,
-      marginBottom: 12,
+      marginBottom: 8,
     },
     filterChip: {
       paddingHorizontal: 14,
@@ -385,6 +568,87 @@ const makeStyles = (colors: ThemeColors) =>
       fontWeight: "600",
     },
     filterTextActive: { color: colors.onAccent },
+
+    categoryTriggerRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      paddingHorizontal: 16,
+      marginBottom: 8,
+      gap: 8,
+    },
+    categoryTrigger: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    categoryTriggerActive: {
+      backgroundColor: colors.iceDeep,
+      borderColor: colors.ice,
+    },
+    categoryTriggerText: {
+      ...typeStyles.caption,
+      color: colors.textSecondary,
+      fontWeight: "600",
+      flex: 1,
+    },
+    categoryTriggerTextActive: { color: colors.onAccent },
+    categoryTriggerChevron: {
+      ...typeStyles.caption,
+      color: colors.textMuted,
+      marginLeft: 8,
+    },
+    categoryClearBtn: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+
+    pickerOverlay: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+      backgroundColor: "rgba(0,0,0,0.5)",
+      padding: 24,
+    },
+    pickerCard: {
+      width: "100%",
+      maxWidth: 320,
+      maxHeight: "70%",
+      backgroundColor: colors.surface,
+      borderRadius: radius.l,
+      padding: 16,
+    },
+    pickerTitle: {
+      ...typeStyles.h2,
+      color: colors.textPrimary,
+      marginBottom: 12,
+      textAlign: "center",
+    },
+    pickerList: { flexGrow: 0 },
+    pickerItem: {
+      paddingVertical: 12,
+      paddingHorizontal: 12,
+      borderRadius: radius.m,
+      marginBottom: 4,
+    },
+    pickerItemActive: { backgroundColor: colors.iceDeep },
+    pickerItemText: { ...typeStyles.body, color: colors.textPrimary },
+    pickerItemTextActive: {
+      color: colors.onAccent,
+      fontWeight: "700",
+    },
 
     sectionHeader: {
       ...typeStyles.caption,
