@@ -3,6 +3,8 @@ import { seedDefaultCategories } from "./categories";
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
+export const DB_VERSION = 2;
+
 export function getDb(): Promise<SQLite.SQLiteDatabase> {
   if (!dbPromise) {
     dbPromise = initDb();
@@ -13,8 +15,6 @@ export function getDb(): Promise<SQLite.SQLiteDatabase> {
 async function initDb() {
   const db = await SQLite.openDatabaseAsync("finance.db");
 
-  // при смене схемы поднимай DB_VERSION — база пересоздастся
-  const DB_VERSION = 2;
   const { user_version } = (await db.getFirstAsync<{ user_version: number }>(
     "PRAGMA user_version",
   )) ?? { user_version: 0 };

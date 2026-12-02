@@ -1,9 +1,25 @@
 import { useMemo, useState } from "react";
-import { StyleSheet, Switch, Text, TouchableOpacity, View } from "react-native";
+import {
+  Alert,
+  StyleSheet,
+  Switch,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import CategorySettings from "../../components/settings/CategorySettings";
 import { radius, useTheme, type ThemeColors } from "../../theme/theme";
 import { type as typeStyles } from "../../theme/fonts";
+import * as LegacyFS from "expo-file-system/legacy";
+import * as Sharing from "expo-sharing";
+import * as DocumentPicker from "expo-document-picker";
+import ConfirmDialog from "../../components/ConfirmDialog";
+import {
+  exportBackup,
+  importBackup,
+  type BackupPayload,
+} from "../../db/backup";
 
 type SettingsTab = "categories" | "general";
 
@@ -11,6 +27,83 @@ export default function SettingsScreen() {
   const { colors, mode, setMode } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [activeTab, setActiveTab] = useState<SettingsTab>("categories");
+
+  const [pendingImport, setPendingImport] = useState<{
+    payload: BackupPayload;
+    fileName: string;
+  } | null>(null);
+  const [importing, setImporting] = useState(false);
+
+  const handleExport = async () => {
+    try {
+      const payload = await exportBackup();
+      const json = JSON.stringify(payload, null, 2);
+      const stamp = new Date().toISOString().slice(0, 10);
+      const path = `${LegacyFS.cacheDirectory}watfin-backup-${stamp}.json`;
+      await LegacyFS.writeAsStringAsync(path, json, {
+        encoding: LegacyFS.EncodingType.UTF8,
+      });
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(path, {
+          mimeType: "application/json",
+          dialogTitle: "Сохранить бэкап watfin",
+        });
+      } else {
+        Alert.alert("Шаринг недоступен", `Файл сохранён: ${path}`);
+      }
+    } catch (e) {
+      console.error("Ошибка экспорта:", e);
+      Alert.alert("Ошибка экспорта", String(e));
+    }
+  };
+
+  const handleImportPick = async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: "application/json",
+        copyToCacheDirectory: false, // 👈 ключевое изменение
+      });
+      if (result.canceled) return;
+
+      const picked = result.assets[0];
+      console.log("picked.uri:", picked.uri);
+
+      // Копируем content:// в documentDirectory через legacy copyAsync
+      const dest = `${LegacyFS.documentDirectory}import-${Date.now()}.json`;
+      await LegacyFS.copyAsync({ from: picked.uri, to: dest });
+
+      // Теперь читаем уже из file:// в documentDirectory
+      const content = await LegacyFS.readAsStringAsync(dest, {
+        encoding: LegacyFS.EncodingType.UTF8,
+      });
+
+      await LegacyFS.deleteAsync(dest, { idempotent: true });
+
+      const payload = JSON.parse(content) as BackupPayload;
+      setPendingImport({ payload, fileName: picked.name });
+    } catch (e) {
+      console.error("Ошибка чтения файла:", e);
+      Alert.alert("Ошибка импорта", String(e));
+    }
+  };
+
+  const confirmImport = async () => {
+    if (!pendingImport) return;
+    setImporting(true);
+    try {
+      const result = await importBackup(pendingImport.payload);
+      setPendingImport(null);
+      Alert.alert(
+        "Импорт завершён",
+        `Категорий: ${result.categories}\nОпераций: ${result.transactions}`,
+      );
+    } catch (e) {
+      console.error("Ошибка импорта:", e);
+      Alert.alert("Ошибка импорта", String(e));
+    } finally {
+      setImporting(false);
+    }
+  };
 
   return (
     <View style={styles.container}>
@@ -68,8 +161,51 @@ export default function SettingsScreen() {
               thumbColor={mode === "light" ? colors.gold : colors.textMuted}
             />
           </View>
+          <Text style={styles.sectionLabel}>Данные</Text>
+
+          <View style={styles.row}>
+            <View style={styles.rowLeft}>
+              <Ionicons
+                name="download-outline"
+                size={20}
+                color={colors.textSecondary}
+              />
+              <Text style={styles.rowLabel}>Экспортировать</Text>
+            </View>
+            <TouchableOpacity onPress={handleExport}>
+              <Text style={styles.actionLink}>Сохранить</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.row}>
+            <View style={styles.rowLeft}>
+              <Ionicons
+                name="push-outline"
+                size={20}
+                color={colors.textSecondary}
+              />
+              <Text style={styles.rowLabel}>Импортировать</Text>
+            </View>
+            <TouchableOpacity onPress={handleImportPick} disabled={importing}>
+              <Text style={styles.actionLink}>Выбрать файл</Text>
+            </TouchableOpacity>
+          </View>
+
+          <Text style={styles.hint}>
+            Экспорт создаёт JSON со всеми категориями и операциями. Импорт
+            заменит текущие данные содержимым файла.
+          </Text>
         </View>
       )}
+      <ConfirmDialog
+        visible={pendingImport !== null}
+        title="Импортировать данные?"
+        message={`Все текущие категории и операции будут заменены данными из файла «${pendingImport?.fileName ?? ""}» (${pendingImport?.payload.transactions.length ?? 0} операций).`}
+        confirmText="Импортировать"
+        destructive
+        onConfirm={confirmImport}
+        onCancel={() => setPendingImport(null)}
+      />
     </View>
   );
 }
@@ -113,6 +249,7 @@ const makeStyles = (colors: ThemeColors) =>
       borderRadius: radius.l,
       paddingVertical: 14,
       paddingHorizontal: 16,
+      marginBottom: 8,
     },
     rowLeft: {
       flexDirection: "row",
@@ -122,5 +259,24 @@ const makeStyles = (colors: ThemeColors) =>
     rowLabel: {
       ...typeStyles.body,
       color: colors.textPrimary,
+    },
+    sectionLabel: {
+      ...typeStyles.caption,
+      color: colors.textSecondary,
+      marginTop: 24,
+      marginBottom: 8,
+      paddingHorizontal: 4,
+    },
+    actionLink: {
+      ...typeStyles.body,
+      color: colors.gold,
+      fontWeight: "600",
+    },
+    hint: {
+      ...typeStyles.caption,
+      color: colors.textMuted,
+      marginTop: 8,
+      paddingHorizontal: 4,
+      lineHeight: 18,
     },
   });
