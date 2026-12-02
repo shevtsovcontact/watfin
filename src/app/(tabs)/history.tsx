@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 
-import { colors, radius } from "../../theme/theme";
+import { radius, useTheme, type ThemeColors } from "../../theme/theme";
 import { type as typeStyles } from "../../theme/fonts";
 import {
   deleteTransaction,
@@ -50,7 +50,10 @@ type HistoryTab = "operations" | "stats";
 type TxFilter = "all" | TxType;
 
 export default function HistoryScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const router = useRouter();
+
   const [tab, setTab] = useState<HistoryTab>("operations");
   const [filter, setFilter] = useState<TxFilter>("all");
   const [query, setQuery] = useState("");
@@ -70,7 +73,6 @@ export default function HistoryScreen() {
     }, [load]),
   );
 
-  // фильтр по типу + поиск по заметке и названию категории
   const filteredTxs = useMemo(() => {
     const q = query.trim().toLowerCase();
     return txs.filter((t) => {
@@ -110,7 +112,6 @@ export default function HistoryScreen() {
     <View style={styles.container}>
       <Text style={styles.title}>История</Text>
 
-      {/* Под-табы */}
       <View style={styles.tabsRow}>
         <TouchableOpacity
           style={[styles.tab, tab === "operations" && styles.tabActive]}
@@ -137,7 +138,6 @@ export default function HistoryScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* Переключатель месяца */}
       <View style={styles.monthRow}>
         <TouchableOpacity
           style={styles.monthBtn}
@@ -156,7 +156,6 @@ export default function HistoryScreen() {
 
       {tab === "operations" && (
         <>
-          {/* Поиск */}
           <View style={styles.searchRow}>
             <TextInput
               style={styles.searchInput}
@@ -178,7 +177,6 @@ export default function HistoryScreen() {
             )}
           </View>
 
-          {/* Фильтр типа */}
           <View style={styles.filterRow}>
             <FilterChip
               label="Все"
@@ -258,6 +256,8 @@ function FilterChip({
   activeColor?: string;
   onPress: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <TouchableOpacity
       style={[
@@ -277,128 +277,131 @@ function FilterChip({
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
-  title: {
-    ...typeStyles.h1,
-    color: colors.textPrimary,
-    marginBottom: 16,
-    paddingHorizontal: 16,
-  },
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.background },
+    title: {
+      ...typeStyles.h1,
+      color: colors.textPrimary,
+      marginBottom: 16,
+      paddingHorizontal: 16,
+    },
 
-  tabsRow: {
-    flexDirection: "row",
-    gap: 8,
-    paddingHorizontal: 16,
-    marginBottom: 12,
-  },
-  tab: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: radius.m,
-    alignItems: "center",
-    backgroundColor: colors.surface,
-  },
-  tabActive: { backgroundColor: colors.goldBright },
-  tabText: { ...typeStyles.body, color: colors.textMuted, fontWeight: "600" },
-  tabTextActive: { color: colors.background },
+    tabsRow: {
+      flexDirection: "row",
+      gap: 8,
+      paddingHorizontal: 16,
+      marginBottom: 12,
+    },
+    tab: {
+      flex: 1,
+      paddingVertical: 10,
+      borderRadius: radius.m,
+      alignItems: "center",
+      backgroundColor: colors.surface,
+    },
+    tabActive: { backgroundColor: colors.goldBright },
+    tabText: {
+      ...typeStyles.body,
+      color: colors.textMuted,
+      fontWeight: "600",
+    },
+    tabTextActive: { color: colors.onAccent },
 
-  monthRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    marginBottom: 12,
-  },
-  monthBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surface,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  monthArrow: {
-    ...typeStyles.h2,
-    color: colors.textPrimary,
-    lineHeight: 22,
-  },
-  monthLabel: {
-    ...typeStyles.h2,
-    color: colors.textPrimary,
-    textTransform: "capitalize",
-  },
+    monthRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: 16,
+      marginBottom: 12,
+    },
+    monthBtn: {
+      width: 40,
+      height: 40,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surface,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    monthArrow: {
+      ...typeStyles.h2,
+      color: colors.textPrimary,
+      lineHeight: 22,
+    },
+    monthLabel: {
+      ...typeStyles.h2,
+      color: colors.textPrimary,
+      textTransform: "capitalize",
+    },
 
-  searchRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    marginBottom: 8,
-  },
-  searchInput: {
-    flex: 1,
-    ...typeStyles.body,
-    color: colors.textPrimary,
-    backgroundColor: colors.surface,
-    borderRadius: radius.m,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    paddingRight: 36,
-  },
-  clearBtn: {
-    position: "absolute",
-    right: 26,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  clearText: {
-    ...typeStyles.caption,
-    color: colors.textMuted,
-    fontSize: 16,
-  },
+    searchRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      paddingHorizontal: 16,
+      marginBottom: 8,
+    },
+    searchInput: {
+      flex: 1,
+      ...typeStyles.body,
+      color: colors.textPrimary,
+      backgroundColor: colors.surface,
+      borderRadius: radius.m,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      paddingRight: 36,
+    },
+    clearBtn: {
+      position: "absolute",
+      right: 26,
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    clearText: {
+      ...typeStyles.caption,
+      color: colors.textMuted,
+      fontSize: 16,
+    },
 
-  filterRow: {
-    flexDirection: "row",
-    gap: 8,
-    paddingHorizontal: 16,
-    marginBottom: 12,
-  },
-  filterChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  filterText: {
-    ...typeStyles.caption,
-    color: colors.textSecondary,
-    fontWeight: "600",
-  },
-  filterTextActive: {
-    color: colors.background,
-  },
+    filterRow: {
+      flexDirection: "row",
+      gap: 8,
+      paddingHorizontal: 16,
+      marginBottom: 12,
+    },
+    filterChip: {
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    filterText: {
+      ...typeStyles.caption,
+      color: colors.textSecondary,
+      fontWeight: "600",
+    },
+    filterTextActive: { color: colors.onAccent },
 
-  sectionHeader: {
-    ...typeStyles.caption,
-    color: colors.textSecondary,
-    textTransform: "capitalize",
-    marginTop: 16,
-    marginBottom: 8,
-    paddingHorizontal: 16,
-  },
-  listContent: {
-    paddingHorizontal: 16,
-    paddingBottom: 96,
-  },
-  empty: {
-    ...typeStyles.body,
-    color: colors.textMuted,
-    textAlign: "center",
-    marginTop: 32,
-  },
-});
+    sectionHeader: {
+      ...typeStyles.caption,
+      color: colors.textSecondary,
+      textTransform: "capitalize",
+      marginTop: 16,
+      marginBottom: 8,
+      paddingHorizontal: 16,
+    },
+    listContent: {
+      paddingHorizontal: 16,
+      paddingBottom: 96,
+    },
+    empty: {
+      ...typeStyles.body,
+      color: colors.textMuted,
+      textAlign: "center",
+      marginTop: 32,
+    },
+  });

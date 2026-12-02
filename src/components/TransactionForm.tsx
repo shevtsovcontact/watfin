@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import DateTimePicker from "@react-native-community/datetimepicker";
 
-import { colors, radius, currency } from "../theme/theme";
+import { currency, radius, useTheme, type ThemeColors } from "../theme/theme";
 import { fonts, type as typeStyles } from "../theme/fonts";
 import { getCategories, type Category } from "../db/categories";
 import type { TxType } from "../db/transactions";
@@ -19,7 +19,7 @@ export type TransactionFormValues = {
   type: TxType;
   categoryId: number;
   note: string | null;
-  date: string; // YYYY-MM-DD
+  date: string;
 };
 
 type Props = {
@@ -45,6 +45,9 @@ export default function TransactionForm({
   focusTrigger = 0,
   onSave,
 }: Props) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const [txType, setTxType] = useState<TxType>(
     initialValues?.type ?? "expense",
   );
@@ -116,7 +119,6 @@ export default function TransactionForm({
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
     >
-      {/* Тип */}
       <View style={styles.segment}>
         <Pressable
           style={[
@@ -152,7 +154,6 @@ export default function TransactionForm({
         </Pressable>
       </View>
 
-      {/* Сумма */}
       <View style={styles.amountBlock}>
         <TextInput
           style={{ ...styles.amountInput, color: amountColor }}
@@ -168,7 +169,6 @@ export default function TransactionForm({
         </Text>
       </View>
 
-      {/* Категории */}
       <Text style={styles.sectionTitle}>Категория</Text>
       <View style={styles.chips}>
         {categories.map((c) => (
@@ -194,7 +194,6 @@ export default function TransactionForm({
         )}
       </View>
 
-      {/* Дата */}
       <Text style={styles.sectionTitle}>Дата</Text>
       <Pressable style={styles.field} onPress={() => setShowPicker(true)}>
         <Text style={styles.fieldText}>{fmtDate}</Text>
@@ -211,7 +210,6 @@ export default function TransactionForm({
         />
       )}
 
-      {/* Заметка */}
       <Text style={styles.sectionTitle}>Заметка</Text>
       <TextInput
         style={[styles.field, styles.fieldInput]}
@@ -221,7 +219,6 @@ export default function TransactionForm({
         placeholderTextColor={colors.textMuted}
       />
 
-      {/* Сохранить */}
       <Pressable
         style={({ pressed }) => [
           styles.saveBtn,
@@ -235,103 +232,102 @@ export default function TransactionForm({
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  content: { paddingHorizontal: 16, gap: 8, paddingBottom: 96 },
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.background },
+    content: { paddingHorizontal: 16, gap: 8, paddingBottom: 96 },
 
-  segment: {
-    flexDirection: "row",
-    backgroundColor: colors.surface,
-    borderRadius: radius.pill,
-    padding: 4,
-    marginBottom: 16,
-  },
-  segmentBtn: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: radius.pill,
-    alignItems: "center",
-  },
-  segmentExpense: { backgroundColor: colors.expense },
-  segmentIncome: { backgroundColor: colors.ice },
-  segmentText: {
-    ...typeStyles.body,
-    fontFamily: fonts.medium,
-    color: colors.textSecondary,
-  },
-  segmentTextActive: { color: colors.background, fontWeight: "700" },
+    segment: {
+      flexDirection: "row",
+      backgroundColor: colors.surface,
+      borderRadius: radius.pill,
+      padding: 4,
+      marginBottom: 16,
+    },
+    segmentBtn: {
+      flex: 1,
+      paddingVertical: 12,
+      borderRadius: radius.pill,
+      alignItems: "center",
+    },
+    segmentExpense: { backgroundColor: colors.expense },
+    segmentIncome: { backgroundColor: colors.ice },
+    segmentText: {
+      ...typeStyles.body,
+      fontFamily: fonts.medium,
+      color: colors.textSecondary,
+    },
+    segmentTextActive: { color: colors.onAccent, fontWeight: "700" },
 
-  amountBlock: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "flex-end",
-    backgroundColor: colors.surface,
-    borderRadius: radius.l,
-    padding: 20,
-    marginBottom: 16,
-    paddingHorizontal: 20,
-    paddingRight: 24,
-  },
-  amountInput: {
-    ...typeStyles.balance,
-    color: colors.goldBright,
-    flex: 1,
-    textAlign: "right",
-    padding: 0,
-    paddingVertical: 0,
-    height: typeStyles.balance.fontSize * 1.2,
-    textAlignVertical: "center",
-    includeFontPadding: false,
-  },
-  currency: {
-    ...typeStyles.balance,
-    color: colors.goldBright,
-    marginLeft: 8,
-    height: typeStyles.balance.fontSize * 1.2,
-    lineHeight: typeStyles.balance.fontSize * 1.2,
-    textAlignVertical: "center",
-    includeFontPadding: false,
-  },
+    amountBlock: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "flex-end",
+      backgroundColor: colors.surface,
+      borderRadius: radius.l,
+      padding: 20,
+      marginBottom: 16,
+      paddingHorizontal: 20,
+      paddingRight: 24,
+    },
+    amountInput: {
+      ...typeStyles.balance,
+      flex: 1,
+      textAlign: "right",
+      padding: 0,
+      paddingVertical: 0,
+      height: typeStyles.balance.fontSize * 1.2,
+      textAlignVertical: "center",
+      includeFontPadding: false,
+    },
+    currency: {
+      ...typeStyles.balance,
+      marginLeft: 8,
+      height: typeStyles.balance.fontSize * 1.2,
+      lineHeight: typeStyles.balance.fontSize * 1.2,
+      textAlignVertical: "center",
+      includeFontPadding: false,
+    },
 
-  sectionTitle: {
-    ...typeStyles.caption,
-    color: colors.textSecondary,
-    marginTop: 8,
-    marginBottom: 8,
-  },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  chipActive: { backgroundColor: colors.iceDeep, borderColor: colors.ice },
-  chipText: { ...typeStyles.body, color: colors.textPrimary },
-  chipTextActive: { color: colors.background, fontWeight: "700" },
-  hint: { ...typeStyles.caption, color: colors.textMuted },
+    sectionTitle: {
+      ...typeStyles.caption,
+      color: colors.textSecondary,
+      marginTop: 8,
+      marginBottom: 8,
+    },
+    chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    chip: {
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    chipActive: { backgroundColor: colors.iceDeep, borderColor: colors.ice },
+    chipText: { ...typeStyles.body, color: colors.textPrimary },
+    chipTextActive: { color: colors.background, fontWeight: "700" },
+    hint: { ...typeStyles.caption, color: colors.textMuted },
 
-  field: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.m,
-    padding: 14,
-  },
-  fieldText: { ...typeStyles.body, color: colors.textPrimary },
-  fieldInput: { ...typeStyles.body, color: colors.textPrimary },
+    field: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.m,
+      padding: 14,
+    },
+    fieldText: { ...typeStyles.body, color: colors.textPrimary },
+    fieldInput: { ...typeStyles.body, color: colors.textPrimary },
 
-  saveBtn: {
-    backgroundColor: colors.gold,
-    borderRadius: radius.pill,
-    paddingVertical: 16,
-    alignItems: "center",
-    marginTop: 24,
-  },
-  saveBtnDisabled: { backgroundColor: colors.goldDeep, opacity: 0.6 },
-  saveText: {
-    ...typeStyles.h2,
-    fontFamily: fonts.bold,
-    color: colors.background,
-  },
-});
+    saveBtn: {
+      backgroundColor: colors.gold,
+      borderRadius: radius.pill,
+      paddingVertical: 16,
+      alignItems: "center",
+      marginTop: 24,
+    },
+    saveBtnDisabled: { backgroundColor: colors.goldDeep, opacity: 0.6 },
+    saveText: {
+      ...typeStyles.h2,
+      fontFamily: fonts.bold,
+      color: colors.onAccent,
+    },
+  });

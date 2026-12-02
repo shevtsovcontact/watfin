@@ -1,5 +1,6 @@
+import { useMemo } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { colors, currency, radius } from "../theme/theme";
+import { currency, radius, useTheme, type ThemeColors } from "../theme/theme";
 import { type as typeStyles } from "../theme/fonts";
 import type { TransactionWithCategory } from "../db/transactions";
 
@@ -13,7 +14,10 @@ const fmt = (n: number) =>
   n.toLocaleString("ru-RU", { maximumFractionDigits: 2 });
 
 export default function TransactionItem({ tx, onPress, onLongPress }: Props) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const isIncome = tx.type === "income";
+
   return (
     <TouchableOpacity
       style={styles.row}
@@ -53,37 +57,38 @@ export default function TransactionItem({ tx, onPress, onLongPress }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: colors.surface,
-    borderRadius: radius.m,
-    padding: 12,
-    marginBottom: 8,
-  },
-  icon: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.m,
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 12,
-  },
-  emoji: { fontSize: 20 },
-  textBlock: { flex: 1, marginRight: 8 },
-  category: {
-    ...typeStyles.body,
-    color: colors.textPrimary,
-    fontWeight: "600",
-  },
-  note: {
-    ...typeStyles.caption,
-    color: colors.textMuted,
-    marginTop: 2,
-  },
-  amount: {
-    ...typeStyles.amount,
-    fontVariant: ["tabular-nums"],
-  },
-});
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.surface,
+      borderRadius: radius.m,
+      padding: 12,
+      marginBottom: 8,
+    },
+    icon: {
+      width: 40,
+      height: 40,
+      borderRadius: radius.m,
+      justifyContent: "center",
+      alignItems: "center",
+      marginRight: 12,
+    },
+    emoji: { fontSize: 20 },
+    textBlock: { flex: 1, marginRight: 8 },
+    category: {
+      ...typeStyles.body,
+      color: colors.textPrimary,
+      fontWeight: "600",
+    },
+    note: {
+      ...typeStyles.caption,
+      color: colors.textMuted,
+      marginTop: 2,
+    },
+    amount: {
+      ...typeStyles.amount,
+      fontVariant: ["tabular-nums"],
+    },
+  });

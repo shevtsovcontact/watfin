@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 
-import { colors } from "../../theme/theme";
+import { useTheme, type ThemeColors } from "../../theme/theme";
 import { type as typeStyles } from "../../theme/fonts";
 import {
   getTransactionById,
@@ -12,6 +12,8 @@ import {
 import TransactionForm from "../../components/TransactionForm";
 
 export default function EditScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const txId = Number(id);
 
@@ -73,19 +75,20 @@ export default function EditScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
-  title: {
-    ...typeStyles.h1,
-    color: colors.textPrimary,
-    marginBottom: 16,
-    paddingHorizontal: 16,
-  },
-  centered: {
-    flex: 1,
-    backgroundColor: colors.background,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  error: { ...typeStyles.body, color: colors.expense },
-});
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.background },
+    title: {
+      ...typeStyles.h1,
+      color: colors.textPrimary,
+      marginBottom: 16,
+      paddingHorizontal: 16,
+    },
+    centered: {
+      flex: 1,
+      backgroundColor: colors.background,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    error: { ...typeStyles.body, color: colors.expense },
+  });

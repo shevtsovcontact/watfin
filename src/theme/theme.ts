@@ -1,29 +1,35 @@
+import { createContext, useContext } from "react";
+
+export type ThemeMode = "dark" | "light";
+
+// без `as const`: иначе lightColors с другим background не совместится по типу
 export const colors = {
-  // фон и поверхности
-  background: "#1B1C22", // глубокий фон экранов
-  surface: "#2A2B33", // карточки
-  surfaceLight: "#33354F", // прессованные элементы, инпуты
+  background: "#1B1C22",
+  surface: "#2A2B33",
+  surfaceLight: "#33354F",
   border: "#3D3F4A",
 
-  // текст
   textPrimary: "#F2F4F8",
   textSecondary: "#9CA3B5",
   textMuted: "#5C6270",
 
-  // акценты из логотипа
-  ice: "#61EBFF", // основной акцент — ледяной циан
-  iceSoft: "#A6FBF8", // светлый лёд
-  iceDeep: "#3193C8", // глубокий синий, вторичные элементы
-  gold: "#D39F3B", // золото — главный акцент
-  goldBright: "#FFE26D", // блики золота, highlights
-  goldDeep: "#975F0F", // тень золота, pressed-состояния
+  ice: "#61EBFF",
+  iceSoft: "#A6FBF8",
+  iceDeep: "#3193C8",
+  gold: "#D39F3B",
+  goldBright: "#FFE26D",
+  goldDeep: "#975F0F",
 
-  // семантика
-  income: "#61EBFF", // доход — лёд
-  expense: "#E86A5E", // расход — тёплый коралл (единственный цвет вне логотипа)
-} as const;
+  income: "#61EBFF",
+  expense: "#E86A5E",
 
-export const lightColors = {
+  // текст/иконки на акцентных фонах (золото, лёд, коралл) — всегда тёмный
+  onAccent: "#1B1C22",
+};
+
+export type ThemeColors = typeof colors;
+
+export const lightColors: ThemeColors = {
   ...colors,
   background: "#F4F6F9",
   surface: "#FFFFFF",
@@ -31,11 +37,25 @@ export const lightColors = {
   border: "#DDE2EA",
   textPrimary: "#22242C",
   textSecondary: "#5C6270",
-  ice: "#1BA7C9", // затемнённый лёд для читаемости
+  textMuted: "#8A8F9C",
+  ice: "#1BA7C9",
   income: "#0E8CA8",
   gold: "#B8831F",
-} as const;
+  // onAccent остаётся "#1B1C22"
+};
 
 export const spacing = { xs: 4, s: 8, m: 16, l: 24, xl: 32 } as const;
 export const radius = { s: 8, m: 14, l: 22, pill: 999 } as const;
 export const currency = "Б";
+
+export const ThemeContext = createContext<{
+  mode: ThemeMode;
+  colors: ThemeColors;
+  setMode: (m: ThemeMode) => void;
+}>({
+  mode: "dark",
+  colors,
+  setMode: () => {},
+});
+
+export const useTheme = () => useContext(ThemeContext);

@@ -1,11 +1,35 @@
+import { useMemo } from "react";
 import { Tabs } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { View } from "react-native";
 import FloatingTabBar from "../../components/FloatingTabBar";
 
-import { colors } from "../../theme/theme";
+import { useTheme, type ThemeColors } from "../../theme/theme";
 
 export default function TabsLayout() {
+  const { colors } = useTheme();
+  const iconStyles = useMemo(() => makeIconStyles(colors), [colors]);
+
+  const renderIcon = (name: keyof typeof Ionicons.glyphMap) =>
+    function TabIcon({ focused }: { focused: boolean }) {
+      return (
+        <View
+          style={[
+            iconStyles.circle,
+            {
+              backgroundColor: focused ? colors.goldBright : colors.surface,
+            },
+          ]}
+        >
+          <Ionicons
+            name={name}
+            size={24}
+            color={focused ? colors.onAccent : colors.textMuted}
+          />
+        </View>
+      );
+    };
+
   return (
     <Tabs
       screenOptions={{ headerShown: false }}
@@ -13,100 +37,30 @@ export default function TabsLayout() {
     >
       <Tabs.Screen
         name="index"
-        options={{
-          title: "Главное",
-          tabBarIcon: ({ color, focused }) => (
-            <View
-              style={{
-                width: 40,
-                height: 40,
-                borderRadius: 20, // круг
-                backgroundColor: focused ? colors.goldBright : colors.surface,
-                justifyContent: "center",
-                alignItems: "center",
-              }}
-            >
-              <Ionicons
-                name="wallet"
-                size={24}
-                color={focused ? colors.background : colors.textMuted}
-              />
-            </View>
-          ),
-        }}
+        options={{ title: "Главное", tabBarIcon: renderIcon("wallet") }}
       />
       <Tabs.Screen
         name="history"
-        options={{
-          title: "История",
-          tabBarIcon: ({ color, focused }) => (
-            <View
-              style={{
-                width: 40,
-                height: 40,
-                borderRadius: 20, // круг
-                backgroundColor: focused ? colors.goldBright : colors.surface,
-                justifyContent: "center",
-                alignItems: "center",
-              }}
-            >
-              <Ionicons
-                name="list"
-                size={24}
-                color={focused ? colors.background : colors.textMuted}
-              />
-            </View>
-          ),
-        }}
+        options={{ title: "История", tabBarIcon: renderIcon("list") }}
       />
       <Tabs.Screen
         name="add"
-        options={{
-          title: "Добавить",
-          tabBarIcon: ({ color, focused }) => (
-            <View
-              style={{
-                width: 40,
-                height: 40,
-                borderRadius: 20, // круг
-                backgroundColor: focused ? colors.goldBright : colors.surface,
-                justifyContent: "center",
-                alignItems: "center",
-              }}
-            >
-              <Ionicons
-                name="cash"
-                size={24}
-                color={focused ? colors.background : colors.textMuted}
-              />
-            </View>
-          ),
-        }}
+        options={{ title: "Добавить", tabBarIcon: renderIcon("cash") }}
       />
       <Tabs.Screen
         name="settings"
-        options={{
-          title: "Настройки",
-          tabBarIcon: ({ color, focused }) => (
-            <View
-              style={{
-                width: 40,
-                height: 40,
-                borderRadius: 20, // круг
-                backgroundColor: focused ? colors.goldBright : colors.surface,
-                justifyContent: "center",
-                alignItems: "center",
-              }}
-            >
-              <Ionicons
-                name="settings"
-                size={24}
-                color={focused ? colors.background : colors.textMuted}
-              />
-            </View>
-          ),
-        }}
+        options={{ title: "Настройки", tabBarIcon: renderIcon("settings") }}
       />
     </Tabs>
   );
 }
+
+const makeIconStyles = (_colors: ThemeColors) => ({
+  circle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: "center" as const,
+    alignItems: "center" as const,
+  },
+});

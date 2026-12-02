@@ -1,5 +1,4 @@
-// app/_layout.tsx
-import { useEffect } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import {
@@ -16,7 +15,13 @@ import {
 import * as SplashScreen from "expo-splash-screen";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { colors } from "../theme/theme";
+import {
+  ThemeContext,
+  colors,
+  lightColors,
+  type ThemeMode,
+} from "../theme/theme";
+import { getSetting, setSetting } from "../db/settings";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -32,35 +37,56 @@ export default function RootLayout() {
 
   const insets = useSafeAreaInsets();
 
-  useEffect(() => {
-    if (fontsLoaded || fontError) SplashScreen.hideAsync();
-  }, [fontsLoaded, fontError]);
+  const [mode, setModeState] = useState<ThemeMode>("dark");
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
 
-  if (!fontsLoaded && !fontError) return null;
+  useEffect(() => {
+    getSetting("theme_mode").then((v) => {
+      if (v === "light" || v === "dark") setModeState(v);
+      setSettingsLoaded(true);
+    });
+  }, []);
+
+  const setMode = useCallback((m: ThemeMode) => {
+    setModeState(m);
+    setSetting("theme_mode", m);
+  }, []);
+
+  const themeValue = useMemo(
+    () => ({
+      mode,
+      colors: mode === "dark" ? colors : lightColors,
+      setMode,
+    }),
+    [mode, setMode],
+  );
+
+  useEffect(() => {
+    if ((fontsLoaded || fontError) && settingsLoaded) SplashScreen.hideAsync();
+  }, [fontsLoaded, fontError, settingsLoaded]);
+
+  if ((!fontsLoaded && !fontError) || !settingsLoaded) return null;
 
   return (
-    <>
-      <StatusBar style="light" />
+    <ThemeContext.Provider value={themeValue}>
+      <StatusBar style={mode === "dark" ? "light" : "dark"} />
       <Stack
         screenOptions={{
           headerShown: false,
           contentStyle: {
-            backgroundColor: colors.background,
+            backgroundColor: themeValue.colors.background,
             paddingTop: insets.top + 16,
           },
-          headerTintColor: colors.textPrimary,
+          headerTintColor: themeValue.colors.textPrimary,
           headerShadowVisible: false,
         }}
       >
         <Stack.Screen name="(tabs)" />
         <Stack.Screen
           name="edit/[id]"
-          options={{
-            presentation: "modal",
-            headerShown: false,
-          }}
+          options={{ presentation: "modal", headerShown: false }}
         />
       </Stack>
-    </>
+    </ThemeContext.Provider>
   );
 }

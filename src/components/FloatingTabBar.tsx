@@ -1,13 +1,9 @@
+import { useMemo } from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
-import { colors } from "../theme/theme";
+import { useTheme, type ThemeColors } from "../theme/theme";
 
-// Expo Router SDK 58 передаёт в tabBar именно эти поля,
-// а не navigation из @react-navigation/bottom-tabs.
 type FloatingTabBarProps = {
-  state: {
-    index: number;
-    routes: { key: string; name: string }[];
-  };
+  state: { index: number; routes: { key: string; name: string }[] };
   descriptors: Record<
     string,
     {
@@ -36,6 +32,9 @@ export default function FloatingTabBar({
   emitter,
   navigateToTab,
 }: FloatingTabBarProps) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   return (
     <View style={styles.bar}>
       {state.routes.map((route, index) => {
@@ -61,7 +60,7 @@ export default function FloatingTabBar({
           >
             {options.tabBarIcon?.({
               focused,
-              color: focused ? colors.background : colors.textMuted,
+              color: focused ? colors.onAccent : colors.textMuted,
               size: 36,
             })}
           </TouchableOpacity>
@@ -71,25 +70,26 @@ export default function FloatingTabBar({
   );
 }
 
-const styles = StyleSheet.create({
-  bar: {
-    position: "absolute",
-    bottom: 16,
-    left: 24,
-    right: 24,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: colors.surface,
-    flexDirection: "row",
-    shadowColor: "#000",
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
-  },
-  item: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-});
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    bar: {
+      position: "absolute",
+      bottom: 16,
+      left: 24,
+      right: 24,
+      height: 56,
+      borderRadius: 28,
+      backgroundColor: colors.surface,
+      flexDirection: "row",
+      shadowColor: "#000",
+      shadowOpacity: 0.1,
+      shadowRadius: 12,
+      shadowOffset: { width: 0, height: 4 },
+      elevation: 6,
+    },
+    item: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+  });

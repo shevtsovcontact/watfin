@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
@@ -22,7 +22,7 @@ import {
   type Category,
   type CategoryType,
 } from "../../db/categories";
-import { colors, radius } from "../../theme/theme";
+import { radius, useTheme, type ThemeColors } from "../../theme/theme";
 import { type as typeStyles } from "../../theme/fonts";
 import ConfirmDialog from "../ConfirmDialog";
 
@@ -46,10 +46,12 @@ const defaultEmoji =
 type PickerTarget = "add" | "edit" | null;
 
 export default function CategorySettings() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const [expenseCats, setExpenseCats] = useState<Category[]>([]);
   const [incomeCats, setIncomeCats] = useState<Category[]>([]);
 
-  // ---- форма добавления ----
   const [formOpen, setFormOpen] = useState(false);
   const [newName, setNewName] = useState("");
   const [newCatType, setNewCatType] = useState<CategoryType>("expense");
@@ -57,14 +59,12 @@ export default function CategorySettings() {
   const [newColor, setNewColor] = useState<string>(DEFAULT_COLOR);
   const [saving, setSaving] = useState(false);
 
-  // ---- редактирование ----
   const [editing, setEditing] = useState<Category | null>(null);
   const [editName, setEditName] = useState("");
   const [editEmoji, setEditEmoji] = useState(defaultEmoji);
   const [editColor, setEditColor] = useState<string>(DEFAULT_COLOR);
   const [editSaving, setEditSaving] = useState(false);
 
-  // ---- общий пикер эмодзи ----
   const [pickerTarget, setPickerTarget] = useState<PickerTarget>(null);
   const [pickerWidth, setPickerWidth] = useState(0);
 
@@ -89,7 +89,6 @@ export default function CategorySettings() {
     };
   }, []);
 
-  // ---------- добавление ----------
   const openForm = (catType: CategoryType) => {
     setEditing(null);
     setNewCatType(catType);
@@ -103,8 +102,8 @@ export default function CategorySettings() {
     try {
       await addCategory(name, newCatType, newEmoji, newColor);
       setNewName("");
-      setNewColor(DEFAULT_COLOR);
       setNewEmoji(defaultEmoji);
+      setNewColor(DEFAULT_COLOR);
       setFormOpen(false);
       await loadCategories();
     } finally {
@@ -112,7 +111,6 @@ export default function CategorySettings() {
     }
   };
 
-  // ---------- редактирование ----------
   const openEdit = (category: Category) => {
     setFormOpen(false);
     setEditing(category);
@@ -128,7 +126,7 @@ export default function CategorySettings() {
     setEditSaving(true);
     try {
       await updateCategory(editing.id, {
-        name: editName.trim(),
+        name,
         emoji: editEmoji,
         color: editColor,
       });
@@ -139,7 +137,6 @@ export default function CategorySettings() {
     }
   };
 
-  // ---------- удаление ----------
   const handleDelete = (category: Category) => setToDelete(category);
 
   const confirmDelete = async () => {
@@ -154,7 +151,6 @@ export default function CategorySettings() {
     }
   };
 
-  // ---------- эмодзи ----------
   const handleEmojiSelected = (emoji: string) => {
     if (pickerTarget === "add") setNewEmoji(emoji);
     else if (pickerTarget === "edit") setEditEmoji(emoji);
@@ -164,7 +160,6 @@ export default function CategorySettings() {
   return (
     <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.content}>
-        {/* Форма добавления или кнопки */}
         {!formOpen ? (
           <View style={styles.actionsRow}>
             <TouchableOpacity
@@ -248,6 +243,7 @@ export default function CategorySettings() {
                 onSubmitEditing={handleAdd}
               />
             </View>
+
             <Text style={styles.paletteLabel}>Цвет</Text>
             <View style={styles.palette}>
               {CATEGORY_COLORS.map((c) => (
@@ -256,12 +252,13 @@ export default function CategorySettings() {
                   style={[
                     styles.colorSwatch,
                     { backgroundColor: c },
-                    editColor === c && styles.colorSwatchActive,
+                    newColor === c && styles.colorSwatchActive,
                   ]}
-                  onPress={() => setEditColor(c)}
+                  onPress={() => setNewColor(c)}
                 />
               ))}
             </View>
+
             <View style={styles.formActions}>
               <TouchableOpacity
                 style={styles.cancelButton}
@@ -283,7 +280,6 @@ export default function CategorySettings() {
           </View>
         )}
 
-        {/* Списки */}
         <Text style={styles.sectionTitle}>Расходы</Text>
         <View style={[styles.card, styles.expenseCard]}>
           {expenseCats.map((c) => (
@@ -309,7 +305,6 @@ export default function CategorySettings() {
         </View>
       </ScrollView>
 
-      {/* ----- Модалка редактирования ----- */}
       <Modal
         visible={editing !== null && pickerTarget !== "edit"}
         transparent
@@ -344,6 +339,7 @@ export default function CategorySettings() {
                 onSubmitEditing={handleUpdate}
               />
             </View>
+
             <Text style={styles.paletteLabel}>Цвет</Text>
             <View style={styles.palette}>
               {CATEGORY_COLORS.map((c) => (
@@ -355,11 +351,10 @@ export default function CategorySettings() {
                     editColor === c && styles.colorSwatchActive,
                   ]}
                   onPress={() => setEditColor(c)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Цвет ${c}`}
                 />
               ))}
             </View>
+
             <View style={styles.formActions}>
               <TouchableOpacity
                 style={styles.cancelButton}
@@ -382,7 +377,6 @@ export default function CategorySettings() {
         </KeyboardAvoidingView>
       </Modal>
 
-      {/* ----- Общий пикер эмодзи ----- */}
       <Modal
         visible={pickerTarget !== null}
         transparent
@@ -435,6 +429,8 @@ function CategoryRow({
   onEdit: (category: Category) => void;
   onDelete: (category: Category) => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <TouchableOpacity
       style={styles.categoryRow}
@@ -457,181 +453,174 @@ function CategoryRow({
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
-  content: { padding: 16, paddingBottom: 96 },
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.background },
+    content: { padding: 16, paddingBottom: 96 },
 
-  // кнопки добавления
-  actionsRow: { flexDirection: "row", gap: 12, marginBottom: 24 },
-  actionButton: {
-    flex: 1,
-    backgroundColor: colors.surface,
-    borderRadius: radius.l,
-    paddingVertical: 14,
-    alignItems: "center",
-  },
-  actionText: { ...typeStyles.body, fontWeight: "600" },
+    actionsRow: { flexDirection: "row", gap: 12, marginBottom: 24 },
+    actionButton: {
+      flex: 1,
+      backgroundColor: colors.surface,
+      borderRadius: radius.l,
+      paddingVertical: 14,
+      alignItems: "center",
+    },
+    actionText: { ...typeStyles.body, fontWeight: "600" },
 
-  // форма добавления
-  form: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.l,
-    padding: 16,
-    marginBottom: 24,
-  },
-  typeRow: { flexDirection: "row", gap: 8, marginBottom: 16 },
-  typeButton: {
-    flex: 1,
-    paddingVertical: 10,
-    alignItems: "center",
-    borderRadius: radius.m,
-    backgroundColor: colors.background,
-  },
-  typeText: {
-    ...typeStyles.body,
-    color: colors.textMuted,
-    fontWeight: "600",
-  },
-  typeTextActive: { color: colors.background },
+    form: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.l,
+      padding: 16,
+      marginBottom: 24,
+    },
+    typeRow: { flexDirection: "row", gap: 8, marginBottom: 16 },
+    typeButton: {
+      flex: 1,
+      paddingVertical: 10,
+      alignItems: "center",
+      borderRadius: radius.m,
+      backgroundColor: colors.background,
+    },
+    typeText: {
+      ...typeStyles.body,
+      color: colors.textMuted,
+      fontWeight: "600",
+    },
+    typeTextActive: { color: colors.onAccent },
 
-  input: {
-    ...typeStyles.body,
-    color: colors.textPrimary,
-    backgroundColor: colors.background,
-    borderRadius: radius.m,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    flex: 1,
-    height: 56,
-  },
-  emojiNameRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    marginBottom: 16,
-  },
-  emojiButton: {
-    width: 56,
-    height: 56,
-    borderRadius: radius.m,
-    backgroundColor: colors.background,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  emojiButtonText: { fontSize: 28 },
-  formActions: { flexDirection: "row", gap: 12 },
-  cancelButton: {
-    flex: 1,
-    paddingVertical: 14,
-    alignItems: "center",
-    borderRadius: radius.m,
-    borderWidth: 1,
-    borderColor: colors.textMuted,
-  },
-  cancelText: { ...typeStyles.body, color: colors.textMuted },
-  saveButton: {
-    flex: 1,
-    paddingVertical: 14,
-    alignItems: "center",
-    borderRadius: radius.m,
-    backgroundColor: colors.goldBright,
-  },
-  saveText: {
-    ...typeStyles.body,
-    fontWeight: "600",
-    color: colors.background,
-  },
+    input: {
+      ...typeStyles.body,
+      color: colors.textPrimary,
+      backgroundColor: colors.background,
+      borderRadius: radius.m,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      flex: 1,
+      height: 56,
+    },
+    emojiNameRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      marginBottom: 16,
+    },
+    emojiButton: {
+      width: 56,
+      height: 56,
+      borderRadius: radius.m,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    emojiButtonText: { fontSize: 28 },
+    formActions: { flexDirection: "row", gap: 12 },
+    cancelButton: {
+      flex: 1,
+      paddingVertical: 14,
+      alignItems: "center",
+      borderRadius: radius.m,
+      borderWidth: 1,
+      borderColor: colors.textMuted,
+    },
+    cancelText: { ...typeStyles.body, color: colors.textMuted },
+    saveButton: {
+      flex: 1,
+      paddingVertical: 14,
+      alignItems: "center",
+      borderRadius: radius.m,
+      backgroundColor: colors.goldBright,
+    },
+    saveText: {
+      ...typeStyles.body,
+      fontWeight: "600",
+      color: colors.onAccent,
+    },
 
-  // секции
-  sectionTitle: {
-    ...typeStyles.h2,
-    color: colors.textPrimary,
-    marginBottom: 12,
-  },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.l,
-    padding: 8,
-  },
-  expenseCard: { marginBottom: 24 },
+    paletteLabel: {
+      ...typeStyles.caption,
+      color: colors.textSecondary,
+      marginBottom: 8,
+    },
+    palette: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
+      marginBottom: 16,
+    },
+    colorSwatch: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      borderWidth: 2,
+      borderColor: "transparent",
+    },
+    colorSwatchActive: { borderColor: colors.textPrimary },
 
-  // строка категории
-  categoryRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 10,
-    paddingHorizontal: 8,
-    gap: 12,
-  },
-  categoryIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.m,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  categoryEmoji: { fontSize: 18 },
-  categoryName: {
-    ...typeStyles.body,
-    color: colors.textPrimary,
-    flex: 1,
-  },
+    sectionTitle: {
+      ...typeStyles.h2,
+      color: colors.textPrimary,
+      marginBottom: 12,
+    },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.l,
+      padding: 8,
+    },
+    expenseCard: { marginBottom: 24 },
 
-  // пикер эмодзи (нижний лист)
-  modalOverlay: {
-    flex: 1,
-    justifyContent: "flex-end",
-    backgroundColor: "rgba(0,0,0,0.5)",
-  },
-  pickerSheetWrapper: {},
-  pickerSheet: {
-    height: 420,
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: radius.l,
-    borderTopRightRadius: radius.l,
-    paddingTop: 8,
-  },
+    categoryRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      paddingVertical: 10,
+      paddingHorizontal: 8,
+      gap: 12,
+    },
+    categoryIcon: {
+      width: 36,
+      height: 36,
+      borderRadius: radius.m,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    categoryEmoji: { fontSize: 18 },
+    categoryName: {
+      ...typeStyles.body,
+      color: colors.textPrimary,
+      flex: 1,
+    },
 
-  // модалка редактирования (центрированная карточка)
-  editOverlay: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "rgba(0,0,0,0.5)",
-    padding: 24,
-  },
-  editCard: {
-    width: "100%",
-    maxWidth: 320,
-    backgroundColor: colors.surface,
-    borderRadius: radius.l,
-    padding: 20,
-  },
-  editTitle: {
-    ...typeStyles.h2,
-    color: colors.textPrimary,
-    marginBottom: 16,
-    textAlign: "center",
-  },
-  paletteLabel: {
-    ...typeStyles.caption,
-    color: colors.textSecondary,
-    marginBottom: 8,
-  },
-  palette: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    marginBottom: 16,
-  },
-  colorSwatch: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    borderWidth: 2,
-    borderColor: "transparent",
-  },
-  colorSwatchActive: {
-    borderColor: colors.textPrimary,
-  },
-});
+    modalOverlay: {
+      flex: 1,
+      justifyContent: "flex-end",
+      backgroundColor: "rgba(0,0,0,0.5)",
+    },
+    pickerSheetWrapper: {},
+    pickerSheet: {
+      height: 420,
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: radius.l,
+      borderTopRightRadius: radius.l,
+      paddingTop: 8,
+    },
+
+    editOverlay: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+      backgroundColor: "rgba(0,0,0,0.5)",
+      padding: 24,
+    },
+    editCard: {
+      width: "100%",
+      maxWidth: 320,
+      backgroundColor: colors.surface,
+      borderRadius: radius.l,
+      padding: 20,
+    },
+    editTitle: {
+      ...typeStyles.h2,
+      color: colors.textPrimary,
+      marginBottom: 16,
+      textAlign: "center",
+    },
+  });
