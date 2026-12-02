@@ -14,20 +14,27 @@ import TransactionForm from "../../components/TransactionForm";
 export default function EditScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const txId = Number(id);
+
   const [tx, setTx] = useState<TransactionWithCategory | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() =>
+    Number.isFinite(txId) ? null : "Некорректный id",
+  );
 
   useEffect(() => {
-    if (!Number.isFinite(txId)) {
-      setError("Некорректный id");
-      return;
-    }
+    if (!Number.isFinite(txId)) return;
+    let alive = true;
     getTransactionById(txId)
       .then((row) => {
+        if (!alive) return;
         if (!row) setError("Операция не найдена");
         else setTx(row);
       })
-      .catch((e) => setError(String(e)));
+      .catch((e) => {
+        if (alive) setError(String(e));
+      });
+    return () => {
+      alive = false;
+    };
   }, [txId]);
 
   if (error) {

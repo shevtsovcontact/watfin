@@ -30,10 +30,7 @@ export default function AddScreen() {
         onSave={async (values) => {
           await addTransaction(values);
           setFormKey((k) => k + 1);
-          router.replace({
-            pathname: "/(tabs)",
-            params: { refresh: Date.now().toString() },
-          });
+          router.replace("/(tabs)");
         }}
       />
     </View>

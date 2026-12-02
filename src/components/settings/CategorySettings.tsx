@@ -76,7 +76,17 @@ export default function CategorySettings() {
   };
 
   useEffect(() => {
-    loadCategories();
+    let alive = true;
+    Promise.all([getCategories("expense"), getCategories("income")]).then(
+      ([exp, inc]) => {
+        if (!alive) return;
+        setExpenseCats(exp);
+        setIncomeCats(inc);
+      },
+    );
+    return () => {
+      alive = false;
+    };
   }, []);
 
   // ---------- добавление ----------

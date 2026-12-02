@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   SectionList,
   StyleSheet,
@@ -63,10 +63,6 @@ export default function HistoryScreen() {
   const load = useCallback(async () => {
     setTxs(await getTransactionsByMonth(month));
   }, [month]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
 
   useFocusEffect(
     useCallback(() => {

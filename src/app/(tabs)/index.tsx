@@ -1,19 +1,17 @@
 // app/(tabs)/index.tsx
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { FlatList, StyleSheet, Text, View } from "react-native";
-import { useLocalSearchParams, useFocusEffect } from "expo-router";
+import { useFocusEffect } from "expo-router";
 
 import { colors, radius, currency } from "../../theme/theme";
 import { type } from "../../theme/fonts";
 import {
-  getRecentTransactions,
   getMonthlyTotals,
+  getRecentTransactions,
   type Transaction,
 } from "../../db/transactions";
 
 export default function HomeScreen() {
-  const params = useLocalSearchParams<{ refresh?: string }>();
-
   const [totals, setTotals] = useState({ income: 0, expense: 0, balance: 0 });
   const [recent, setRecent] = useState<Transaction[]>([]);
 
@@ -24,12 +22,7 @@ export default function HomeScreen() {
     setRecent(await getRecentTransactions(10));
   }, []);
 
-  // подхват: пересоздаём load при изменении params.refresh
-  useEffect(() => {
-    load();
-  }, [params.refresh, load]);
-
-  // плюс обновление при каждом возврате на экран (переключение табов)
+  // грузим при монтировании и при каждом возврате на экран
   useFocusEffect(
     useCallback(() => {
       load();
@@ -41,7 +34,6 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.screen}>
-      {/* Баланс за месяц */}
       <View style={styles.card}>
         <Text style={styles.cardLabel}>Баланс за месяц</Text>
         <Text style={styles.balance}>
@@ -57,7 +49,6 @@ export default function HomeScreen() {
         </View>
       </View>
 
-      {/* Последние операции */}
       <Text style={styles.sectionTitle}>Последние операции</Text>
       <FlatList
         style={{ flex: 1 }}
@@ -91,7 +82,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 96,
   },
-
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.l,
@@ -104,9 +94,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", gap: 24, marginTop: 12 },
   income: { ...type.amount, color: colors.income },
   expense: { ...type.amount, color: colors.expense },
-
   sectionTitle: { ...type.h2, color: colors.textPrimary, marginBottom: 12 },
-
   txItem: {
     flexDirection: "row",
     justifyContent: "space-between",
