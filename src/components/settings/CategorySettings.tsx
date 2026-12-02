@@ -25,6 +25,7 @@ import {
 import { radius, useTheme, type ThemeColors } from "../../theme/theme";
 import { type as typeStyles } from "../../theme/fonts";
 import ConfirmDialog from "../ConfirmDialog";
+import { useToast, humanError } from "../Toast";
 
 const CATEGORY_COLORS = [
   "#F59E0B",
@@ -47,6 +48,7 @@ type PickerTarget = "add" | "edit" | null;
 
 export default function CategorySettings() {
   const { colors } = useTheme();
+  const toast = useToast();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const [expenseCats, setExpenseCats] = useState<Category[]>([]);
@@ -106,6 +108,9 @@ export default function CategorySettings() {
       setNewColor(DEFAULT_COLOR);
       setFormOpen(false);
       await loadCategories();
+      toast.show("Категория добавлена", "success");
+    } catch (e) {
+      toast.show(humanError(e, `Не удалось добавить: ${String(e)}`), "error");
     } finally {
       setSaving(false);
     }
@@ -132,6 +137,9 @@ export default function CategorySettings() {
       });
       setEditing(null);
       await loadCategories();
+      toast.show("Категория обновлена", "success");
+    } catch (e) {
+      toast.show(humanError(e, `Не удалось сохранить: ${String(e)}`), "error");
     } finally {
       setEditSaving(false);
     }
@@ -143,11 +151,12 @@ export default function CategorySettings() {
     if (!toDelete) return;
     try {
       await deleteCategory(toDelete.id);
-      await loadCategories();
-    } catch (e) {
-      console.error("Не удалось удалить категорию:", e);
-    } finally {
       setToDelete(null);
+      await loadCategories();
+      toast.show("Категория удалена", "success");
+    } catch (e) {
+      setToDelete(null);
+      toast.show(humanError(e, `Не удалось удалить: ${String(e)}`), "error");
     }
   };
 

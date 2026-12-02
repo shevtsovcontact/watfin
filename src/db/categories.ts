@@ -51,11 +51,13 @@ export async function addCategory(
 
 export async function deleteCategory(id: number) {
   const db = await getDb();
-  await db.runAsync(
-    "UPDATE transactions SET categoryId = NULL WHERE categoryId = ?",
-    [id],
-  );
-  await db.runAsync("DELETE FROM categories WHERE id = ?", [id]);
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      "UPDATE transactions SET category_id = NULL WHERE category_id = ?",
+      [id],
+    );
+    await db.runAsync("DELETE FROM categories WHERE id = ?", [id]);
+  });
 }
 
 export async function seedDefaultCategories(db: SQLiteDatabase) {

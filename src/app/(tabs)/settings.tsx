@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
-import { Alert, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import CategorySettings from "../../components/settings/CategorySettings";
 import { radius, useTheme, type ThemeColors } from "../../theme/theme";
 import { type as typeStyles } from "../../theme/fonts";
-import * as LegacyFS from "expo-file-system/legacy";
+import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import * as DocumentPicker from "expo-document-picker";
 import ConfirmDialog from "../../components/ConfirmDialog";
@@ -13,12 +13,14 @@ import {
   importBackup,
   type BackupPayload,
 } from "../../db/backup";
+import { useToast, humanError } from "../../components/Toast";
 
 type SettingsTab = "categories" | "general";
 
 export default function SettingsScreen() {
   const { colors, mode, setMode } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const toast = useToast();
   const [activeTab, setActiveTab] = useState<SettingsTab>("categories");
 
   const [pendingImport, setPendingImport] = useState<{
@@ -32,21 +34,22 @@ export default function SettingsScreen() {
       const payload = await exportBackup();
       const json = JSON.stringify(payload, null, 2);
       const stamp = new Date().toISOString().slice(0, 10);
-      const path = `${LegacyFS.cacheDirectory}watfin-backup-${stamp}.json`;
-      await LegacyFS.writeAsStringAsync(path, json, {
-        encoding: LegacyFS.EncodingType.UTF8,
+      const path = `${FileSystem.cacheDirectory}watfin-backup-${stamp}.json`;
+      await FileSystem.writeAsStringAsync(path, json, {
+        encoding: FileSystem.EncodingType.UTF8,
       });
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(path, {
           mimeType: "application/json",
           dialogTitle: "Сохранить бэкап watfin",
         });
+        toast.show("Бэкап создан", "success");
       } else {
-        Alert.alert("Шаринг недоступен", `Файл сохранён: ${path}`);
+        toast.show(`Файл сохранён: ${path}`, "info");
       }
     } catch (e) {
       console.error("Ошибка экспорта:", e);
-      Alert.alert("Ошибка экспорта", String(e));
+      toast.show(humanError(e, `Ошибка экспорта: ${String(e)}`), "error");
     }
   };
 
@@ -62,21 +65,21 @@ export default function SettingsScreen() {
       console.log("picked.uri:", picked.uri);
 
       // Копируем content:// в documentDirectory через legacy copyAsync
-      const dest = `${LegacyFS.documentDirectory}import-${Date.now()}.json`;
-      await LegacyFS.copyAsync({ from: picked.uri, to: dest });
+      const dest = `${FileSystem.documentDirectory}import-${Date.now()}.json`;
+      await FileSystem.copyAsync({ from: picked.uri, to: dest });
 
       // Теперь читаем уже из file:// в documentDirectory
-      const content = await LegacyFS.readAsStringAsync(dest, {
-        encoding: LegacyFS.EncodingType.UTF8,
+      const content = await FileSystem.readAsStringAsync(dest, {
+        encoding: FileSystem.EncodingType.UTF8,
       });
 
-      await LegacyFS.deleteAsync(dest, { idempotent: true });
+      await FileSystem.deleteAsync(dest, { idempotent: true });
 
       const payload = JSON.parse(content) as BackupPayload;
       setPendingImport({ payload, fileName: picked.name });
     } catch (e) {
       console.error("Ошибка чтения файла:", e);
-      Alert.alert("Ошибка импорта", String(e));
+      toast.show(humanError(e, `Ошибка импорта: ${String(e)}`), "error");
     }
   };
 
@@ -86,13 +89,13 @@ export default function SettingsScreen() {
     try {
       const result = await importBackup(pendingImport.payload);
       setPendingImport(null);
-      Alert.alert(
-        "Импорт завершён",
-        `Категорий: ${result.categories}\nОпераций: ${result.transactions}`,
+      toast.show(
+        `Импортировано: ${result.transactions} операций, ${result.categories} категорий`,
+        "success",
       );
     } catch (e) {
       console.error("Ошибка импорта:", e);
-      Alert.alert("Ошибка импорта", String(e));
+      toast.show(humanError(e, `Ошибка импорта: ${String(e)}`), "error");
     } finally {
       setImporting(false);
     }

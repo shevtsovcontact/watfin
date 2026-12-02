@@ -23,6 +23,7 @@ import {
   type ResolvedMode,
 } from "../theme/theme";
 import { getSetting, setSetting } from "../db/settings";
+import { ToastProvider } from "../components/Toast";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -75,24 +76,26 @@ export default function RootLayout() {
 
   return (
     <ThemeContext.Provider value={themeValue}>
-      <StatusBar style={resolvedMode === "dark" ? "light" : "dark"} />
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: {
-            backgroundColor: themeValue.colors.background,
-            paddingTop: insets.top + 16,
-          },
-          headerTintColor: themeValue.colors.textPrimary,
-          headerShadowVisible: false,
-        }}
-      >
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen
-          name="edit/[id]"
-          options={{ presentation: "modal", headerShown: false }}
-        />
-      </Stack>
+      <ToastProvider>
+        <StatusBar style={resolvedMode === "dark" ? "light" : "dark"} />
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: {
+              backgroundColor: themeValue.colors.background,
+              paddingTop: insets.top + 16,
+            },
+            headerTintColor: themeValue.colors.textPrimary,
+            headerShadowVisible: false,
+          }}
+        >
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen
+            name="edit/[id]"
+            options={{ presentation: "modal", headerShown: false }}
+          />
+        </Stack>
+      </ToastProvider>
     </ThemeContext.Provider>
   );
 }
