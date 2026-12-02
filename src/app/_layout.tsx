@@ -14,12 +14,13 @@ import {
 } from "@expo-google-fonts/manrope";
 import * as SplashScreen from "expo-splash-screen";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
+import { useColorScheme } from "react-native";
 import {
   ThemeContext,
   colors,
   lightColors,
   type ThemeMode,
+  type ResolvedMode,
 } from "../theme/theme";
 import { getSetting, setSetting } from "../db/settings";
 
@@ -37,15 +38,19 @@ export default function RootLayout() {
 
   const insets = useSafeAreaInsets();
 
-  const [mode, setModeState] = useState<ThemeMode>("dark");
+  const systemScheme = useColorScheme();
+  const [mode, setModeState] = useState<ThemeMode>("system");
   const [settingsLoaded, setSettingsLoaded] = useState(false);
 
   useEffect(() => {
     getSetting("theme_mode").then((v) => {
-      if (v === "light" || v === "dark") setModeState(v);
+      if (v === "light" || v === "dark" || v === "system") setModeState(v);
       setSettingsLoaded(true);
     });
   }, []);
+
+  const resolvedMode: ResolvedMode =
+    mode === "system" ? (systemScheme === "light" ? "light" : "dark") : mode;
 
   const setMode = useCallback((m: ThemeMode) => {
     setModeState(m);
@@ -55,10 +60,11 @@ export default function RootLayout() {
   const themeValue = useMemo(
     () => ({
       mode,
-      colors: mode === "dark" ? colors : lightColors,
+      resolvedMode,
+      colors: resolvedMode === "dark" ? colors : lightColors,
       setMode,
     }),
-    [mode, setMode],
+    [mode, resolvedMode, setMode],
   );
 
   useEffect(() => {
@@ -69,7 +75,7 @@ export default function RootLayout() {
 
   return (
     <ThemeContext.Provider value={themeValue}>
-      <StatusBar style={mode === "dark" ? "light" : "dark"} />
+      <StatusBar style={resolvedMode === "dark" ? "light" : "dark"} />
       <Stack
         screenOptions={{
           headerShown: false,

@@ -1,7 +1,5 @@
 import { createContext, useContext } from "react";
 
-export type ThemeMode = "dark" | "light";
-
 // без `as const`: иначе lightColors с другим background не совместится по типу
 export const colors = {
   background: "#1B1C22",
@@ -48,12 +46,17 @@ export const spacing = { xs: 4, s: 8, m: 16, l: 24, xl: 32 } as const;
 export const radius = { s: 8, m: 14, l: 22, pill: 999 } as const;
 export const currency = "Б";
 
+export type ThemeMode = "dark" | "light" | "system";
+export type ResolvedMode = "dark" | "light";
+
 export const ThemeContext = createContext<{
-  mode: ThemeMode;
+  mode: ThemeMode; // что выбрал пользователь
+  resolvedMode: ResolvedMode; // что фактически применилось
   colors: ThemeColors;
   setMode: (m: ThemeMode) => void;
 }>({
-  mode: "dark",
+  mode: "system",
+  resolvedMode: "dark",
   colors,
   setMode: () => {},
 });

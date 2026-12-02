@@ -1,12 +1,5 @@
 import { useMemo, useState } from "react";
-import {
-  Alert,
-  StyleSheet,
-  Switch,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Alert, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import CategorySettings from "../../components/settings/CategorySettings";
 import { radius, useTheme, type ThemeColors } from "../../theme/theme";
@@ -142,23 +135,26 @@ export default function SettingsScreen() {
         <CategorySettings />
       ) : (
         <View style={styles.general}>
-          <View style={styles.row}>
-            <View style={styles.rowLeft}>
-              <Ionicons
-                name={mode === "dark" ? "moon" : "sunny"}
-                size={20}
-                color={colors.textSecondary}
-              />
-              <Text style={styles.rowLabel}>Светлая тема</Text>
-            </View>
-            <Switch
-              value={mode === "light"}
-              onValueChange={(v) => setMode(v ? "light" : "dark")}
-              trackColor={{
-                false: colors.surfaceLight,
-                true: colors.goldBright,
-              }}
-              thumbColor={mode === "light" ? colors.gold : colors.textMuted}
+          <Text style={styles.sectionLabel}>Тема</Text>
+
+          <View style={styles.themeSegment}>
+            <ThemeOption
+              label="Светлая"
+              icon="sunny"
+              active={mode === "light"}
+              onPress={() => setMode("light")}
+            />
+            <ThemeOption
+              label="Тёмная"
+              icon="moon"
+              active={mode === "dark"}
+              onPress={() => setMode("dark")}
+            />
+            <ThemeOption
+              label="Системная"
+              icon="phone-portrait"
+              active={mode === "system"}
+              onPress={() => setMode("system")}
             />
           </View>
           <Text style={styles.sectionLabel}>Данные</Text>
@@ -207,6 +203,39 @@ export default function SettingsScreen() {
         onCancel={() => setPendingImport(null)}
       />
     </View>
+  );
+}
+
+function ThemeOption({
+  label,
+  icon,
+  active,
+  onPress,
+}: {
+  label: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  active: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  return (
+    <TouchableOpacity
+      style={[styles.themeOption, active && styles.themeOptionActive]}
+      onPress={onPress}
+      activeOpacity={0.7}
+    >
+      <Ionicons
+        name={icon}
+        size={22}
+        color={active ? colors.onAccent : colors.textSecondary}
+      />
+      <Text
+        style={[styles.themeOptionText, active && styles.themeOptionTextActive]}
+      >
+        {label}
+      </Text>
+    </TouchableOpacity>
   );
 }
 
@@ -278,5 +307,33 @@ const makeStyles = (colors: ThemeColors) =>
       marginTop: 8,
       paddingHorizontal: 4,
       lineHeight: 18,
+    },
+    themeSegment: {
+      flexDirection: "row",
+      gap: 8,
+      marginBottom: 8,
+    },
+    themeOption: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+      paddingVertical: 14,
+      borderRadius: radius.l,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    themeOptionActive: {
+      backgroundColor: colors.goldBright,
+      borderColor: colors.goldBright,
+    },
+    themeOptionText: {
+      ...typeStyles.caption,
+      color: colors.textSecondary,
+      fontWeight: "600",
+    },
+    themeOptionTextActive: {
+      color: colors.onAccent,
     },
   });
