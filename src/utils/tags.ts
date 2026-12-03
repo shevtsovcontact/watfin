@@ -24,3 +24,29 @@ export function hasTag(note: string | null | undefined, tag: string): boolean {
   }
   return false;
 }
+
+/** Экранирует строку для использования внутри RegExp. */
+const escapeRegex = (s: string): string =>
+  s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Заменяет `#from` на `#to` во всей заметке (регистронезависимо, только целые теги).
+ * `#работа` не тронет `#работа1`.
+ */
+export function renameTagInNote(
+  note: string,
+  from: string,
+  to: string,
+): string {
+  const re = new RegExp(`#${escapeRegex(from)}(?![\\p{L}\\p{N}_])`, "giu");
+  return note.replace(re, `#${to}`);
+}
+
+/**
+ * Удаляет `#tag` из заметки (все вхождения), нормализует пробелы.
+ * Возвращает `""`, если от заметки ничего не осталось.
+ */
+export function removeTagFromNote(note: string, tag: string): string {
+  const re = new RegExp(`#${escapeRegex(tag)}(?![\\p{L}\\p{N}_])`, "giu");
+  return note.replace(re, "").replace(/\s+/g, " ").trim();
+}

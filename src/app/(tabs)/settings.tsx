@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import CategorySettings from "../../components/settings/CategorySettings";
+import TagSettings from "../../components/settings/TagSettings";
 import { radius, useTheme, type ThemeColors } from "../../theme/theme";
 import { type as typeStyles } from "../../theme/fonts";
 import * as FileSystem from "expo-file-system/legacy";
@@ -16,7 +17,7 @@ import {
 } from "../../db/backup";
 import { useToast, humanError } from "../../components/Toast";
 
-type SettingsTab = "categories" | "general";
+type SettingsTab = "categories" | "tags" | "general";
 
 export default function SettingsScreen() {
   const { colors, mode, setMode } = useTheme();
@@ -106,7 +107,6 @@ export default function SettingsScreen() {
   return (
     <View style={styles.container}>
       <Text style={styles.title}>Настройки</Text>
-
       <View style={styles.tabsRow}>
         <TouchableOpacity
           style={[styles.tab, activeTab === "general" && styles.tabActive]}
@@ -134,11 +134,23 @@ export default function SettingsScreen() {
             Категории
           </Text>
         </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.tab, activeTab === "tags" && styles.tabActive]}
+          onPress={() => setActiveTab("tags")}
+        >
+          <Text
+            style={[
+              styles.tabText,
+              activeTab === "tags" && styles.tabTextActive,
+            ]}
+          >
+            Теги
+          </Text>
+        </TouchableOpacity>
       </View>
-
-      {activeTab === "categories" ? (
-        <CategorySettings />
-      ) : (
+      {activeTab === "categories" && <CategorySettings />}
+      {activeTab === "tags" && <TagSettings />}
+      {activeTab === "general" && (
         <View style={styles.general}>
           <Text style={styles.sectionLabel}>Тема</Text>
 
