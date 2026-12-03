@@ -34,6 +34,8 @@
 - 🏷️ Управление тегами в настройках — переименовать/удалить во всех операциях сразу
 - 🧪 Тесты — Jest + jest-expo, покрыты `utils/dates`, `utils/dateRange`, `utils/tags`
 - ⚙️ CI — GitHub Actions: `lint` + `tsc --noEmit` + `test` на push/PR
+- 💱 Настраиваемая валюта (Б ₽ $ € ₸ ₴ £ ¥), хардкод «Б» вычищен
+- 👆 Свайп-удаление операций в истории (`ReanimatedSwipeable`)
 - 💾 Всё локально — без сети, без аккаунтов
 
 ## Запуск
@@ -135,6 +137,7 @@ templates       (id, amount, type, category_id → categories.id, note, sort_ord
 - `date` — локальная строка `YYYY-MM-DD`.
 - `theme_mode` в `app_meta` — `"dark"` / `"light"` / `"system"` (дефолт для новых установок — `system`).
 - При изменении схемы поднимается `DB_VERSION` в `src/db/index.ts` — **база пересоздаётся** (DROP + CREATE). Пока это допустимо для MVP, в roadmap — переход на `ALTER`-миграции, чтобы не терять данные.
+- `currency` в `app_meta` — код валюты (`"Б"`, `"₽"`, `"$"`, …). Дефолт — `DEFAULT_CURRENCY` из `theme.ts`. `CURRENCY_OPTIONS` — список для UI в настройках.
 
 ## Ключевые архитектурные решения
 
@@ -160,6 +163,8 @@ templates       (id, amount, type, category_id → categories.id, note, sort_ord
 - **Миграции БД** (`src/db/index.ts`). Пошаговые, через `migrate(db, fromVersion)` с `if (fromVersion < N)`. **Не использовать DROP при `DB_VERSION++`** — только `ALTER TABLE` / `CREATE TABLE IF NOT EXISTS` в шагах миграции. Текущая версия — `DB_VERSION = 5`.
 - **`advanceDate(ymd, frequency, interval, anchorDay?)`** (`src/utils/dates.ts`). Для `monthly`/`yearly` `anchorDay` сохраняет исходное число месяца из `start_date`. `processRecurringRules` передаёт `parseLocalDate(rule.startDate).getDate()`. Без `anchorDay` 31-е «залипает» на 28/29/30 после первого короткого месяца — реальный баг, поймали тестом (`__tests__/utils/dates.test.ts`). `advanceDate` реэкспортируется из `recurring.ts` для совместимости.
 - **Тесты и CI.** `jest-expo` через `preset: "jest-expo"` в `package.json`, тесты только для чистых `utils/*` — RN-компоненты не импортируются (иначе нужны `transformIgnorePatterns`). `tsconfig.json` требует `"types": ["expo/types", "jest"]` — иначе `describe`/`expect` не типизируются (наследие `expo/tsconfig.base`). CI: `npm ci → lint → tsc --noEmit → test --ci --runInBand`.
+- **Валюта через `useTheme()`.** `const { colors, currency } = useTheme()`. Значение хранится в `app_meta`, ключ `currency`, читается/пишется в `_layout.tsx` вместе с `theme_mode` (`Promise.all`). Дефолт — `DEFAULT_CURRENCY = "Б"`. Константа `currency` больше **не** экспортируется из `theme.ts` — не импортировать её напрямую. `CURRENCY_OPTIONS` — единый список для пикера в настройках.
+- **Свайп-удаление — `ReanimatedSwipeable`, а не `Swipeable`.** В `react-native-gesture-handler` v3 корневой `Swipeable` удалён; используем `import ReanimatedSwipeable from "react-native-gesture-handler/ReanimatedSwipeable"`. Требует `GestureHandlerRootView` в корне (`_layout.tsx`) и `react-native-worklets/plugin` последним в `babel.config.js` (Reanimated 4). После правок Babel — только `npx expo start -c`. `TransactionItem` не оборачивается в `Swipeable`, если `selectable` включён (режим массового выбора) или `onDelete` не передан (главный экран).
 
 ## Roadmap
 
@@ -228,6 +233,7 @@ templates       (id, amount, type, category_id → categories.id, note, sort_ord
 - **`humanError(e, fallback)`** (`src/utils/errors.ts`) — в `console.error` полный текст, в тост — fallback. В `__DEV__` показывает детали, в проде — только fallback. Использовать везде в `catch`.
 - **`useFocusEffect` из `expo-router`** — единственный способ обновления данных на фокусируемых экранах. **Не использовать `useIsFocused`** из `@react-navigation/native` (крашится с `Couldn't find a navigation object` в SDK 58). **Не использовать `useEffect` для загрузки данных** на экранах с фокусом — только `useFocusEffect`.
 - **Anchor day из `start_date`, а не из UI.** Если создать правило «31-го» в феврале, `start_date` будет `2026-02-28` → anchor = 28, и правило «застрянет» на 28-м. В форме создания (`src/app/recurring.tsx`) нет отдельного поля «число месяца» — `start_date` выбирается как календарная дата. Фикс: добавить в форму поле «день месяца» и передавать `startDate` + `anchorDay` раздельно. Не баг `advanceDate`.
+- **`Swipeable` удалён в gesture-handler v3.** Если в проекте где-то остался `import { Swipeable } from "react-native-gesture-handler"` — падает с `has no exported member 'Swipeable'`. Правильно — `ReanimatedSwipeable` (см. выше). На RN Web свайп не работает; там остаётся long-press → «Удалить».
 
 ## Лицензия
 
