@@ -147,3 +147,57 @@ export async function deleteTransactions(ids: number[]): Promise<void> {
     ids,
   );
 }
+
+export interface MonthlyTotal {
+  month: string; // 'YYYY-MM'
+  income: number;
+  expense: number;
+}
+
+const monthKeyOf = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+
+/**
+ * Возвращает totals за `monthsBack` месяцев подряд, включая `endMonth` (по умолчанию — текущий).
+ * Пропущенные месяцы заполняются нулями. Порядок: от самого старого к `endMonth`.
+ */
+export async function getMonthlyTotalsRange(
+  monthsBack: number,
+  endMonth?: string,
+): Promise<MonthlyTotal[]> {
+  const db = await getDb();
+  const end = endMonth ?? monthKeyOf(new Date());
+  const [ey, em] = end.split("-").map(Number);
+
+  const months: string[] = [];
+  for (let i = monthsBack - 1; i >= 0; i--) {
+    // локальные месяцы без UTC-сдвига
+    months.push(monthKeyOf(new Date(ey, em - 1 - i, 1)));
+  }
+
+  const from = months[0];
+  const to = months[months.length - 1];
+
+  const rows = await db.getAllAsync<{
+    month: string;
+    type: TxType;
+    total: number;
+  }>(
+    `SELECT substr(date, 1, 7) AS month, type, SUM(amount) AS total
+     FROM transactions
+     WHERE substr(date, 1, 7) >= ? AND substr(date, 1, 7) <= ?
+     GROUP BY month, type`,
+    [from, to],
+  );
+
+  const byMonth = new Map<string, { income: number; expense: number }>();
+  for (const m of months) byMonth.set(m, { income: 0, expense: 0 });
+  for (const r of rows) {
+    const entry = byMonth.get(r.month);
+    if (!entry) continue;
+    if (r.type === "income") entry.income = r.total;
+    else entry.expense = r.total;
+  }
+
+  return months.map((month) => ({ month, ...byMonth.get(month)! }));
+}

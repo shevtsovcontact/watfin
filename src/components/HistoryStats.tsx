@@ -16,7 +16,9 @@ import { type as typeStyles } from "../theme/fonts";
 import {
   getCategoryStats,
   getMonthlyTotals,
+  getMonthlyTotalsRange,
   type CategoryStat,
+  type MonthlyTotal,
   type TxType,
 } from "../db/transactions";
 import {
@@ -26,6 +28,7 @@ import {
   type BudgetWithCategory,
 } from "../db/budgets";
 import { useToast, humanError } from "./Toast";
+import MonthlyChart from "./MonthlyChart";
 
 const fmt = (n: number) =>
   n.toLocaleString("ru-RU", { maximumFractionDigits: 2 });
@@ -46,6 +49,7 @@ export default function HistoryStats({ month }: { month: string }) {
   const [stats, setStats] = useState<CategoryStat[]>([]);
   const [totals, setTotals] = useState({ income: 0, expense: 0, balance: 0 });
   const [budgets, setBudgets] = useState<BudgetWithCategory[]>([]);
+  const [range, setRange] = useState<MonthlyTotal[]>([]);
 
   const [editor, setEditor] = useState<BudgetEditorState>(null);
   const [limitInput, setLimitInput] = useState("");
@@ -56,11 +60,13 @@ export default function HistoryStats({ month }: { month: string }) {
       getCategoryStats(month, type),
       getMonthlyTotals(month),
       getBudgetsForMonth(month),
-    ]).then(([s, t, b]) => {
+      getMonthlyTotalsRange(12),
+    ]).then(([s, t, b, r]) => {
       if (!alive) return;
       setStats(s);
       setTotals(t);
       setBudgets(b);
+      setRange(r);
     });
     return () => {
       alive = false;
@@ -139,6 +145,8 @@ export default function HistoryStats({ month }: { month: string }) {
           </Text>
         </View>
       </View>
+
+      <MonthlyChart data={range} />
 
       <View style={styles.segment}>
         <Text
