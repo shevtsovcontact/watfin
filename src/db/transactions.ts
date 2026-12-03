@@ -137,3 +137,13 @@ export async function getCategoryStats(
     [type, month],
   );
 }
+
+export async function deleteTransactions(ids: number[]): Promise<void> {
+  if (ids.length === 0) return;
+  const db = await getDb();
+  const placeholders = ids.map(() => "?").join(",");
+  await db.runAsync(
+    `DELETE FROM transactions WHERE id IN (${placeholders})`,
+    ids,
+  );
+}

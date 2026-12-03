@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { currency, radius, useTheme, type ThemeColors } from "../theme/theme";
 import { type as typeStyles } from "../theme/fonts";
 import type { TransactionWithCategory } from "../db/transactions";
@@ -8,24 +9,39 @@ type Props = {
   tx: TransactionWithCategory;
   onPress?: () => void;
   onLongPress?: () => void;
+  selectable?: boolean;
+  selected?: boolean;
 };
 
 const fmt = (n: number) =>
   n.toLocaleString("ru-RU", { maximumFractionDigits: 2 });
 
-export default function TransactionItem({ tx, onPress, onLongPress }: Props) {
+export default function TransactionItem({
+  tx,
+  onPress,
+  onLongPress,
+  selectable = false,
+  selected = false,
+}: Props) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const isIncome = tx.type === "income";
 
   return (
     <TouchableOpacity
-      style={styles.row}
+      style={[styles.row, selectable && selected && styles.rowSelected]}
       activeOpacity={0.7}
       onPress={onPress}
       onLongPress={onLongPress}
       delayLongPress={350}
     >
+      {selectable && (
+        <View style={[styles.checkbox, selected && styles.checkboxSelected]}>
+          {selected && (
+            <Ionicons name="checkmark" size={14} color={colors.onAccent} />
+          )}
+        </View>
+      )}
       <View
         style={[
           styles.icon,
@@ -66,6 +82,25 @@ const makeStyles = (colors: ThemeColors) =>
       borderRadius: radius.m,
       padding: 12,
       marginBottom: 8,
+      borderWidth: 1,
+      borderColor: "transparent",
+    },
+    rowSelected: {
+      borderColor: colors.goldBright,
+    },
+    checkbox: {
+      width: 22,
+      height: 22,
+      borderRadius: 11,
+      borderWidth: 2,
+      borderColor: colors.border,
+      alignItems: "center",
+      justifyContent: "center",
+      marginRight: 10,
+    },
+    checkboxSelected: {
+      backgroundColor: colors.goldBright,
+      borderColor: colors.goldBright,
     },
     icon: {
       width: 40,

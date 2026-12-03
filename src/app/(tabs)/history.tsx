@@ -15,7 +15,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { radius, useTheme, type ThemeColors } from "../../theme/theme";
 import { type as typeStyles } from "../../theme/fonts";
 import {
-  deleteTransaction,
+  deleteTransactions,
   getTransactionsByMonth,
   type TransactionWithCategory,
   type TxType,
@@ -25,6 +25,7 @@ import ConfirmDialog from "../../components/ConfirmDialog";
 import HistoryStats from "../../components/HistoryStats";
 import EmptyState from "../../components/EmptyState";
 import Skeleton from "../../components/Skeleton";
+import { useToast, humanError } from "../../components/Toast";
 
 const monthKey = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -58,6 +59,7 @@ export default function HistoryScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const router = useRouter();
+  const toast = useToast();
 
   const [tab, setTab] = useState<HistoryTab>("operations");
   const [filter, setFilter] = useState<TxFilter>("all");
@@ -67,12 +69,14 @@ export default function HistoryScreen() {
   const [month, setMonth] = useState(monthKey(new Date()));
   const [txs, setTxs] = useState<TransactionWithCategory[]>([]);
   const [loading, setLoading] = useState(true);
-  const [toDelete, setToDelete] = useState<TransactionWithCategory | null>(
-    null,
-  );
+
+  // selection
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
 
   const currentMonthKey = monthKey(new Date());
   const isCurrentMonth = month === currentMonthKey;
+  const selectionActive = selectedIds.size > 0;
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -86,10 +90,10 @@ export default function HistoryScreen() {
   useFocusEffect(
     useCallback(() => {
       load();
+      setSelectedIds(new Set()); // сброс выбора при возврате на экран
     }, [load]),
   );
 
-  // Категории, которые реально есть в текущем месяце с учётом фильтра типа
   const activeCategories = useMemo(() => {
     const map = new Map<
       number,
@@ -135,13 +139,6 @@ export default function HistoryScreen() {
       .map(([date, data]) => ({ title: date, data }));
   }, [filteredTxs]);
 
-  const confirmDelete = async () => {
-    if (!toDelete) return;
-    await deleteTransaction(toDelete.id);
-    setToDelete(null);
-    await load();
-  };
-
   const handleSetTypeFilter = (f: TxFilter) => {
     if (f === filter) return;
     setFilter(f);
@@ -151,11 +148,56 @@ export default function HistoryScreen() {
   const changeMonth = (delta: number) => {
     setMonth((k) => shiftMonth(k, delta));
     setCategoryFilter(null);
+    setSelectedIds(new Set());
   };
 
   const goToToday = () => {
     setMonth(currentMonthKey);
     setCategoryFilter(null);
+    setSelectedIds(new Set());
+  };
+
+  const toggleSelection = (id: number) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const handlePress = (id: number) => {
+    if (selectionActive) {
+      toggleSelection(id);
+    } else {
+      router.push({
+        pathname: "/edit/[id]",
+        params: { id: String(id) },
+      });
+    }
+  };
+
+  const handleLongPress = (id: number) => {
+    toggleSelection(id);
+  };
+
+  const confirmBulkDeleteAction = async () => {
+    const ids = [...selectedIds];
+    try {
+      await deleteTransactions(ids);
+      setConfirmBulkDelete(false);
+      setSelectedIds(new Set());
+      await load();
+      toast.show(
+        ids.length === 1
+          ? "Операция удалена"
+          : `Удалено ${ids.length} операций`,
+        "success",
+      );
+    } catch (e) {
+      console.error("Не удалось удалить операции:", e);
+      toast.show(humanError(e, "Не удалось удалить операции"), "error");
+    }
   };
 
   const hasQuery = query.trim().length > 0;
@@ -171,149 +213,175 @@ export default function HistoryScreen() {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>История</Text>
-
-      <View style={styles.tabsRow}>
-        <TouchableOpacity
-          style={[styles.tab, tab === "operations" && styles.tabActive]}
-          onPress={() => setTab("operations")}
-        >
-          <Text
-            style={[
-              styles.tabText,
-              tab === "operations" && styles.tabTextActive,
-            ]}
+      {selectionActive ? (
+        <View style={styles.selectionBar}>
+          <TouchableOpacity
+            onPress={() => setSelectedIds(new Set())}
+            hitSlop={8}
           >
-            Операции
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.tab, tab === "stats" && styles.tabActive]}
-          onPress={() => setTab("stats")}
-        >
-          <Text
-            style={[styles.tabText, tab === "stats" && styles.tabTextActive]}
+            <Text style={styles.selectionCancel}>Отмена</Text>
+          </TouchableOpacity>
+          <Text style={styles.selectionCount}>Выбрано: {selectedIds.size}</Text>
+          <TouchableOpacity
+            style={styles.selectionDeleteBtn}
+            onPress={() => setConfirmBulkDelete(true)}
+            activeOpacity={0.8}
           >
-            Статистика
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      <View style={styles.monthRow}>
-        <TouchableOpacity
-          style={styles.monthBtn}
-          onPress={() => changeMonth(-1)}
-        >
-          <Text style={styles.monthArrow}>‹</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.monthLabelWrap}
-          onPress={goToToday}
-          disabled={isCurrentMonth}
-        >
-          <Text
-            style={[
-              styles.monthLabel,
-              !isCurrentMonth && styles.monthLabelLink,
-            ]}
-          >
-            {formatMonthLabel(month)}
-          </Text>
-          {!isCurrentMonth && (
-            <Text style={styles.monthHint}>вернуться к текущему</Text>
-          )}
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.monthBtn}
-          onPress={() => changeMonth(1)}
-        >
-          <Text style={styles.monthArrow}>›</Text>
-        </TouchableOpacity>
-      </View>
-
-      {tab === "operations" && (
+            <Text style={styles.selectionDeleteText}>Удалить</Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
         <>
-          <View style={styles.searchRow}>
-            <TextInput
-              style={styles.searchInput}
-              value={query}
-              onChangeText={setQuery}
-              placeholder="Поиск по заметке или категории"
-              placeholderTextColor={colors.textMuted}
-              autoCorrect={false}
-              returnKeyType="search"
-            />
-            {hasQuery && (
-              <TouchableOpacity
-                style={styles.clearBtn}
-                onPress={() => setQuery("")}
-                hitSlop={8}
-              >
-                <Text style={styles.clearText}>✕</Text>
-              </TouchableOpacity>
-            )}
-          </View>
+          <Text style={styles.title}>История</Text>
 
-          <View style={styles.filterRow}>
-            <FilterChip
-              label="Все"
-              active={filter === "all"}
-              onPress={() => handleSetTypeFilter("all")}
-            />
-            <FilterChip
-              label="Расходы"
-              active={filter === "expense"}
-              activeColor={colors.expense}
-              onPress={() => handleSetTypeFilter("expense")}
-            />
-            <FilterChip
-              label="Доходы"
-              active={filter === "income"}
-              activeColor={colors.income}
-              onPress={() => handleSetTypeFilter("income")}
-            />
-          </View>
-
-          {activeCategories.length > 0 && (
-            <View style={styles.categoryTriggerRow}>
-              <TouchableOpacity
+          <View style={styles.tabsRow}>
+            <TouchableOpacity
+              style={[styles.tab, tab === "operations" && styles.tabActive]}
+              onPress={() => setTab("operations")}
+            >
+              <Text
                 style={[
-                  styles.categoryTrigger,
-                  categoryFilter !== null && styles.categoryTriggerActive,
+                  styles.tabText,
+                  tab === "operations" && styles.tabTextActive,
                 ]}
-                onPress={() => setCategoryPickerOpen(true)}
-                activeOpacity={0.7}
               >
-                <Text
-                  style={[
-                    styles.categoryTriggerText,
-                    categoryFilter !== null && styles.categoryTriggerTextActive,
-                  ]}
-                  numberOfLines={1}
-                >
-                  {selectedCategory
-                    ? `${selectedCategory.emoji ? `${selectedCategory.emoji} ` : ""}${selectedCategory.name}`
-                    : "Все категории"}
-                </Text>
-                <Text
-                  style={[
-                    styles.categoryTriggerChevron,
-                    categoryFilter !== null && styles.categoryTriggerTextActive,
-                  ]}
-                >
-                  ▾
-                </Text>
-              </TouchableOpacity>
-              {categoryFilter !== null && (
-                <TouchableOpacity
-                  style={styles.categoryClearBtn}
-                  onPress={() => setCategoryFilter(null)}
-                  hitSlop={8}
-                >
-                  <Text style={styles.clearText}>✕</Text>
-                </TouchableOpacity>
+                Операции
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.tab, tab === "stats" && styles.tabActive]}
+              onPress={() => setTab("stats")}
+            >
+              <Text
+                style={[
+                  styles.tabText,
+                  tab === "stats" && styles.tabTextActive,
+                ]}
+              >
+                Статистика
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.monthRow}>
+            <TouchableOpacity
+              style={styles.monthBtn}
+              onPress={() => changeMonth(-1)}
+            >
+              <Text style={styles.monthArrow}>‹</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.monthLabelWrap}
+              onPress={goToToday}
+              disabled={isCurrentMonth}
+            >
+              <Text
+                style={[
+                  styles.monthLabel,
+                  !isCurrentMonth && styles.monthLabelLink,
+                ]}
+              >
+                {formatMonthLabel(month)}
+              </Text>
+              {!isCurrentMonth && (
+                <Text style={styles.monthHint}>вернуться к текущему</Text>
               )}
-            </View>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.monthBtn}
+              onPress={() => changeMonth(1)}
+            >
+              <Text style={styles.monthArrow}>›</Text>
+            </TouchableOpacity>
+          </View>
+
+          {tab === "operations" && (
+            <>
+              <View style={styles.searchRow}>
+                <TextInput
+                  style={styles.searchInput}
+                  value={query}
+                  onChangeText={setQuery}
+                  placeholder="Поиск по заметке или категории"
+                  placeholderTextColor={colors.textMuted}
+                  autoCorrect={false}
+                  returnKeyType="search"
+                />
+                {hasQuery && (
+                  <TouchableOpacity
+                    style={styles.clearBtn}
+                    onPress={() => setQuery("")}
+                    hitSlop={8}
+                  >
+                    <Text style={styles.clearText}>✕</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+
+              <View style={styles.filterRow}>
+                <FilterChip
+                  label="Все"
+                  active={filter === "all"}
+                  onPress={() => handleSetTypeFilter("all")}
+                />
+                <FilterChip
+                  label="Расходы"
+                  active={filter === "expense"}
+                  activeColor={colors.expense}
+                  onPress={() => handleSetTypeFilter("expense")}
+                />
+                <FilterChip
+                  label="Доходы"
+                  active={filter === "income"}
+                  activeColor={colors.income}
+                  onPress={() => handleSetTypeFilter("income")}
+                />
+              </View>
+
+              {activeCategories.length > 0 && (
+                <View style={styles.categoryTriggerRow}>
+                  <TouchableOpacity
+                    style={[
+                      styles.categoryTrigger,
+                      categoryFilter !== null && styles.categoryTriggerActive,
+                    ]}
+                    onPress={() => setCategoryPickerOpen(true)}
+                    activeOpacity={0.7}
+                  >
+                    <Text
+                      style={[
+                        styles.categoryTriggerText,
+                        categoryFilter !== null &&
+                          styles.categoryTriggerTextActive,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {selectedCategory
+                        ? `${selectedCategory.emoji ? `${selectedCategory.emoji} ` : ""}${selectedCategory.name}`
+                        : "Все категории"}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.categoryTriggerChevron,
+                        categoryFilter !== null &&
+                          styles.categoryTriggerTextActive,
+                      ]}
+                    >
+                      ▾
+                    </Text>
+                  </TouchableOpacity>
+                  {categoryFilter !== null && (
+                    <TouchableOpacity
+                      style={styles.categoryClearBtn}
+                      onPress={() => setCategoryFilter(null)}
+                      hitSlop={8}
+                    >
+                      <Text style={styles.clearText}>✕</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              )}
+            </>
           )}
         </>
       )}
@@ -344,13 +412,10 @@ export default function HistoryScreen() {
             renderItem={({ item }) => (
               <TransactionItem
                 tx={item}
-                onPress={() =>
-                  router.push({
-                    pathname: "/edit/[id]",
-                    params: { id: String(item.id) },
-                  })
-                }
-                onLongPress={() => setToDelete(item)}
+                selectable={selectionActive}
+                selected={selectedIds.has(item.id)}
+                onPress={() => handlePress(item.id)}
+                onLongPress={() => handleLongPress(item.id)}
               />
             )}
             ListEmptyComponent={
@@ -441,16 +506,16 @@ export default function HistoryScreen() {
       </Modal>
 
       <ConfirmDialog
-        visible={toDelete !== null}
-        title="Удалить операцию?"
-        message={
-          toDelete
-            ? `${toDelete.categoryName ?? "Без категории"} · ${toDelete.amount}`
-            : undefined
+        visible={confirmBulkDelete}
+        title={
+          selectedIds.size === 1
+            ? "Удалить операцию?"
+            : `Удалить ${selectedIds.size} операций?`
         }
+        message="Отменить это действие будет нельзя"
         destructive
-        onConfirm={confirmDelete}
-        onCancel={() => setToDelete(null)}
+        onConfirm={confirmBulkDeleteAction}
+        onCancel={() => setConfirmBulkDelete(false)}
       />
     </View>
   );
@@ -496,6 +561,37 @@ const makeStyles = (colors: ThemeColors) =>
       color: colors.textPrimary,
       marginBottom: 16,
       paddingHorizontal: 16,
+    },
+
+    selectionBar: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      marginBottom: 12,
+      gap: 12,
+    },
+    selectionCancel: {
+      ...typeStyles.body,
+      color: colors.textSecondary,
+      fontWeight: "600",
+    },
+    selectionCount: {
+      ...typeStyles.body,
+      color: colors.textPrimary,
+      fontWeight: "700",
+    },
+    selectionDeleteBtn: {
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+      borderRadius: radius.pill,
+      backgroundColor: colors.expense,
+    },
+    selectionDeleteText: {
+      ...typeStyles.caption,
+      color: colors.onAccent,
+      fontWeight: "700",
     },
 
     tabsRow: {
@@ -703,6 +799,7 @@ const makeStyles = (colors: ThemeColors) =>
       textAlign: "center",
       marginTop: 32,
     },
+
     skeletonList: {
       paddingHorizontal: 16,
       paddingTop: 8,
