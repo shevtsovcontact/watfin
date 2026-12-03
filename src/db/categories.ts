@@ -52,6 +52,7 @@ export async function addCategory(
 export async function deleteCategory(id: number) {
   const db = await getDb();
   await db.withTransactionAsync(async () => {
+    await db.runAsync("DELETE FROM budgets WHERE category_id = ?", [id]);
     await db.runAsync(
       "UPDATE transactions SET category_id = NULL WHERE category_id = ?",
       [id],

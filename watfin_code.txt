@@ -1,0 +1,4954 @@
+===== ./.vscode/extensions.json =====
+{ "recommendations": ["expo.vscode-expo-tools"] }
+
+===== ./.vscode/settings.json =====
+{
+  "editor.codeActionsOnSave": {
+    "source.fixAll": "explicit",
+    "source.organizeImports": "explicit",
+    "source.sortMembers": "explicit"
+  }
+}
+
+===== ./app.json =====
+{
+  "expo": {
+    "name": "watfin",
+    "slug": "watfin",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "watfin",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "icon": "./assets/expo.icon"
+    },
+    "android": {
+      "permissions": ["READ_EXTERNAL_STORAGE", "READ_MEDIA_DOCUMENTS"],
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "backgroundImage": "./assets/images/android-icon-background.png",
+        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "output": "server",
+      "favicon": "./assets/images/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#208AEF",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 76
+        }
+      ],
+      "expo-sqlite",
+      "expo-font",
+      "@react-native-community/datetimepicker",
+      "expo-sharing"
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}
+
+===== ./eslint.config.js =====
+// eslint.config.js
+const expoConfig = require("eslint-config-expo/flat");
+
+module.exports = [
+  ...expoConfig,
+  {
+    rules: {
+      "react-hooks/set-state-in-effect": "error",
+    },
+  },
+  {
+    files: ["src/hooks/use-color-scheme.web.ts"],
+    rules: {
+      // стандартный Expo-паттерн для SSR-гидратации, легитимный setState в эффекте
+      "react-hooks/set-state-in-effect": "off",
+    },
+  },
+];
+
+===== ./expo-env.d.ts =====
+/// <reference types="expo/types" />
+
+// NOTE: This file should not be edited and should be in your git ignore
+===== ./package.json =====
+{
+  "name": "watfin",
+  "version": "1.0.0",
+  "main": "expo-router/entry",
+  "dependencies": {
+    "@expo-google-fonts/manrope": "^0.4.3",
+    "@expo-google-fonts/unbounded": "^0.4.1",
+    "@expo/ui": "~58.0.29",
+    "@expo/vector-icons": "^15.0.2",
+    "@react-native-community/datetimepicker": "9.2.1",
+    "@react-navigation/bottom-tabs": "^7.22.0",
+    "expo": "~58.0.26",
+    "expo-constants": "~58.0.16",
+    "expo-device": "~58.0.5",
+    "expo-document-picker": "~58.0.5",
+    "expo-file-system": "~58.0.15",
+    "expo-font": "~58.0.12",
+    "expo-glass-effect": "~58.0.5",
+    "expo-image": "~58.0.18",
+    "expo-linking": "~58.0.17",
+    "expo-router": "~58.0.32",
+    "expo-sharing": "~58.0.24",
+    "expo-splash-screen": "~58.0.14",
+    "expo-sqlite": "~58.0.18",
+    "expo-status-bar": "~58.0.5",
+    "expo-symbols": "~58.0.5",
+    "expo-system-ui": "~58.0.7",
+    "expo-web-browser": "~58.1.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-emoji-selector": "^0.2.0",
+    "react-native-gesture-handler": "~3.3.0",
+    "react-native-reanimated": "4.7.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.30.1",
+    "react-native-web": "~0.21.4",
+    "react-native-worklets": "0.13.0"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.0",
+    "eslint": "^9.0.0",
+    "eslint-config-expo": "~58.0.4",
+    "patch-package": "^8.0.1",
+    "typescript": "~6.0.3"
+  },
+  "scripts": {
+    "start": "expo start",
+    "reset-project": "node ./scripts/reset-project.js",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "web": "expo start --web",
+    "lint": "expo lint",
+    "postinstall": "patch-package"
+  },
+  "private": true
+}
+
+===== ./scripts/reset-project.js =====
+#!/usr/bin/env node
+
+/**
+ * This script is used to reset the project to a blank state.
+ * It deletes or moves the /src and /scripts directories to /example based on user input and creates a new /src/app directory with an index.tsx and _layout.tsx file.
+ * Demo images in /assets/images are deleted or moved along with them.
+ * You can remove the `reset-project` script from package.json and safely delete this file after running it.
+ */
+
+const fs = require("fs");
+const path = require("path");
+const readline = require("readline");
+
+const root = process.cwd();
+const oldDirs = ["src", "scripts"];
+const exampleDir = "example";
+const newAppDir = "src/app";
+const exampleDirPath = path.join(root, exampleDir);
+// Demo images and folders used only by the files in /src
+const exampleAssets = [
+  "expo-badge.png",
+  "expo-badge-white.png",
+  "expo-logo.png",
+  "logo-glow.png",
+  "react-logo.png",
+  "react-logo@2x.png",
+  "react-logo@3x.png",
+  "tutorial-web.png",
+  "tabIcons",
+];
+
+const indexContent = `import { Text, View, StyleSheet } from "react-native";
+
+export default function Index() {
+  return (
+    <View style={styles.container}>
+      <Text>Edit src/app/index.tsx to edit this screen.</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});
+`;
+
+const layoutContent = `import { Stack } from "expo-router";
+
+export default function RootLayout() {
+  return <Stack />;
+}
+`;
+
+const rl = readline.createInterface({
+  input: process.stdin,
+  output: process.stdout,
+});
+
+const moveDirectories = async (userInput) => {
+  try {
+    if (userInput === "y") {
+      // Create the app-example directory
+      await fs.promises.mkdir(exampleDirPath, { recursive: true });
+      await fs.promises.mkdir(path.join(exampleDirPath, "assets/images"), { recursive: true });
+      console.log(`📁 /${exampleDir} directory created.`);
+    }
+
+    // Move old directories to new app-example directory or delete them
+    for (const dir of oldDirs) {
+      const oldDirPath = path.join(root, dir);
+      if (fs.existsSync(oldDirPath)) {
+        if (userInput === "y") {
+          const newDirPath = path.join(root, exampleDir, dir);
+          await fs.promises.rename(oldDirPath, newDirPath);
+          console.log(`➡️ /${dir} moved to /${exampleDir}/${dir}.`);
+        } else {
+          await fs.promises.rm(oldDirPath, { recursive: true, force: true });
+          console.log(`❌ /${dir} deleted.`);
+        }
+      } else {
+        console.log(`➡️ /${dir} does not exist, skipping.`);
+      }
+    }
+
+    // Move demo assets to /example or delete them
+    for (const asset of exampleAssets) {
+      const assetPath = path.join(root, "assets/images", asset);
+      if (fs.existsSync(assetPath)) {
+        if (userInput === "y") {
+          const newAssetPath = path.join(exampleDirPath, "assets/images", asset);
+          await fs.promises.rename(assetPath, newAssetPath);
+          console.log(
+            `➡️ /assets/images/${asset} moved to /${exampleDir}/assets/images/${asset}.`
+          );
+        } else {
+          await fs.promises.rm(assetPath, { recursive: true, force: true });
+          console.log(`❌ /assets/images/${asset} deleted.`);
+        }
+      }
+    }
+
+    // Create new /src/app directory
+    const newAppDirPath = path.join(root, newAppDir);
+    await fs.promises.mkdir(newAppDirPath, { recursive: true });
+    console.log("\n📁 New /src/app directory created.");
+
+    // Create index.tsx
+    const indexPath = path.join(newAppDirPath, "index.tsx");
+    await fs.promises.writeFile(indexPath, indexContent);
+    console.log("📄 src/app/index.tsx created.");
+
+    // Create _layout.tsx
+    const layoutPath = path.join(newAppDirPath, "_layout.tsx");
+    await fs.promises.writeFile(layoutPath, layoutContent);
+    console.log("📄 src/app/_layout.tsx created.");
+
+    console.log("\n✅ Project reset complete. Next steps:");
+    console.log(
+      `1. Run \`npx expo start\` to start a development server.\n2. Edit src/app/index.tsx to edit the main screen.\n3. Put all your application code in /src, only screens and layout files should be in /src/app.${
+        userInput === "y"
+          ? `\n4. Delete the /${exampleDir} directory when you're done referencing it.`
+          : ""
+      }`
+    );
+  } catch (error) {
+    console.error(`❌ Error during script execution: ${error.message}`);
+  }
+};
+
+rl.question(
+  "Do you want to move existing files to /example instead of deleting them? (Y/n): ",
+  (answer) => {
+    const userInput = answer.trim().toLowerCase() || "y";
+    if (userInput === "y" || userInput === "n") {
+      moveDirectories(userInput).finally(() => rl.close());
+    } else {
+      console.log("❌ Invalid input. Please enter 'Y' or 'N'.");
+      rl.close();
+    }
+  }
+);
+
+===== ./src/app/(tabs)/add.tsx =====
+import { useCallback, useMemo, useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { router, useFocusEffect } from "expo-router";
+
+import { useTheme, type ThemeColors } from "../../theme/theme";
+import { type as typeStyles } from "../../theme/fonts";
+import { addTransaction } from "../../db/transactions";
+import { getBudgetProgress } from "../../db/budgets";
+import TransactionForm from "../../components/TransactionForm";
+import { useToast } from "../../components/Toast";
+
+export default function AddScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const toast = useToast();
+
+  const [formKey, setFormKey] = useState(0);
+  const [focusTrigger, setFocusTrigger] = useState(0);
+
+  useFocusEffect(
+    useCallback(() => {
+      setFocusTrigger((k) => k + 1);
+    }, []),
+  );
+
+  return (
+    <View style={styles.container}>
+      <Text style={styles.title}>Операции</Text>
+      <TransactionForm
+        key={formKey}
+        focusTrigger={focusTrigger}
+        submitLabel="Сохранить"
+        onSave={async (values) => {
+          await addTransaction(values);
+          setFormKey((k) => k + 1);
+          if (values.type === "expense") {
+            const month = values.date.slice(0, 7);
+            try {
+              const progress = await getBudgetProgress(
+                values.categoryId,
+                month,
+              );
+              if (progress && progress.spent > progress.limit) {
+                toast.show(
+                  `Лимит ${progress.limit} Б превышен — потрачено ${progress.spent} Б`,
+                  "error",
+                );
+              }
+            } catch (e) {
+              console.error("Не удалось проверить бюджет:", e);
+            }
+          }
+          router.replace("/");
+        }}
+      />
+    </View>
+  );
+}
+
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.background },
+    title: {
+      ...typeStyles.h1,
+      color: colors.textPrimary,
+      marginBottom: 16,
+      paddingHorizontal: 16,
+    },
+  });
+
+===== ./src/app/(tabs)/history.tsx =====
+import { useCallback, useMemo, useState } from "react";
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  SectionList,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { useFocusEffect, useRouter } from "expo-router";
+
+import { radius, useTheme, type ThemeColors } from "../../theme/theme";
+import { type as typeStyles } from "../../theme/fonts";
+import {
+  deleteTransactions,
+  getTransactionsByMonth,
+  type TransactionWithCategory,
+  type TxType,
+} from "../../db/transactions";
+import TransactionItem from "../../components/TransactionItem";
+import ConfirmDialog from "../../components/ConfirmDialog";
+import HistoryStats from "../../components/HistoryStats";
+import EmptyState from "../../components/EmptyState";
+import Skeleton from "../../components/Skeleton";
+import { useToast, humanError } from "../../components/Toast";
+
+const monthKey = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+
+const shiftMonth = (key: string, delta: number) => {
+  const [y, m] = key.split("-").map(Number);
+  return monthKey(new Date(y, m - 1 + delta, 1));
+};
+
+const formatMonthLabel = (key: string) => {
+  const [y, m] = key.split("-").map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString("ru-RU", {
+    month: "long",
+    year: "numeric",
+  });
+};
+
+const formatDateLabel = (ymd: string) => {
+  const [y, m, d] = ymd.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("ru-RU", {
+    day: "numeric",
+    month: "long",
+    weekday: "short",
+  });
+};
+
+type HistoryTab = "operations" | "stats";
+type TxFilter = "all" | TxType;
+
+export default function HistoryScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const router = useRouter();
+  const toast = useToast();
+
+  const [tab, setTab] = useState<HistoryTab>("operations");
+  const [filter, setFilter] = useState<TxFilter>("all");
+  const [categoryFilter, setCategoryFilter] = useState<number | null>(null);
+  const [categoryPickerOpen, setCategoryPickerOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [month, setMonth] = useState(monthKey(new Date()));
+  const [txs, setTxs] = useState<TransactionWithCategory[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // selection
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
+
+  const currentMonthKey = monthKey(new Date());
+  const isCurrentMonth = month === currentMonthKey;
+  const selectionActive = selectedIds.size > 0;
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      setTxs(await getTransactionsByMonth(month));
+    } finally {
+      setLoading(false);
+    }
+  }, [month]);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+      setSelectedIds(new Set()); // сброс выбора при возврате на экран
+    }, [load]),
+  );
+
+  const activeCategories = useMemo(() => {
+    const map = new Map<
+      number,
+      { id: number; name: string; emoji: string | null }
+    >();
+    for (const t of txs) {
+      if (filter !== "all" && t.type !== filter) continue;
+      if (t.categoryId === null) continue;
+      if (!map.has(t.categoryId)) {
+        map.set(t.categoryId, {
+          id: t.categoryId,
+          name: t.categoryName ?? "Без категории",
+          emoji: t.categoryEmoji,
+        });
+      }
+    }
+    return [...map.values()];
+  }, [txs, filter]);
+
+  const selectedCategory = useMemo(
+    () => activeCategories.find((c) => c.id === categoryFilter) ?? null,
+    [activeCategories, categoryFilter],
+  );
+
+  const filteredTxs = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return txs.filter((t) => {
+      if (filter !== "all" && t.type !== filter) return false;
+      if (categoryFilter !== null && t.categoryId !== categoryFilter)
+        return false;
+      if (!q) return true;
+      const inNote = t.note?.toLowerCase().includes(q) ?? false;
+      const inCategory = t.categoryName?.toLowerCase().includes(q) ?? false;
+      return inNote || inCategory;
+    });
+  }, [txs, filter, query, categoryFilter]);
+
+  const sections = useMemo(() => {
+    const groups: Record<string, TransactionWithCategory[]> = {};
+    for (const tx of filteredTxs) (groups[tx.date] ??= []).push(tx);
+    return Object.entries(groups)
+      .sort(([a], [b]) => b.localeCompare(a))
+      .map(([date, data]) => ({ title: date, data }));
+  }, [filteredTxs]);
+
+  const handleSetTypeFilter = (f: TxFilter) => {
+    if (f === filter) return;
+    setFilter(f);
+    setCategoryFilter(null);
+  };
+
+  const changeMonth = (delta: number) => {
+    setMonth((k) => shiftMonth(k, delta));
+    setCategoryFilter(null);
+    setSelectedIds(new Set());
+  };
+
+  const goToToday = () => {
+    setMonth(currentMonthKey);
+    setCategoryFilter(null);
+    setSelectedIds(new Set());
+  };
+
+  const toggleSelection = (id: number) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const handlePress = (id: number) => {
+    if (selectionActive) {
+      toggleSelection(id);
+    } else {
+      router.push({
+        pathname: "/edit/[id]",
+        params: { id: String(id) },
+      });
+    }
+  };
+
+  const handleLongPress = (id: number) => {
+    toggleSelection(id);
+  };
+
+  const confirmBulkDeleteAction = async () => {
+    const ids = [...selectedIds];
+    try {
+      await deleteTransactions(ids);
+      setConfirmBulkDelete(false);
+      setSelectedIds(new Set());
+      await load();
+      toast.show(
+        ids.length === 1
+          ? "Операция удалена"
+          : `Удалено ${ids.length} операций`,
+        "success",
+      );
+    } catch (e) {
+      console.error("Не удалось удалить операции:", e);
+      toast.show(humanError(e, "Не удалось удалить операции"), "error");
+    }
+  };
+
+  const hasQuery = query.trim().length > 0;
+  const emptyText = hasQuery
+    ? "Ничего не найдено"
+    : categoryFilter !== null
+      ? "Нет операций по этой категории"
+      : filter === "all"
+        ? "За этот месяц операций нет"
+        : filter === "expense"
+          ? "За этот месяц расходов нет"
+          : "За этот месяц доходов нет";
+
+  return (
+    <View style={styles.container}>
+      {selectionActive ? (
+        <View style={styles.selectionBar}>
+          <TouchableOpacity
+            onPress={() => setSelectedIds(new Set())}
+            hitSlop={8}
+          >
+            <Text style={styles.selectionCancel}>Отмена</Text>
+          </TouchableOpacity>
+          <Text style={styles.selectionCount}>Выбрано: {selectedIds.size}</Text>
+          <TouchableOpacity
+            style={styles.selectionDeleteBtn}
+            onPress={() => setConfirmBulkDelete(true)}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.selectionDeleteText}>Удалить</Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <>
+          <Text style={styles.title}>История</Text>
+
+          <View style={styles.tabsRow}>
+            <TouchableOpacity
+              style={[styles.tab, tab === "operations" && styles.tabActive]}
+              onPress={() => setTab("operations")}
+            >
+              <Text
+                style={[
+                  styles.tabText,
+                  tab === "operations" && styles.tabTextActive,
+                ]}
+              >
+                Операции
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.tab, tab === "stats" && styles.tabActive]}
+              onPress={() => setTab("stats")}
+            >
+              <Text
+                style={[
+                  styles.tabText,
+                  tab === "stats" && styles.tabTextActive,
+                ]}
+              >
+                Статистика
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.monthRow}>
+            <TouchableOpacity
+              style={styles.monthBtn}
+              onPress={() => changeMonth(-1)}
+            >
+              <Text style={styles.monthArrow}>‹</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.monthLabelWrap}
+              onPress={goToToday}
+              disabled={isCurrentMonth}
+            >
+              <Text
+                style={[
+                  styles.monthLabel,
+                  !isCurrentMonth && styles.monthLabelLink,
+                ]}
+              >
+                {formatMonthLabel(month)}
+              </Text>
+              {!isCurrentMonth && (
+                <Text style={styles.monthHint}>вернуться к текущему</Text>
+              )}
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.monthBtn}
+              onPress={() => changeMonth(1)}
+            >
+              <Text style={styles.monthArrow}>›</Text>
+            </TouchableOpacity>
+          </View>
+
+          {tab === "operations" && (
+            <>
+              <View style={styles.searchRow}>
+                <TextInput
+                  style={styles.searchInput}
+                  value={query}
+                  onChangeText={setQuery}
+                  placeholder="Поиск по заметке или категории"
+                  placeholderTextColor={colors.textMuted}
+                  autoCorrect={false}
+                  returnKeyType="search"
+                />
+                {hasQuery && (
+                  <TouchableOpacity
+                    style={styles.clearBtn}
+                    onPress={() => setQuery("")}
+                    hitSlop={8}
+                  >
+                    <Text style={styles.clearText}>✕</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+
+              <View style={styles.filterRow}>
+                <FilterChip
+                  label="Все"
+                  active={filter === "all"}
+                  onPress={() => handleSetTypeFilter("all")}
+                />
+                <FilterChip
+                  label="Расходы"
+                  active={filter === "expense"}
+                  activeColor={colors.expense}
+                  onPress={() => handleSetTypeFilter("expense")}
+                />
+                <FilterChip
+                  label="Доходы"
+                  active={filter === "income"}
+                  activeColor={colors.income}
+                  onPress={() => handleSetTypeFilter("income")}
+                />
+              </View>
+
+              {activeCategories.length > 0 && (
+                <View style={styles.categoryTriggerRow}>
+                  <TouchableOpacity
+                    style={[
+                      styles.categoryTrigger,
+                      categoryFilter !== null && styles.categoryTriggerActive,
+                    ]}
+                    onPress={() => setCategoryPickerOpen(true)}
+                    activeOpacity={0.7}
+                  >
+                    <Text
+                      style={[
+                        styles.categoryTriggerText,
+                        categoryFilter !== null &&
+                          styles.categoryTriggerTextActive,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {selectedCategory
+                        ? `${selectedCategory.emoji ? `${selectedCategory.emoji} ` : ""}${selectedCategory.name}`
+                        : "Все категории"}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.categoryTriggerChevron,
+                        categoryFilter !== null &&
+                          styles.categoryTriggerTextActive,
+                      ]}
+                    >
+                      ▾
+                    </Text>
+                  </TouchableOpacity>
+                  {categoryFilter !== null && (
+                    <TouchableOpacity
+                      style={styles.categoryClearBtn}
+                      onPress={() => setCategoryFilter(null)}
+                      hitSlop={8}
+                    >
+                      <Text style={styles.clearText}>✕</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              )}
+            </>
+          )}
+        </>
+      )}
+
+      {tab === "operations" ? (
+        loading ? (
+          <View style={styles.skeletonList}>
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <View key={i} style={styles.skeletonRow}>
+                <Skeleton width={40} height={40} borderRadius={radius.m} />
+                <View style={styles.skeletonTextBlock}>
+                  <Skeleton width="70%" height={14} borderRadius={6} />
+                  <Skeleton width="40%" height={12} borderRadius={6} />
+                </View>
+                <Skeleton width={60} height={16} borderRadius={6} />
+              </View>
+            ))}
+          </View>
+        ) : (
+          <SectionList
+            sections={sections}
+            keyExtractor={(item) => String(item.id)}
+            renderSectionHeader={({ section }) => (
+              <Text style={styles.sectionHeader}>
+                {formatDateLabel(section.title)}
+              </Text>
+            )}
+            renderItem={({ item }) => (
+              <TransactionItem
+                tx={item}
+                selectable={selectionActive}
+                selected={selectedIds.has(item.id)}
+                onPress={() => handlePress(item.id)}
+                onLongPress={() => handleLongPress(item.id)}
+              />
+            )}
+            ListEmptyComponent={
+              hasQuery || categoryFilter !== null || filter !== "all" ? (
+                <Text style={styles.empty}>{emptyText}</Text>
+              ) : (
+                <EmptyState
+                  icon="list-outline"
+                  title="Операций нет"
+                  description={`За ${formatMonthLabel(month).toLowerCase()} ничего не записано. Добавь первую операцию или переключись на другой месяц.`}
+                  actionLabel="Добавить операцию"
+                  onAction={() => router.push("/add")}
+                />
+              )
+            }
+            contentContainerStyle={styles.listContent}
+            stickySectionHeadersEnabled={false}
+            keyboardShouldPersistTaps="handled"
+          />
+        )
+      ) : (
+        <HistoryStats month={month} />
+      )}
+
+      {/* Модалка выбора категории */}
+      <Modal
+        visible={categoryPickerOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setCategoryPickerOpen(false)}
+      >
+        <View style={styles.pickerOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setCategoryPickerOpen(false)}
+          />
+          <View style={styles.pickerCard}>
+            <Text style={styles.pickerTitle}>Категория</Text>
+            <ScrollView
+              style={styles.pickerList}
+              keyboardShouldPersistTaps="handled"
+            >
+              <TouchableOpacity
+                style={[
+                  styles.pickerItem,
+                  categoryFilter === null && styles.pickerItemActive,
+                ]}
+                onPress={() => {
+                  setCategoryFilter(null);
+                  setCategoryPickerOpen(false);
+                }}
+              >
+                <Text
+                  style={[
+                    styles.pickerItemText,
+                    categoryFilter === null && styles.pickerItemTextActive,
+                  ]}
+                >
+                  Все категории
+                </Text>
+              </TouchableOpacity>
+              {activeCategories.map((c) => (
+                <TouchableOpacity
+                  key={c.id}
+                  style={[
+                    styles.pickerItem,
+                    categoryFilter === c.id && styles.pickerItemActive,
+                  ]}
+                  onPress={() => {
+                    setCategoryFilter(c.id);
+                    setCategoryPickerOpen(false);
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.pickerItemText,
+                      categoryFilter === c.id && styles.pickerItemTextActive,
+                    ]}
+                  >
+                    {c.emoji ? `${c.emoji} ` : ""}
+                    {c.name}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      <ConfirmDialog
+        visible={confirmBulkDelete}
+        title={
+          selectedIds.size === 1
+            ? "Удалить операцию?"
+            : `Удалить ${selectedIds.size} операций?`
+        }
+        message="Отменить это действие будет нельзя"
+        destructive
+        onConfirm={confirmBulkDeleteAction}
+        onCancel={() => setConfirmBulkDelete(false)}
+      />
+    </View>
+  );
+}
+
+function FilterChip({
+  label,
+  active,
+  activeColor,
+  onPress,
+}: {
+  label: string;
+  active: boolean;
+  activeColor?: string;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  return (
+    <TouchableOpacity
+      style={[
+        styles.filterChip,
+        active && {
+          backgroundColor: activeColor ?? colors.goldBright,
+          borderColor: activeColor ?? colors.goldBright,
+        },
+      ]}
+      onPress={onPress}
+      activeOpacity={0.7}
+    >
+      <Text style={[styles.filterText, active && styles.filterTextActive]}>
+        {label}
+      </Text>
+    </TouchableOpacity>
+  );
+}
+
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.background },
+    title: {
+      ...typeStyles.h1,
+      color: colors.textPrimary,
+      marginBottom: 16,
+      paddingHorizontal: 16,
+    },
+
+    selectionBar: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      marginBottom: 12,
+      gap: 12,
+    },
+    selectionCancel: {
+      ...typeStyles.body,
+      color: colors.textSecondary,
+      fontWeight: "600",
+    },
+    selectionCount: {
+      ...typeStyles.body,
+      color: colors.textPrimary,
+      fontWeight: "700",
+    },
+    selectionDeleteBtn: {
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+      borderRadius: radius.pill,
+      backgroundColor: colors.expense,
+    },
+    selectionDeleteText: {
+      ...typeStyles.caption,
+      color: colors.onAccent,
+      fontWeight: "700",
+    },
+
+    tabsRow: {
+      flexDirection: "row",
+      gap: 8,
+      paddingHorizontal: 16,
+      marginBottom: 12,
+    },
+    tab: {
+      flex: 1,
+      paddingVertical: 10,
+      borderRadius: radius.m,
+      alignItems: "center",
+      backgroundColor: colors.surface,
+    },
+    tabActive: { backgroundColor: colors.goldBright },
+    tabText: {
+      ...typeStyles.body,
+      color: colors.textMuted,
+      fontWeight: "600",
+    },
+    tabTextActive: { color: colors.onAccent },
+
+    monthRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: 16,
+      marginBottom: 12,
+    },
+    monthBtn: {
+      width: 40,
+      height: 40,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surface,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    monthArrow: {
+      ...typeStyles.h2,
+      color: colors.textPrimary,
+      lineHeight: 22,
+    },
+    monthLabelWrap: { alignItems: "center" },
+    monthLabel: {
+      ...typeStyles.h2,
+      color: colors.textPrimary,
+      textTransform: "capitalize",
+    },
+    monthLabelLink: { color: colors.gold },
+    monthHint: {
+      ...typeStyles.caption,
+      color: colors.textMuted,
+      marginTop: 2,
+    },
+
+    searchRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      paddingHorizontal: 16,
+      marginBottom: 8,
+    },
+    searchInput: {
+      flex: 1,
+      ...typeStyles.body,
+      color: colors.textPrimary,
+      backgroundColor: colors.surface,
+      borderRadius: radius.m,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      paddingRight: 36,
+    },
+    clearBtn: {
+      position: "absolute",
+      right: 26,
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    clearText: {
+      ...typeStyles.caption,
+      color: colors.textMuted,
+      fontSize: 16,
+    },
+
+    filterRow: {
+      flexDirection: "row",
+      gap: 8,
+      paddingHorizontal: 16,
+      marginBottom: 8,
+    },
+    filterChip: {
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    filterText: {
+      ...typeStyles.caption,
+      color: colors.textSecondary,
+      fontWeight: "600",
+    },
+    filterTextActive: { color: colors.onAccent },
+
+    categoryTriggerRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      paddingHorizontal: 16,
+      marginBottom: 8,
+      gap: 8,
+    },
+    categoryTrigger: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    categoryTriggerActive: {
+      backgroundColor: colors.iceDeep,
+      borderColor: colors.ice,
+    },
+    categoryTriggerText: {
+      ...typeStyles.caption,
+      color: colors.textSecondary,
+      fontWeight: "600",
+      flex: 1,
+    },
+    categoryTriggerTextActive: { color: colors.onAccent },
+    categoryTriggerChevron: {
+      ...typeStyles.caption,
+      color: colors.textMuted,
+      marginLeft: 8,
+    },
+    categoryClearBtn: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+
+    pickerOverlay: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+      backgroundColor: "rgba(0,0,0,0.5)",
+      padding: 24,
+    },
+    pickerCard: {
+      width: "100%",
+      maxWidth: 320,
+      maxHeight: "70%",
+      backgroundColor: colors.surface,
+      borderRadius: radius.l,
+      padding: 16,
+    },
+    pickerTitle: {
+      ...typeStyles.h2,
+      color: colors.textPrimary,
+      marginBottom: 12,
+      textAlign: "center",
+    },
+    pickerList: { flexGrow: 0 },
+    pickerItem: {
+      paddingVertical: 12,
+      paddingHorizontal: 12,
+      borderRadius: radius.m,
+      marginBottom: 4,
+    },
+    pickerItemActive: { backgroundColor: colors.iceDeep },
+    pickerItemText: { ...typeStyles.body, color: colors.textPrimary },
+    pickerItemTextActive: {
+      color: colors.onAccent,
+      fontWeight: "700",
+    },
+
+    sectionHeader: {
+      ...typeStyles.caption,
+      color: colors.textSecondary,
+      textTransform: "capitalize",
+      marginTop: 16,
+      marginBottom: 8,
+      paddingHorizontal: 16,
+    },
+    listContent: {
+      paddingHorizontal: 16,
+      paddingBottom: 96,
+    },
+    empty: {
+      ...typeStyles.body,
+      color: colors.textMuted,
+      textAlign: "center",
+      marginTop: 32,
+    },
+
+    skeletonList: {
+      paddingHorizontal: 16,
+      paddingTop: 8,
+      gap: 8,
+    },
+    skeletonRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.surface,
+      borderRadius: radius.m,
+      padding: 12,
+      gap: 12,
+    },
+    skeletonTextBlock: {
+      flex: 1,
+      gap: 6,
+    },
+  });
+
+===== ./src/app/(tabs)/index.tsx =====
+import { useCallback, useMemo, useState } from "react";
+import { FlatList, StyleSheet, Text, View } from "react-native";
+import { useFocusEffect, useRouter } from "expo-router";
+import Skeleton from "../../components/Skeleton";
+
+import {
+  currency,
+  radius,
+  useTheme,
+  type ThemeColors,
+} from "../../theme/theme";
+import { type } from "../../theme/fonts";
+import {
+  getMonthlyTotals,
+  getRecentTransactions,
+  type Transaction,
+} from "../../db/transactions";
+import EmptyState from "../../components/EmptyState";
+
+export default function HomeScreen() {
+  const { colors } = useTheme();
+  const router = useRouter();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
+  const [totals, setTotals] = useState({ income: 0, expense: 0, balance: 0 });
+  const [recent, setRecent] = useState<Transaction[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const now = new Date();
+      const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+      setTotals(await getMonthlyTotals(month));
+      setRecent(await getRecentTransactions(10));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+
+  const fmt = (n: number) =>
+    n.toLocaleString("ru-RU", { maximumFractionDigits: 2 });
+
+  return (
+    <View style={styles.screen}>
+      <View style={styles.card}>
+        <Text style={styles.cardLabel}>Баланс за месяц</Text>
+        {loading ? (
+          <Skeleton width={160} height={42} borderRadius={12} />
+        ) : (
+          <Text style={styles.balance}>
+            {fmt(totals.balance)} {currency}
+          </Text>
+        )}
+        <View style={styles.row}>
+          {loading ? (
+            <>
+              <Skeleton width={80} height={20} borderRadius={8} />
+              <Skeleton width={80} height={20} borderRadius={8} />
+            </>
+          ) : (
+            <>
+              <Text style={styles.income}>
+                +{fmt(totals.income)} {currency}
+              </Text>
+              <Text style={styles.expense}>
+                −{fmt(totals.expense)} {currency}
+              </Text>
+            </>
+          )}
+        </View>
+      </View>
+
+      <Text style={styles.sectionTitle}>Последние операции</Text>
+
+      {loading ? (
+        <View style={styles.skeletonList}>
+          {[0, 1, 2, 3, 4].map((i) => (
+            <View key={i} style={styles.skeletonItem}>
+              <Skeleton width="60%" height={16} borderRadius={6} />
+              <Skeleton width={70} height={16} borderRadius={6} />
+            </View>
+          ))}
+        </View>
+      ) : (
+        <FlatList
+          style={{ flex: 1 }}
+          data={recent}
+          keyExtractor={(item) => String(item.id)}
+          renderItem={({ item }) => (
+            <View style={styles.txItem}>
+              <Text style={styles.txNote}>{item.note ?? "Без заметки"}</Text>
+              <Text
+                style={
+                  item.type === "income" ? styles.txIncome : styles.txExpense
+                }
+              >
+                {item.type === "income" ? "+" : "−"}
+                {fmt(item.amount)} {currency}
+              </Text>
+            </View>
+          )}
+          ListEmptyComponent={
+            <EmptyState
+              icon="wallet-outline"
+              title="Пока пусто"
+              description="Добавь первую операцию — доход или расход, и он появится здесь."
+              actionLabel="Добавить операцию"
+              onAction={() => router.push("/add")}
+            />
+          }
+        />
+      )}
+    </View>
+  );
+}
+
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: colors.background,
+      paddingHorizontal: 16,
+      paddingBottom: 96,
+    },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.l,
+      padding: 20,
+      alignItems: "center",
+      marginBottom: 24,
+    },
+    cardLabel: {
+      ...type.caption,
+      color: colors.textSecondary,
+      marginBottom: 8,
+    },
+    balance: { ...type.balance, color: colors.goldBright },
+    row: { flexDirection: "row", gap: 24, marginTop: 12 },
+    income: { ...type.amount, color: colors.income },
+    expense: { ...type.amount, color: colors.expense },
+    sectionTitle: {
+      ...type.h2,
+      color: colors.textPrimary,
+      marginBottom: 12,
+    },
+    txItem: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      backgroundColor: colors.surface,
+      borderRadius: radius.m,
+      padding: 16,
+      marginBottom: 8,
+    },
+    txNote: { ...type.body, color: colors.textPrimary, flex: 1 },
+    txIncome: {
+      ...type.amount,
+      fontVariant: ["tabular-nums"],
+      color: colors.income,
+    },
+    txExpense: {
+      ...type.amount,
+      fontVariant: ["tabular-nums"],
+      color: colors.expense,
+    },
+    skeletonList: {
+      gap: 8,
+    },
+    skeletonItem: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      backgroundColor: colors.surface,
+      borderRadius: radius.m,
+      padding: 16,
+    },
+  });
+
+===== ./src/app/(tabs)/settings.tsx =====
+import { useMemo, useState } from "react";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import CategorySettings from "../../components/settings/CategorySettings";
+import { radius, useTheme, type ThemeColors } from "../../theme/theme";
+import { type as typeStyles } from "../../theme/fonts";
+import * as FileSystem from "expo-file-system/legacy";
+import * as Sharing from "expo-sharing";
+import * as DocumentPicker from "expo-document-picker";
+import ConfirmDialog from "../../components/ConfirmDialog";
+import {
+  exportBackup,
+  importBackup,
+  type BackupPayload,
+} from "../../db/backup";
+import { useToast, humanError } from "../../components/Toast";
+
+type SettingsTab = "categories" | "general";
+
+export default function SettingsScreen() {
+  const { colors, mode, setMode } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const toast = useToast();
+  const [activeTab, setActiveTab] = useState<SettingsTab>("categories");
+
+  const [pendingImport, setPendingImport] = useState<{
+    payload: BackupPayload;
+    fileName: string;
+  } | null>(null);
+  const [importing, setImporting] = useState(false);
+
+  const handleExport = async () => {
+    try {
+      const payload = await exportBackup();
+      const json = JSON.stringify(payload, null, 2);
+      const stamp = new Date().toISOString().slice(0, 10);
+      const path = `${FileSystem.cacheDirectory}watfin-backup-${stamp}.json`;
+      await FileSystem.writeAsStringAsync(path, json, {
+        encoding: FileSystem.EncodingType.UTF8,
+      });
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(path, {
+          mimeType: "application/json",
+          dialogTitle: "Сохранить бэкап watfin",
+        });
+        toast.show("Бэкап создан", "success");
+      } else {
+        toast.show(`Файл сохранён: ${path}`, "info");
+      }
+    } catch (e) {
+      console.error("Ошибка экспорта:", e);
+      toast.show(humanError(e, `Ошибка экспорта: ${String(e)}`), "error");
+    }
+  };
+
+  const handleImportPick = async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: "application/json",
+        copyToCacheDirectory: false, // 👈 ключевое изменение
+      });
+      if (result.canceled) return;
+
+      const picked = result.assets[0];
+      console.log("picked.uri:", picked.uri);
+
+      // Копируем content:// в documentDirectory через legacy copyAsync
+      const dest = `${FileSystem.documentDirectory}import-${Date.now()}.json`;
+      await FileSystem.copyAsync({ from: picked.uri, to: dest });
+
+      // Теперь читаем уже из file:// в documentDirectory
+      const content = await FileSystem.readAsStringAsync(dest, {
+        encoding: FileSystem.EncodingType.UTF8,
+      });
+
+      await FileSystem.deleteAsync(dest, { idempotent: true });
+
+      const payload = JSON.parse(content) as BackupPayload;
+      setPendingImport({ payload, fileName: picked.name });
+    } catch (e) {
+      console.error("Ошибка чтения файла:", e);
+      toast.show(humanError(e, `Ошибка импорта: ${String(e)}`), "error");
+    }
+  };
+
+  const confirmImport = async () => {
+    if (!pendingImport) return;
+    setImporting(true);
+    try {
+      const result = await importBackup(pendingImport.payload);
+      setPendingImport(null);
+      toast.show(
+        `Импортировано: ${result.transactions} операций, ${result.categories} категорий`,
+        "success",
+      );
+    } catch (e) {
+      console.error("Ошибка импорта:", e);
+      toast.show(humanError(e, `Ошибка импорта: ${String(e)}`), "error");
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  return (
+    <View style={styles.container}>
+      <Text style={styles.title}>Настройки</Text>
+
+      <View style={styles.tabsRow}>
+        <TouchableOpacity
+          style={[styles.tab, activeTab === "general" && styles.tabActive]}
+          onPress={() => setActiveTab("general")}
+        >
+          <Text
+            style={[
+              styles.tabText,
+              activeTab === "general" && styles.tabTextActive,
+            ]}
+          >
+            Общие
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.tab, activeTab === "categories" && styles.tabActive]}
+          onPress={() => setActiveTab("categories")}
+        >
+          <Text
+            style={[
+              styles.tabText,
+              activeTab === "categories" && styles.tabTextActive,
+            ]}
+          >
+            Категории
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {activeTab === "categories" ? (
+        <CategorySettings />
+      ) : (
+        <View style={styles.general}>
+          <Text style={styles.sectionLabel}>Тема</Text>
+
+          <View style={styles.themeSegment}>
+            <ThemeOption
+              label="Светлая"
+              icon="sunny"
+              active={mode === "light"}
+              onPress={() => setMode("light")}
+            />
+            <ThemeOption
+              label="Тёмная"
+              icon="moon"
+              active={mode === "dark"}
+              onPress={() => setMode("dark")}
+            />
+            <ThemeOption
+              label="Системная"
+              icon="phone-portrait"
+              active={mode === "system"}
+              onPress={() => setMode("system")}
+            />
+          </View>
+          <Text style={styles.sectionLabel}>Данные</Text>
+
+          <View style={styles.row}>
+            <View style={styles.rowLeft}>
+              <Ionicons
+                name="download-outline"
+                size={20}
+                color={colors.textSecondary}
+              />
+              <Text style={styles.rowLabel}>Экспортировать</Text>
+            </View>
+            <TouchableOpacity onPress={handleExport}>
+              <Text style={styles.actionLink}>Сохранить</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.row}>
+            <View style={styles.rowLeft}>
+              <Ionicons
+                name="push-outline"
+                size={20}
+                color={colors.textSecondary}
+              />
+              <Text style={styles.rowLabel}>Импортировать</Text>
+            </View>
+            <TouchableOpacity onPress={handleImportPick} disabled={importing}>
+              <Text style={styles.actionLink}>Выбрать файл</Text>
+            </TouchableOpacity>
+          </View>
+
+          <Text style={styles.hint}>
+            Экспорт создаёт JSON со всеми категориями и операциями. Импорт
+            заменит текущие данные содержимым файла.
+          </Text>
+        </View>
+      )}
+      <ConfirmDialog
+        visible={pendingImport !== null}
+        title="Импортировать данные?"
+        message={`Все текущие категории и операции будут заменены данными из файла «${pendingImport?.fileName ?? ""}» (${pendingImport?.payload.transactions.length ?? 0} операций).`}
+        confirmText="Импортировать"
+        destructive
+        onConfirm={confirmImport}
+        onCancel={() => setPendingImport(null)}
+      />
+    </View>
+  );
+}
+
+function ThemeOption({
+  label,
+  icon,
+  active,
+  onPress,
+}: {
+  label: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  active: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  return (
+    <TouchableOpacity
+      style={[styles.themeOption, active && styles.themeOptionActive]}
+      onPress={onPress}
+      activeOpacity={0.7}
+    >
+      <Ionicons
+        name={icon}
+        size={22}
+        color={active ? colors.onAccent : colors.textSecondary}
+      />
+      <Text
+        style={[styles.themeOptionText, active && styles.themeOptionTextActive]}
+      >
+        {label}
+      </Text>
+    </TouchableOpacity>
+  );
+}
+
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.background },
+    title: {
+      ...typeStyles.h1,
+      color: colors.textPrimary,
+      marginBottom: 16,
+      paddingHorizontal: 16,
+    },
+    tabsRow: {
+      flexDirection: "row",
+      gap: 8,
+      paddingHorizontal: 16,
+      marginBottom: 16,
+    },
+    tab: {
+      flex: 1,
+      paddingVertical: 10,
+      borderRadius: radius.m,
+      alignItems: "center",
+      backgroundColor: colors.surface,
+    },
+    tabActive: { backgroundColor: colors.goldBright },
+    tabText: {
+      ...typeStyles.body,
+      color: colors.textMuted,
+      fontWeight: "600",
+    },
+    tabTextActive: { color: colors.onAccent },
+
+    general: { paddingHorizontal: 16 },
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      backgroundColor: colors.surface,
+      borderRadius: radius.l,
+      paddingVertical: 14,
+      paddingHorizontal: 16,
+      marginBottom: 8,
+    },
+    rowLeft: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+    },
+    rowLabel: {
+      ...typeStyles.body,
+      color: colors.textPrimary,
+    },
+    sectionLabel: {
+      ...typeStyles.caption,
+      color: colors.textSecondary,
+      marginTop: 24,
+      marginBottom: 8,
+      paddingHorizontal: 4,
+    },
+    actionLink: {
+      ...typeStyles.body,
+      color: colors.gold,
+      fontWeight: "600",
+    },
+    hint: {
+      ...typeStyles.caption,
+      color: colors.textMuted,
+      marginTop: 8,
+      paddingHorizontal: 4,
+      lineHeight: 18,
+    },
+    themeSegment: {
+      flexDirection: "row",
+      gap: 8,
+      marginBottom: 8,
+    },
+    themeOption: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+      paddingVertical: 14,
+      borderRadius: radius.l,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    themeOptionActive: {
+      backgroundColor: colors.goldBright,
+      borderColor: colors.goldBright,
+    },
+    themeOptionText: {
+      ...typeStyles.caption,
+      color: colors.textSecondary,
+      fontWeight: "600",
+    },
+    themeOptionTextActive: {
+      color: colors.onAccent,
+    },
+  });
+
+===== ./src/app/(tabs)/_layout.tsx =====
+import { useMemo } from "react";
+import { Tabs } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { View } from "react-native";
+import FloatingTabBar from "../../components/FloatingTabBar";
+
+import { useTheme, type ThemeColors } from "../../theme/theme";
+
+export default function TabsLayout() {
+  const { colors } = useTheme();
+  const iconStyles = useMemo(() => makeIconStyles(colors), [colors]);
+
+  const renderIcon = (name: keyof typeof Ionicons.glyphMap) =>
+    function TabIcon({ focused }: { focused: boolean }) {
+      return (
+        <View
+          style={[
+            iconStyles.circle,
+            {
+              backgroundColor: focused ? colors.goldBright : colors.surface,
+            },
+          ]}
+        >
+          <Ionicons
+            name={name}
+            size={24}
+            color={focused ? colors.onAccent : colors.textMuted}
+          />
+        </View>
+      );
+    };
+
+  return (
+    <Tabs
+      screenOptions={{ headerShown: false }}
+      tabBar={(props) => <FloatingTabBar {...props} />}
+    >
+      <Tabs.Screen
+        name="index"
+        options={{ title: "Главное", tabBarIcon: renderIcon("wallet") }}
+      />
+      <Tabs.Screen
+        name="history"
+        options={{ title: "История", tabBarIcon: renderIcon("list") }}
+      />
+      <Tabs.Screen
+        name="add"
+        options={{ title: "Добавить", tabBarIcon: renderIcon("cash") }}
+      />
+      <Tabs.Screen
+        name="settings"
+        options={{ title: "Настройки", tabBarIcon: renderIcon("settings") }}
+      />
+    </Tabs>
+  );
+}
+
+const makeIconStyles = (_colors: ThemeColors) => ({
+  circle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: "center" as const,
+    alignItems: "center" as const,
+  },
+});
+
+===== ./src/app/edit/[id].tsx =====
+import { useEffect, useMemo, useState } from "react";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { router, useLocalSearchParams } from "expo-router";
+
+import { useTheme, type ThemeColors } from "../../theme/theme";
+import { type as typeStyles } from "../../theme/fonts";
+import {
+  getTransactionById,
+  updateTransaction,
+  type TransactionWithCategory,
+} from "../../db/transactions";
+import TransactionForm from "../../components/TransactionForm";
+
+export default function EditScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const txId = Number(id);
+
+  const [tx, setTx] = useState<TransactionWithCategory | null>(null);
+  const [error, setError] = useState<string | null>(() =>
+    Number.isFinite(txId) ? null : "Некорректный id",
+  );
+
+  useEffect(() => {
+    if (!Number.isFinite(txId)) return;
+    let alive = true;
+    getTransactionById(txId)
+      .then((row) => {
+        if (!alive) return;
+        if (!row) setError("Операция не найдена");
+        else setTx(row);
+      })
+      .catch((e) => {
+        if (alive) setError(String(e));
+      });
+    return () => {
+      alive = false;
+    };
+  }, [txId]);
+
+  if (error) {
+    return (
+      <View style={styles.centered}>
+        <Text style={styles.error}>{error}</Text>
+      </View>
+    );
+  }
+  if (!tx) {
+    return (
+      <View style={styles.centered}>
+        <ActivityIndicator color={colors.goldBright} />
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.container}>
+      <Text style={styles.title}>Редактировать</Text>
+      <TransactionForm
+        submitLabel="Сохранить"
+        initialValues={{
+          amount: tx.amount,
+          type: tx.type,
+          categoryId: tx.categoryId ?? undefined,
+          note: tx.note ?? "",
+          date: tx.date,
+        }}
+        onSave={async (values) => {
+          await updateTransaction(tx.id, values);
+          router.back();
+        }}
+      />
+    </View>
+  );
+}
+
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.background },
+    title: {
+      ...typeStyles.h1,
+      color: colors.textPrimary,
+      marginBottom: 16,
+      paddingHorizontal: 16,
+    },
+    centered: {
+      flex: 1,
+      backgroundColor: colors.background,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    error: { ...typeStyles.body, color: colors.expense },
+  });
+
+===== ./src/app/_layout.tsx =====
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Stack } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import {
+  useFonts,
+  Unbounded_700Bold,
+  Unbounded_500Medium,
+} from "@expo-google-fonts/unbounded";
+import {
+  Manrope_400Regular,
+  Manrope_500Medium,
+  Manrope_600SemiBold,
+  Manrope_700Bold,
+} from "@expo-google-fonts/manrope";
+import * as SplashScreen from "expo-splash-screen";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useColorScheme } from "react-native";
+import {
+  ThemeContext,
+  colors,
+  lightColors,
+  type ThemeMode,
+  type ResolvedMode,
+} from "../theme/theme";
+import { getSetting, setSetting } from "../db/settings";
+import { ToastProvider } from "../components/Toast";
+
+SplashScreen.preventAutoHideAsync();
+
+export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({
+    Unbounded_700Bold,
+    Unbounded_500Medium,
+    Manrope_400Regular,
+    Manrope_500Medium,
+    Manrope_600SemiBold,
+    Manrope_700Bold,
+  });
+
+  const insets = useSafeAreaInsets();
+
+  const systemScheme = useColorScheme();
+  const [mode, setModeState] = useState<ThemeMode>("system");
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
+
+  useEffect(() => {
+    getSetting("theme_mode").then((v) => {
+      if (v === "light" || v === "dark" || v === "system") setModeState(v);
+      setSettingsLoaded(true);
+    });
+  }, []);
+
+  const resolvedMode: ResolvedMode =
+    mode === "system" ? (systemScheme === "light" ? "light" : "dark") : mode;
+
+  const setMode = useCallback((m: ThemeMode) => {
+    setModeState(m);
+    setSetting("theme_mode", m);
+  }, []);
+
+  const themeValue = useMemo(
+    () => ({
+      mode,
+      resolvedMode,
+      colors: resolvedMode === "dark" ? colors : lightColors,
+      setMode,
+    }),
+    [mode, resolvedMode, setMode],
+  );
+
+  useEffect(() => {
+    if ((fontsLoaded || fontError) && settingsLoaded) SplashScreen.hideAsync();
+  }, [fontsLoaded, fontError, settingsLoaded]);
+
+  if ((!fontsLoaded && !fontError) || !settingsLoaded) return null;
+
+  return (
+    <ThemeContext.Provider value={themeValue}>
+      <ToastProvider>
+        <StatusBar style={resolvedMode === "dark" ? "light" : "dark"} />
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: {
+              backgroundColor: themeValue.colors.background,
+              paddingTop: insets.top + 16,
+            },
+            headerTintColor: themeValue.colors.textPrimary,
+            headerShadowVisible: false,
+          }}
+        >
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen
+            name="edit/[id]"
+            options={{ presentation: "modal", headerShown: false }}
+          />
+        </Stack>
+      </ToastProvider>
+    </ThemeContext.Provider>
+  );
+}
+
+===== ./src/components/ConfirmDialog.tsx =====
+import { useMemo } from "react";
+import { Modal, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useTheme, type ThemeColors } from "../theme/theme";
+
+type ConfirmDialogProps = {
+  visible: boolean;
+  title: string;
+  message?: string;
+  confirmText?: string;
+  cancelText?: string;
+  destructive?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+};
+
+export default function ConfirmDialog({
+  visible,
+  title,
+  message,
+  confirmText = "Удалить",
+  cancelText = "Отмена",
+  destructive = false,
+  onConfirm,
+  onCancel,
+}: ConfirmDialogProps) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      statusBarTranslucent
+      onRequestClose={onCancel}
+    >
+      <View style={styles.backdrop}>
+        <View style={styles.card}>
+          <Text style={styles.title}>{title}</Text>
+          {message ? <Text style={styles.message}>{message}</Text> : null}
+          <View style={styles.buttons}>
+            <TouchableOpacity style={styles.cancelBtn} onPress={onCancel}>
+              <Text style={styles.cancelText}>{cancelText}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.confirmBtn, destructive && styles.destructiveBtn]}
+              onPress={onConfirm}
+            >
+              <Text style={styles.confirmText}>{confirmText}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    backdrop: {
+      flex: 1,
+      backgroundColor: "rgba(0,0,0,0.5)",
+      justifyContent: "center",
+      alignItems: "center",
+      padding: 24,
+    },
+    card: {
+      width: "100%",
+      maxWidth: 320,
+      backgroundColor: colors.surface,
+      borderRadius: 24,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 20,
+    },
+    title: {
+      color: colors.textPrimary,
+      fontSize: 17,
+      fontWeight: "700",
+      textAlign: "center",
+    },
+    message: {
+      color: colors.textSecondary,
+      fontSize: 14,
+      textAlign: "center",
+      marginTop: 8,
+    },
+    buttons: {
+      flexDirection: "row",
+      gap: 10,
+      marginTop: 20,
+    },
+    cancelBtn: {
+      flex: 1,
+      paddingVertical: 12,
+      borderRadius: 16,
+      backgroundColor: colors.surfaceLight,
+      alignItems: "center",
+    },
+    cancelText: {
+      color: colors.textSecondary,
+      fontSize: 15,
+      fontWeight: "600",
+    },
+    confirmBtn: {
+      flex: 1,
+      paddingVertical: 12,
+      borderRadius: 16,
+      backgroundColor: colors.goldBright,
+      alignItems: "center",
+    },
+    confirmText: {
+      color: colors.onAccent,
+      fontSize: 15,
+      fontWeight: "700",
+    },
+    destructiveBtn: {
+      backgroundColor: colors.expense,
+    },
+  });
+
+===== ./src/components/EmptyState.tsx =====
+import { useMemo } from "react";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+
+import { radius, useTheme, type ThemeColors } from "../theme/theme";
+import { type as typeStyles } from "../theme/fonts";
+
+type Props = {
+  icon: keyof typeof Ionicons.glyphMap;
+  title: string;
+  description?: string;
+  actionLabel?: string;
+  onAction?: () => void;
+};
+
+export default function EmptyState({
+  icon,
+  title,
+  description,
+  actionLabel,
+  onAction,
+}: Props) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
+  return (
+    <View style={styles.container}>
+      <View style={styles.iconCircle}>
+        <Ionicons name={icon} size={32} color={colors.textMuted} />
+      </View>
+      <Text style={styles.title}>{title}</Text>
+      {description ? (
+        <Text style={styles.description}>{description}</Text>
+      ) : null}
+      {actionLabel && onAction ? (
+        <TouchableOpacity
+          style={styles.button}
+          onPress={onAction}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.buttonText}>{actionLabel}</Text>
+        </TouchableOpacity>
+      ) : null}
+    </View>
+  );
+}
+
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      alignItems: "center",
+      justifyContent: "center",
+      paddingHorizontal: 32,
+      paddingVertical: 48,
+    },
+    iconCircle: {
+      width: 72,
+      height: 72,
+      borderRadius: 36,
+      backgroundColor: colors.surface,
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: 16,
+    },
+    title: {
+      ...typeStyles.h2,
+      color: colors.textPrimary,
+      textAlign: "center",
+      marginBottom: 6,
+    },
+    description: {
+      ...typeStyles.body,
+      color: colors.textSecondary,
+      textAlign: "center",
+      marginBottom: 20,
+    },
+    button: {
+      paddingHorizontal: 24,
+      paddingVertical: 12,
+      borderRadius: radius.pill,
+      backgroundColor: colors.goldBright,
+    },
+    buttonText: {
+      ...typeStyles.body,
+      color: colors.onAccent,
+      fontWeight: "700",
+    },
+  });
+
+===== ./src/components/FloatingTabBar.tsx =====
+import { useMemo } from "react";
+import { StyleSheet, TouchableOpacity, View } from "react-native";
+import { useTheme, type ThemeColors } from "../theme/theme";
+
+type FloatingTabBarProps = {
+  state: { index: number; routes: { key: string; name: string }[] };
+  descriptors: Record<
+    string,
+    {
+      options: {
+        tabBarIcon?: (props: {
+          focused: boolean;
+          color: string;
+          size: number;
+        }) => React.ReactNode;
+      };
+    }
+  >;
+  emitter: {
+    emit: (event: {
+      type: "tabPress";
+      target: string;
+      canPreventDefault: true;
+    }) => { defaultPrevented: boolean };
+  };
+  navigateToTab: (routeKey: string) => void;
+};
+
+export default function FloatingTabBar({
+  state,
+  descriptors,
+  emitter,
+  navigateToTab,
+}: FloatingTabBarProps) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
+  return (
+    <View style={styles.bar}>
+      {state.routes.map((route, index) => {
+        const options = descriptors[route.key]?.options ?? {};
+        const focused = state.index === index;
+
+        const onPress = () => {
+          const event = emitter.emit({
+            type: "tabPress",
+            target: route.key,
+            canPreventDefault: true,
+          });
+          if (!focused && !event.defaultPrevented) {
+            navigateToTab(route.key);
+          }
+        };
+
+        return (
+          <TouchableOpacity
+            key={route.key}
+            style={styles.item}
+            onPress={onPress}
+          >
+            {options.tabBarIcon?.({
+              focused,
+              color: focused ? colors.onAccent : colors.textMuted,
+              size: 36,
+            })}
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+}
+
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    bar: {
+      position: "absolute",
+      bottom: 16,
+      left: 24,
+      right: 24,
+      height: 56,
+      borderRadius: 28,
+      backgroundColor: colors.surface,
+      flexDirection: "row",
+      shadowColor: "#000",
+      shadowOpacity: 0.1,
+      shadowRadius: 12,
+      shadowOffset: { width: 0, height: 4 },
+      elevation: 6,
+    },
+    item: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+  });
+
+===== ./src/components/HistoryStats.tsx =====
+import { useCallback, useMemo, useState } from "react";
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { useFocusEffect } from "expo-router";
+
+import { currency, radius, useTheme, type ThemeColors } from "../theme/theme";
+import { type as typeStyles } from "../theme/fonts";
+import {
+  getCategoryStats,
+  getMonthlyTotals,
+  type CategoryStat,
+  type TxType,
+} from "../db/transactions";
+import {
+  deleteBudget,
+  getBudgetsForMonth,
+  setBudget,
+  type BudgetWithCategory,
+} from "../db/budgets";
+import { useToast, humanError } from "./Toast";
+
+const fmt = (n: number) =>
+  n.toLocaleString("ru-RU", { maximumFractionDigits: 2 });
+
+type BudgetEditorState = {
+  budgetId: number | null; // null → создаём новый
+  categoryId: number;
+  categoryName: string;
+  categoryEmoji: string | null;
+} | null;
+
+export default function HistoryStats({ month }: { month: string }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const toast = useToast();
+
+  const [type, setType] = useState<TxType>("expense");
+  const [stats, setStats] = useState<CategoryStat[]>([]);
+  const [totals, setTotals] = useState({ income: 0, expense: 0, balance: 0 });
+  const [budgets, setBudgets] = useState<BudgetWithCategory[]>([]);
+
+  const [editor, setEditor] = useState<BudgetEditorState>(null);
+  const [limitInput, setLimitInput] = useState("");
+
+  const load = useCallback(() => {
+    let alive = true;
+    Promise.all([
+      getCategoryStats(month, type),
+      getMonthlyTotals(month),
+      getBudgetsForMonth(month),
+    ]).then(([s, t, b]) => {
+      if (!alive) return;
+      setStats(s);
+      setTotals(t);
+      setBudgets(b);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [month, type]);
+
+  useFocusEffect(load);
+
+  const sum = stats.reduce((acc, s) => acc + s.total, 0);
+  const accent = type === "income" ? colors.income : colors.expense;
+
+  const budgetByCategory = useMemo(
+    () => new Map(budgets.map((b) => [b.categoryId, b])),
+    [budgets],
+  );
+
+  const openEditor = (
+    categoryId: number,
+    categoryName: string,
+    categoryEmoji: string | null,
+    existing: BudgetWithCategory | undefined,
+  ) => {
+    setEditor({
+      budgetId: existing?.id ?? null,
+      categoryId,
+      categoryName,
+      categoryEmoji,
+    });
+    setLimitInput(existing ? String(existing.limitAmount) : "");
+  };
+
+  const saveBudget = async () => {
+    if (!editor) return;
+    const limit = Number(limitInput.replace(",", "."));
+    if (Number.isNaN(limit) || limit <= 0) {
+      toast.show("Введите сумму больше нуля", "error");
+      return;
+    }
+    try {
+      await setBudget(editor.categoryId, month, limit);
+      setEditor(null);
+      load();
+      toast.show("Бюджет сохранён", "success");
+    } catch (e) {
+      console.error("Не удалось сохранить бюджет:", e);
+      toast.show(humanError(e, "Не удалось сохранить бюджет"), "error");
+    }
+  };
+
+  const removeBudget = async () => {
+    if (!editor?.budgetId) return;
+    try {
+      await deleteBudget(editor.budgetId);
+      setEditor(null);
+      load();
+      toast.show("Бюджет удалён", "success");
+    } catch (e) {
+      console.error("Не удалось удалить бюджет:", e);
+      toast.show(humanError(e, "Не удалось удалить бюджет"), "error");
+    }
+  };
+
+  return (
+    <ScrollView contentContainerStyle={styles.content}>
+      <View style={styles.summaryCard}>
+        <Text style={styles.summaryLabel}>Баланс за месяц</Text>
+        <Text style={styles.summaryBalance}>
+          {fmt(totals.balance)} {currency}
+        </Text>
+        <View style={styles.summaryRow}>
+          <Text style={[styles.summaryAmount, { color: colors.income }]}>
+            +{fmt(totals.income)} {currency}
+          </Text>
+          <Text style={[styles.summaryAmount, { color: colors.expense }]}>
+            −{fmt(totals.expense)} {currency}
+          </Text>
+        </View>
+      </View>
+
+      <View style={styles.segment}>
+        <Text
+          onPress={() => setType("expense")}
+          style={[
+            styles.segmentBtn,
+            type === "expense" && {
+              backgroundColor: colors.expense,
+              color: colors.onAccent,
+            },
+          ]}
+        >
+          Расходы
+        </Text>
+        <Text
+          onPress={() => setType("income")}
+          style={[
+            styles.segmentBtn,
+            type === "income" && {
+              backgroundColor: colors.ice,
+              color: colors.onAccent,
+            },
+          ]}
+        >
+          Доходы
+        </Text>
+      </View>
+
+      {type === "expense" && (
+        <View style={styles.budgetBlock}>
+          <Text style={styles.budgetTitle}>Бюджеты на месяц</Text>
+          {budgets.length === 0 ? (
+            <Text style={styles.budgetHint}>
+              Лимитов пока нет — задай их тапом по «Лимит» в списке категорий
+            </Text>
+          ) : (
+            budgets.map((b) => {
+              const pct =
+                b.limitAmount > 0 ? (b.spent / b.limitAmount) * 100 : 0;
+              const exceeded = pct > 100;
+              const barColor = exceeded
+                ? colors.expense
+                : pct > 80
+                  ? colors.gold
+                  : (b.categoryColor ?? colors.ice);
+              return (
+                <TouchableOpacity
+                  key={b.id}
+                  style={styles.categoryRow}
+                  onPress={() =>
+                    openEditor(
+                      b.categoryId,
+                      b.categoryName ?? "Без категории",
+                      b.categoryEmoji,
+                      b,
+                    )
+                  }
+                  activeOpacity={0.7}
+                >
+                  <View style={styles.rowHeader}>
+                    <View style={styles.nameBlock}>
+                      <Text style={styles.emoji}>{b.categoryEmoji || "•"}</Text>
+                      <Text style={styles.name} numberOfLines={1}>
+                        {b.categoryName ?? "Без категории"}
+                      </Text>
+                    </View>
+                    <Text
+                      style={[
+                        styles.amount,
+                        { color: exceeded ? colors.expense : accent },
+                      ]}
+                    >
+                      {fmt(b.spent)} / {fmt(b.limitAmount)} {currency}
+                    </Text>
+                  </View>
+                  <View style={styles.barBg}>
+                    <View
+                      style={[
+                        styles.barFill,
+                        {
+                          width: `${Math.min(pct, 100)}%`,
+                          backgroundColor: barColor,
+                        },
+                      ]}
+                    />
+                  </View>
+                  <Text
+                    style={[styles.pct, exceeded && { color: colors.expense }]}
+                  >
+                    {exceeded
+                      ? `Превышение на ${fmt(b.spent - b.limitAmount)} ${currency}`
+                      : `${pct.toFixed(0)}%`}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })
+          )}
+        </View>
+      )}
+
+      <Text style={styles.totalLine}>
+        {type === "expense" ? "Потрачено" : "Получено"}: {fmt(sum)} {currency}
+      </Text>
+
+      {stats.length === 0 ? (
+        <Text style={styles.empty}>За этот месяц данных нет</Text>
+      ) : (
+        stats.map((s) => {
+          const pct = sum > 0 ? (s.total / sum) * 100 : 0;
+          const budget =
+            s.categoryId !== null
+              ? budgetByCategory.get(s.categoryId)
+              : undefined;
+          const remaining = budget ? budget.limitAmount - budget.spent : null;
+          return (
+            <View key={String(s.categoryId)} style={styles.categoryRow}>
+              <View style={styles.rowHeader}>
+                <View style={styles.nameBlock}>
+                  <Text style={styles.emoji}>{s.categoryEmoji || "•"}</Text>
+                  <Text style={styles.name} numberOfLines={1}>
+                    {s.categoryName ?? "Без категории"}
+                  </Text>
+                </View>
+                {type === "expense" && s.categoryId !== null && (
+                  <TouchableOpacity
+                    onPress={() =>
+                      openEditor(
+                        s.categoryId as number,
+                        s.categoryName ?? "Без категории",
+                        s.categoryEmoji,
+                        budget,
+                      )
+                    }
+                    hitSlop={8}
+                  >
+                    <Text style={styles.limitBtn}>
+                      {budget ? "🎯" : "+ Лимит"}
+                    </Text>
+                  </TouchableOpacity>
+                )}
+                <Text style={[styles.amount, { color: accent }]}>
+                  {fmt(s.total)} {currency}
+                </Text>
+              </View>
+              <View style={styles.barBg}>
+                <View
+                  style={[
+                    styles.barFill,
+                    {
+                      width: `${pct}%`,
+                      backgroundColor: s.categoryColor ?? accent,
+                    },
+                  ]}
+                />
+              </View>
+              {budget && remaining !== null && (
+                <Text
+                  style={[
+                    styles.budgetLine,
+                    remaining < 0 && { color: colors.expense },
+                  ]}
+                >
+                  {remaining >= 0
+                    ? `Осталось ${fmt(remaining)} ${currency} из лимита`
+                    : `Лимит превышен на ${fmt(-remaining)} ${currency}`}
+                </Text>
+              )}
+              <Text style={styles.pct}>{pct.toFixed(1)}%</Text>
+            </View>
+          );
+        })
+      )}
+
+      {/* Модалка редактирования бюджета */}
+      <Modal
+        visible={editor !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setEditor(null)}
+      >
+        <View style={styles.pickerOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setEditor(null)}
+          />
+          <View style={styles.pickerCard}>
+            <Text style={styles.pickerTitle}>
+              {editor?.categoryEmoji ? `${editor.categoryEmoji} ` : ""}
+              Бюджет: {editor?.categoryName}
+            </Text>
+            <Text style={styles.pickerLabel}>Лимит на {month}</Text>
+            <View style={styles.inputRow}>
+              <TextInput
+                style={styles.input}
+                value={limitInput}
+                onChangeText={(t) => setLimitInput(t.replace(/[^\d.,]/g, ""))}
+                placeholder="0"
+                placeholderTextColor={colors.textMuted}
+                keyboardType="decimal-pad"
+                autoFocus
+              />
+              <Text style={styles.inputCurrency}>{currency}</Text>
+            </View>
+            <View style={styles.pickerActions}>
+              {editor?.budgetId != null && (
+                <TouchableOpacity
+                  style={styles.deleteBtn}
+                  onPress={removeBudget}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.deleteBtnText}>Удалить</Text>
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity
+                style={styles.saveBtn}
+                onPress={saveBudget}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.saveBtnText}>Сохранить</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </ScrollView>
+  );
+}
+
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    content: { paddingHorizontal: 16, paddingBottom: 96, gap: 12 },
+    summaryCard: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.l,
+      padding: 20,
+      alignItems: "center",
+      marginBottom: 8,
+    },
+    summaryLabel: {
+      ...typeStyles.caption,
+      color: colors.textSecondary,
+      marginBottom: 8,
+    },
+    summaryBalance: { ...typeStyles.balance, color: colors.goldBright },
+    summaryRow: { flexDirection: "row", gap: 24, marginTop: 12 },
+    summaryAmount: { ...typeStyles.amount },
+
+    segment: {
+      flexDirection: "row",
+      backgroundColor: colors.surface,
+      borderRadius: radius.pill,
+      padding: 4,
+      marginBottom: 4,
+    },
+    segmentBtn: {
+      flex: 1,
+      textAlign: "center",
+      paddingVertical: 10,
+      borderRadius: radius.pill,
+      overflow: "hidden",
+      ...typeStyles.body,
+      color: colors.textSecondary,
+      fontWeight: "600",
+    },
+    totalLine: {
+      ...typeStyles.caption,
+      color: colors.textSecondary,
+      marginBottom: 4,
+    },
+
+    budgetBlock: { gap: 8 },
+    budgetTitle: {
+      ...typeStyles.caption,
+      color: colors.textSecondary,
+      fontWeight: "700",
+      textTransform: "uppercase",
+      letterSpacing: 0.5,
+    },
+    budgetHint: {
+      ...typeStyles.caption,
+      color: colors.textMuted,
+    },
+
+    categoryRow: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.m,
+      padding: 12,
+      gap: 8,
+    },
+    rowHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+    },
+    nameBlock: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      flex: 1,
+      marginRight: 8,
+    },
+    emoji: { fontSize: 18 },
+    name: { ...typeStyles.body, color: colors.textPrimary, flex: 1 },
+    amount: { ...typeStyles.amount, fontVariant: ["tabular-nums"] },
+    limitBtn: {
+      ...typeStyles.caption,
+      color: colors.gold,
+      fontWeight: "700",
+      marginRight: 8,
+    },
+    budgetLine: {
+      ...typeStyles.caption,
+      color: colors.textSecondary,
+    },
+
+    barBg: {
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: colors.surfaceLight,
+      overflow: "hidden",
+    },
+    barFill: { height: "100%", borderRadius: 3 },
+    pct: {
+      ...typeStyles.caption,
+      color: colors.textMuted,
+      textAlign: "right",
+    },
+    empty: {
+      ...typeStyles.body,
+      color: colors.textMuted,
+      textAlign: "center",
+      marginTop: 32,
+    },
+
+    pickerOverlay: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+      backgroundColor: "rgba(0,0,0,0.5)",
+      padding: 24,
+    },
+    pickerCard: {
+      width: "100%",
+      maxWidth: 320,
+      backgroundColor: colors.surface,
+      borderRadius: radius.l,
+      padding: 16,
+    },
+    pickerTitle: {
+      ...typeStyles.h2,
+      color: colors.textPrimary,
+      marginBottom: 4,
+      textAlign: "center",
+    },
+    pickerLabel: {
+      ...typeStyles.caption,
+      color: colors.textMuted,
+      textAlign: "center",
+      marginBottom: 12,
+    },
+    inputRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.background,
+      borderRadius: radius.m,
+      paddingHorizontal: 14,
+      marginBottom: 16,
+    },
+    input: {
+      flex: 1,
+      ...typeStyles.h2,
+      color: colors.textPrimary,
+      paddingVertical: 12,
+      textAlign: "right",
+    },
+    inputCurrency: {
+      ...typeStyles.h2,
+      color: colors.textMuted,
+      marginLeft: 8,
+    },
+    pickerActions: {
+      flexDirection: "row",
+      justifyContent: "flex-end",
+      gap: 8,
+    },
+    deleteBtn: {
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      borderRadius: radius.pill,
+      borderWidth: 1,
+      borderColor: colors.expense,
+    },
+    deleteBtnText: {
+      ...typeStyles.body,
+      color: colors.expense,
+      fontWeight: "700",
+    },
+    saveBtn: {
+      paddingHorizontal: 20,
+      paddingVertical: 10,
+      borderRadius: radius.pill,
+      backgroundColor: colors.gold,
+    },
+    saveBtnText: {
+      ...typeStyles.body,
+      color: colors.onAccent,
+      fontWeight: "700",
+    },
+  });
+
+===== ./src/components/settings/CategorySettings.tsx =====
+import { useEffect, useMemo, useState } from "react";
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import EmojiSelector, { Categories } from "react-native-emoji-selector";
+import {
+  DEFAULT_CATEGORIES,
+  addCategory,
+  deleteCategory,
+  getCategories,
+  updateCategory,
+  type Category,
+  type CategoryType,
+} from "../../db/categories";
+import { radius, useTheme, type ThemeColors } from "../../theme/theme";
+import { type as typeStyles } from "../../theme/fonts";
+import ConfirmDialog from "../ConfirmDialog";
+import { useToast, humanError } from "../Toast";
+import EmptyState from "../EmptyState";
+
+const CATEGORY_COLORS = [
+  "#F59E0B",
+  "#3B82F6",
+  "#8B5CF6",
+  "#EF4444",
+  "#10B981",
+  "#EC4899",
+  "#22C55E",
+  "#64748B",
+];
+
+const DEFAULT_COLOR = "#64748B";
+
+const defaultEmoji =
+  DEFAULT_CATEGORIES.find((c) => c.type === "income" && c.name === "Прочее")
+    ?.emoji ?? "😀";
+
+type PickerTarget = "add" | "edit" | null;
+
+export default function CategorySettings() {
+  const { colors } = useTheme();
+  const toast = useToast();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
+  const [expenseCats, setExpenseCats] = useState<Category[]>([]);
+  const [incomeCats, setIncomeCats] = useState<Category[]>([]);
+
+  const [formOpen, setFormOpen] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newCatType, setNewCatType] = useState<CategoryType>("expense");
+  const [newEmoji, setNewEmoji] = useState(defaultEmoji);
+  const [newColor, setNewColor] = useState<string>(DEFAULT_COLOR);
+  const [saving, setSaving] = useState(false);
+
+  const [editing, setEditing] = useState<Category | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editEmoji, setEditEmoji] = useState(defaultEmoji);
+  const [editColor, setEditColor] = useState<string>(DEFAULT_COLOR);
+  const [editSaving, setEditSaving] = useState(false);
+
+  const [pickerTarget, setPickerTarget] = useState<PickerTarget>(null);
+  const [pickerWidth, setPickerWidth] = useState(0);
+
+  const [toDelete, setToDelete] = useState<Category | null>(null);
+
+  const loadCategories = async () => {
+    setExpenseCats(await getCategories("expense"));
+    setIncomeCats(await getCategories("income"));
+  };
+
+  useEffect(() => {
+    let alive = true;
+    Promise.all([getCategories("expense"), getCategories("income")]).then(
+      ([exp, inc]) => {
+        if (!alive) return;
+        setExpenseCats(exp);
+        setIncomeCats(inc);
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const openForm = (catType: CategoryType) => {
+    setEditing(null);
+    setNewCatType(catType);
+    setFormOpen(true);
+  };
+
+  const handleAdd = async () => {
+    const name = newName.trim();
+    if (!name || saving) return;
+    setSaving(true);
+    try {
+      await addCategory(name, newCatType, newEmoji, newColor);
+      setNewName("");
+      setNewEmoji(defaultEmoji);
+      setNewColor(DEFAULT_COLOR);
+      setFormOpen(false);
+      await loadCategories();
+      toast.show("Категория добавлена", "success");
+    } catch (e) {
+      toast.show(humanError(e, `Не удалось добавить: ${String(e)}`), "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const openEdit = (category: Category) => {
+    setFormOpen(false);
+    setEditing(category);
+    setEditName(category.name);
+    setEditEmoji(category.emoji || defaultEmoji);
+    setEditColor(category.color ?? DEFAULT_COLOR);
+  };
+
+  const handleUpdate = async () => {
+    if (!editing || editSaving) return;
+    const name = editName.trim();
+    if (!name) return;
+    setEditSaving(true);
+    try {
+      await updateCategory(editing.id, {
+        name,
+        emoji: editEmoji,
+        color: editColor,
+      });
+      setEditing(null);
+      await loadCategories();
+      toast.show("Категория обновлена", "success");
+    } catch (e) {
+      toast.show(humanError(e, `Не удалось сохранить: ${String(e)}`), "error");
+    } finally {
+      setEditSaving(false);
+    }
+  };
+
+  const handleDelete = (category: Category) => setToDelete(category);
+
+  const confirmDelete = async () => {
+    if (!toDelete) return;
+    try {
+      await deleteCategory(toDelete.id);
+      setToDelete(null);
+      await loadCategories();
+      toast.show("Категория удалена", "success");
+    } catch (e) {
+      setToDelete(null);
+      toast.show(humanError(e, `Не удалось удалить: ${String(e)}`), "error");
+    }
+  };
+
+  const handleEmojiSelected = (emoji: string) => {
+    if (pickerTarget === "add") setNewEmoji(emoji);
+    else if (pickerTarget === "edit") setEditEmoji(emoji);
+    setPickerTarget(null);
+  };
+
+  return (
+    <View style={styles.container}>
+      <ScrollView contentContainerStyle={styles.content}>
+        {!formOpen ? (
+          <View style={styles.actionsRow}>
+            <TouchableOpacity
+              style={styles.actionButton}
+              onPress={() => openForm("expense")}
+            >
+              <Text style={[styles.actionText, { color: colors.expense }]}>
+                + Расход
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.actionButton}
+              onPress={() => openForm("income")}
+            >
+              <Text style={[styles.actionText, { color: colors.income }]}>
+                + Доход
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <View style={styles.form}>
+            <View style={styles.typeRow}>
+              <TouchableOpacity
+                style={[
+                  styles.typeButton,
+                  {
+                    backgroundColor:
+                      newCatType === "expense"
+                        ? colors.expense
+                        : colors.background,
+                  },
+                ]}
+                onPress={() => setNewCatType("expense")}
+              >
+                <Text
+                  style={[
+                    styles.typeText,
+                    newCatType === "expense" && styles.typeTextActive,
+                  ]}
+                >
+                  Расход
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.typeButton,
+                  {
+                    backgroundColor:
+                      newCatType === "income"
+                        ? colors.income
+                        : colors.background,
+                  },
+                ]}
+                onPress={() => setNewCatType("income")}
+              >
+                <Text
+                  style={[
+                    styles.typeText,
+                    newCatType === "income" && styles.typeTextActive,
+                  ]}
+                >
+                  Доход
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.emojiNameRow}>
+              <TouchableOpacity
+                style={[styles.emojiButton, { backgroundColor: newColor }]}
+                onPress={() => setPickerTarget("add")}
+              >
+                <Text style={styles.emojiButtonText}>{newEmoji}</Text>
+              </TouchableOpacity>
+              <TextInput
+                style={styles.input}
+                value={newName}
+                onChangeText={setNewName}
+                placeholder="Название категории"
+                placeholderTextColor={colors.textMuted}
+                maxLength={20}
+                onSubmitEditing={handleAdd}
+              />
+            </View>
+
+            <Text style={styles.paletteLabel}>Цвет</Text>
+            <View style={styles.palette}>
+              {CATEGORY_COLORS.map((c) => (
+                <TouchableOpacity
+                  key={c}
+                  style={[
+                    styles.colorSwatch,
+                    { backgroundColor: c },
+                    newColor === c && styles.colorSwatchActive,
+                  ]}
+                  onPress={() => setNewColor(c)}
+                />
+              ))}
+            </View>
+
+            <View style={styles.formActions}>
+              <TouchableOpacity
+                style={styles.cancelButton}
+                onPress={() => setFormOpen(false)}
+              >
+                <Text style={styles.cancelText}>Отмена</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.saveButton,
+                  { opacity: newName.trim() ? 1 : 0.4 },
+                ]}
+                onPress={handleAdd}
+                disabled={!newName.trim() || saving}
+              >
+                <Text style={styles.saveText}>Добавить</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+
+        {expenseCats.length === 0 && incomeCats.length === 0 ? (
+          <EmptyState
+            icon="pricetags-outline"
+            title="Категорий нет"
+            description="Создай первую категорию, чтобы начать добавлять операции."
+            actionLabel="Создать категорию"
+            onAction={() => openForm("expense")}
+          />
+        ) : (
+          <>
+            <Text style={styles.sectionTitle}>Расходы</Text>
+            <View style={[styles.card, styles.expenseCard]}>
+              {expenseCats.map((c) => (
+                <CategoryRow
+                  key={c.id}
+                  category={c}
+                  onEdit={openEdit}
+                  onDelete={handleDelete}
+                />
+              ))}
+            </View>
+
+            <Text style={styles.sectionTitle}>Доходы</Text>
+            <View style={styles.card}>
+              {incomeCats.map((c) => (
+                <CategoryRow
+                  key={c.id}
+                  category={c}
+                  onEdit={openEdit}
+                  onDelete={handleDelete}
+                />
+              ))}
+            </View>
+          </>
+        )}
+      </ScrollView>
+
+      <Modal
+        visible={editing !== null && pickerTarget !== "edit"}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setEditing(null)}
+      >
+        <KeyboardAvoidingView
+          style={styles.editOverlay}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+        >
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setEditing(null)}
+          />
+          <Pressable style={styles.editCard}>
+            <Text style={styles.editTitle}>Изменить категорию</Text>
+
+            <View style={styles.emojiNameRow}>
+              <TouchableOpacity
+                style={[styles.emojiButton, { backgroundColor: editColor }]}
+                onPress={() => setPickerTarget("edit")}
+              >
+                <Text style={styles.emojiButtonText}>{editEmoji}</Text>
+              </TouchableOpacity>
+              <TextInput
+                style={styles.input}
+                value={editName}
+                onChangeText={setEditName}
+                placeholder="Название категории"
+                placeholderTextColor={colors.textMuted}
+                maxLength={20}
+                onSubmitEditing={handleUpdate}
+              />
+            </View>
+
+            <Text style={styles.paletteLabel}>Цвет</Text>
+            <View style={styles.palette}>
+              {CATEGORY_COLORS.map((c) => (
+                <TouchableOpacity
+                  key={c}
+                  style={[
+                    styles.colorSwatch,
+                    { backgroundColor: c },
+                    editColor === c && styles.colorSwatchActive,
+                  ]}
+                  onPress={() => setEditColor(c)}
+                />
+              ))}
+            </View>
+
+            <View style={styles.formActions}>
+              <TouchableOpacity
+                style={styles.cancelButton}
+                onPress={() => setEditing(null)}
+              >
+                <Text style={styles.cancelText}>Отмена</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.saveButton,
+                  { opacity: editName.trim() ? 1 : 0.4 },
+                ]}
+                onPress={handleUpdate}
+                disabled={!editName.trim() || editSaving}
+              >
+                <Text style={styles.saveText}>Сохранить</Text>
+              </TouchableOpacity>
+            </View>
+          </Pressable>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      <Modal
+        visible={pickerTarget !== null}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setPickerTarget(null)}
+      >
+        <View style={styles.modalOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setPickerTarget(null)}
+          />
+          <Pressable style={styles.pickerSheetWrapper}>
+            <View
+              style={styles.pickerSheet}
+              onLayout={(e) => setPickerWidth(e.nativeEvent.layout.width)}
+            >
+              {pickerWidth > 0 && (
+                <EmojiSelector
+                  category={Categories.history}
+                  onEmojiSelected={handleEmojiSelected}
+                  theme="#D4A843"
+                  showTabs
+                  showSearchBar={false}
+                  showSectionTitles={false}
+                />
+              )}
+            </View>
+          </Pressable>
+        </View>
+      </Modal>
+
+      <ConfirmDialog
+        visible={toDelete !== null}
+        title="Удалить категорию?"
+        message={toDelete?.name}
+        destructive
+        onConfirm={confirmDelete}
+        onCancel={() => setToDelete(null)}
+      />
+    </View>
+  );
+}
+
+function CategoryRow({
+  category,
+  onEdit,
+  onDelete,
+}: {
+  category: Category;
+  onEdit: (category: Category) => void;
+  onDelete: (category: Category) => void;
+}) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  return (
+    <TouchableOpacity
+      style={styles.categoryRow}
+      activeOpacity={0.6}
+      onPress={() => onEdit(category)}
+      onLongPress={() => onDelete(category)}
+      delayLongPress={350}
+    >
+      <View
+        style={[
+          styles.categoryIcon,
+          { backgroundColor: category.color ?? "#64748B" },
+        ]}
+      >
+        <Text style={styles.categoryEmoji}>{category.emoji || "•"}</Text>
+      </View>
+      <Text style={styles.categoryName}>{category.name}</Text>
+      <Ionicons name="pencil" size={16} color={colors.textMuted} />
+    </TouchableOpacity>
+  );
+}
+
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.background },
+    content: { padding: 16, paddingBottom: 96 },
+
+    actionsRow: { flexDirection: "row", gap: 12, marginBottom: 24 },
+    actionButton: {
+      flex: 1,
+      backgroundColor: colors.surface,
+      borderRadius: radius.l,
+      paddingVertical: 14,
+      alignItems: "center",
+    },
+    actionText: { ...typeStyles.body, fontWeight: "600" },
+
+    form: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.l,
+      padding: 16,
+      marginBottom: 24,
+    },
+    typeRow: { flexDirection: "row", gap: 8, marginBottom: 16 },
+    typeButton: {
+      flex: 1,
+      paddingVertical: 10,
+      alignItems: "center",
+      borderRadius: radius.m,
+      backgroundColor: colors.background,
+    },
+    typeText: {
+      ...typeStyles.body,
+      color: colors.textMuted,
+      fontWeight: "600",
+    },
+    typeTextActive: { color: colors.onAccent },
+
+    input: {
+      ...typeStyles.body,
+      color: colors.textPrimary,
+      backgroundColor: colors.background,
+      borderRadius: radius.m,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      flex: 1,
+      height: 56,
+    },
+    emojiNameRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      marginBottom: 16,
+    },
+    emojiButton: {
+      width: 56,
+      height: 56,
+      borderRadius: radius.m,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    emojiButtonText: { fontSize: 28 },
+    formActions: { flexDirection: "row", gap: 12 },
+    cancelButton: {
+      flex: 1,
+      paddingVertical: 14,
+      alignItems: "center",
+      borderRadius: radius.m,
+      borderWidth: 1,
+      borderColor: colors.textMuted,
+    },
+    cancelText: { ...typeStyles.body, color: colors.textMuted },
+    saveButton: {
+      flex: 1,
+      paddingVertical: 14,
+      alignItems: "center",
+      borderRadius: radius.m,
+      backgroundColor: colors.goldBright,
+    },
+    saveText: {
+      ...typeStyles.body,
+      fontWeight: "600",
+      color: colors.onAccent,
+    },
+
+    paletteLabel: {
+      ...typeStyles.caption,
+      color: colors.textSecondary,
+      marginBottom: 8,
+    },
+    palette: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
+      marginBottom: 16,
+    },
+    colorSwatch: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      borderWidth: 2,
+      borderColor: "transparent",
+    },
+    colorSwatchActive: { borderColor: colors.textPrimary },
+
+    sectionTitle: {
+      ...typeStyles.h2,
+      color: colors.textPrimary,
+      marginBottom: 12,
+    },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.l,
+      padding: 8,
+    },
+    expenseCard: { marginBottom: 24 },
+
+    categoryRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      paddingVertical: 10,
+      paddingHorizontal: 8,
+      gap: 12,
+    },
+    categoryIcon: {
+      width: 36,
+      height: 36,
+      borderRadius: radius.m,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    categoryEmoji: { fontSize: 18 },
+    categoryName: {
+      ...typeStyles.body,
+      color: colors.textPrimary,
+      flex: 1,
+    },
+
+    modalOverlay: {
+      flex: 1,
+      justifyContent: "flex-end",
+      backgroundColor: "rgba(0,0,0,0.5)",
+    },
+    pickerSheetWrapper: {},
+    pickerSheet: {
+      height: 420,
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: radius.l,
+      borderTopRightRadius: radius.l,
+      paddingTop: 8,
+    },
+
+    editOverlay: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+      backgroundColor: "rgba(0,0,0,0.5)",
+      padding: 24,
+    },
+    editCard: {
+      width: "100%",
+      maxWidth: 320,
+      backgroundColor: colors.surface,
+      borderRadius: radius.l,
+      padding: 20,
+    },
+    editTitle: {
+      ...typeStyles.h2,
+      color: colors.textPrimary,
+      marginBottom: 16,
+      textAlign: "center",
+    },
+  });
+
+===== ./src/components/Skeleton.tsx =====
+import { useEffect, useMemo, useState } from "react";
+import { Animated, StyleSheet } from "react-native";
+import { useTheme, type ThemeColors } from "../theme/theme";
+
+type Props = {
+  width?: number | `${number}%`;
+  height?: number;
+  borderRadius?: number;
+  style?: object;
+};
+
+export default function Skeleton({
+  width = "100%",
+  height = 16,
+  borderRadius = 8,
+  style,
+}: Props) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const [opacity] = useState(() => new Animated.Value(0.4));
+
+  useEffect(() => {
+    const anim = Animated.loop(
+      Animated.sequence([
+        Animated.timing(opacity, {
+          toValue: 1,
+          duration: 700,
+          useNativeDriver: true,
+        }),
+        Animated.timing(opacity, {
+          toValue: 0.4,
+          duration: 700,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    anim.start();
+    return () => anim.stop();
+  }, [opacity]);
+
+  return (
+    <Animated.View
+      style={[styles.base, { width, height, borderRadius, opacity }, style]}
+    />
+  );
+}
+
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    base: {
+      backgroundColor: colors.surfaceLight,
+    },
+  });
+
+===== ./src/components/Toast.tsx =====
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { Animated, StyleSheet, Text } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { radius, useTheme, type ThemeColors } from "../theme/theme";
+import { type as typeStyles } from "../theme/fonts";
+
+export type ToastType = "success" | "error" | "info";
+
+type ToastContextValue = {
+  show: (message: string, type?: ToastType) => void;
+};
+
+const ToastContext = createContext<ToastContextValue>({ show: () => {} });
+
+export const useToast = () => useContext(ToastContext);
+
+type ToastState = { message: string; type: ToastType };
+
+export function ToastProvider({ children }: { children: React.ReactNode }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const insets = useSafeAreaInsets();
+
+  const [toast, setToast] = useState<ToastState | null>(null);
+  const [opacity] = useState(() => new Animated.Value(0));
+  const [translateY] = useState(() => new Animated.Value(-20));
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (hideTimer.current) clearTimeout(hideTimer.current);
+    },
+    [],
+  );
+
+  const hide = useCallback(() => {
+    Animated.parallel([
+      Animated.timing(opacity, {
+        toValue: 0,
+        duration: 180,
+        useNativeDriver: true,
+      }),
+      Animated.timing(translateY, {
+        toValue: -20,
+        duration: 180,
+        useNativeDriver: true,
+      }),
+    ]).start(() => setToast(null));
+  }, [opacity, translateY]);
+
+  const show = useCallback(
+    (message: string, type: ToastType = "info") => {
+      if (hideTimer.current) clearTimeout(hideTimer.current);
+      setToast({ message, type });
+      opacity.setValue(0);
+      translateY.setValue(-20);
+      Animated.parallel([
+        Animated.timing(opacity, {
+          toValue: 1,
+          duration: 200,
+          useNativeDriver: true,
+        }),
+        Animated.timing(translateY, {
+          toValue: 0,
+          duration: 200,
+          useNativeDriver: true,
+        }),
+      ]).start();
+      hideTimer.current = setTimeout(hide, 2800);
+    },
+    [opacity, translateY, hide],
+  );
+
+  const value = useMemo(() => ({ show }), [show]);
+
+  const bg =
+    toast?.type === "success"
+      ? colors.ice
+      : toast?.type === "error"
+        ? colors.expense
+        : colors.surfaceLight;
+
+  const textColor =
+    toast?.type === "success" || toast?.type === "error"
+      ? colors.onAccent
+      : colors.textPrimary;
+
+  return (
+    <ToastContext.Provider value={value}>
+      {children}
+      {toast && (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.container,
+            {
+              top: insets.top + 8,
+              opacity,
+              transform: [{ translateY }],
+              backgroundColor: bg,
+            },
+          ]}
+        >
+          <Text style={[styles.text, { color: textColor }]} numberOfLines={2}>
+            {toast.message}
+          </Text>
+        </Animated.View>
+      )}
+    </ToastContext.Provider>
+  );
+}
+
+export function humanError(e: unknown, fallback: string): string {
+  if (__DEV__) {
+    const raw = e instanceof Error ? e.message : String(e);
+    return `${fallback}: ${raw.replace(/^Error:\s*/i, "")}`;
+  }
+  return fallback;
+}
+
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      position: "absolute",
+      left: 16,
+      right: 16,
+      paddingVertical: 14,
+      paddingHorizontal: 16,
+      borderRadius: radius.m,
+      shadowColor: "#000",
+      shadowOpacity: 0.15,
+      shadowRadius: 8,
+      shadowOffset: { width: 0, height: 4 },
+      elevation: 6,
+      zIndex: 9999,
+    },
+    text: {
+      ...typeStyles.body,
+      fontWeight: "600",
+      textAlign: "center",
+    },
+  });
+
+===== ./src/components/TransactionForm.tsx =====
+import { useEffect, useMemo, useState } from "react";
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import DateTimePicker from "@react-native-community/datetimepicker";
+
+import { currency, radius, useTheme, type ThemeColors } from "../theme/theme";
+import { fonts, type as typeStyles } from "../theme/fonts";
+import { getCategories, type Category } from "../db/categories";
+import type { TxType } from "../db/transactions";
+
+export type TransactionFormValues = {
+  amount: number;
+  type: TxType;
+  categoryId: number;
+  note: string | null;
+  date: string;
+};
+
+type Props = {
+  initialValues?: Partial<TransactionFormValues>;
+  submitLabel?: string;
+  focusTrigger?: number;
+  onSave: (values: TransactionFormValues) => Promise<void>;
+};
+
+const parseLocalDate = (ymd: string) => {
+  const [y, m, d] = ymd.split("-").map(Number);
+  return new Date(y, m - 1, d);
+};
+
+const toLocalYmd = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(
+    date.getDate(),
+  ).padStart(2, "0")}`;
+
+export default function TransactionForm({
+  initialValues,
+  submitLabel = "Сохранить",
+  focusTrigger = 0,
+  onSave,
+}: Props) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
+  const [txType, setTxType] = useState<TxType>(
+    initialValues?.type ?? "expense",
+  );
+  const [amount, setAmount] = useState(
+    initialValues?.amount ? String(initialValues.amount) : "",
+  );
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [categoryId, setCategoryId] = useState<number | null>(
+    initialValues?.categoryId ?? null,
+  );
+  const [note, setNote] = useState(initialValues?.note ?? "");
+  const [date, setDate] = useState<Date>(() =>
+    initialValues?.date ? parseLocalDate(initialValues.date) : new Date(),
+  );
+  const [showPicker, setShowPicker] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    getCategories(txType).then((rows) => {
+      if (!alive) return;
+      setCategories(rows);
+      setCategoryId((prev) =>
+        prev !== null && rows.some((r) => r.id === prev) ? prev : null,
+      );
+    });
+    return () => {
+      alive = false;
+    };
+  }, [txType, focusTrigger]);
+
+  const parsedAmount = useMemo(
+    () => Number(amount.replace(",", ".")),
+    [amount],
+  );
+  const isAmountValid = !Number.isNaN(parsedAmount) && parsedAmount > 0;
+  const canSave = isAmountValid && categoryId !== null && !saving;
+  const amountColor = txType === "income" ? colors.income : colors.expense;
+
+  const handleSave = async () => {
+    if (!canSave || categoryId === null) return;
+    setSaving(true);
+    try {
+      await onSave({
+        amount: parsedAmount,
+        type: txType,
+        categoryId,
+        note: note.trim() || null,
+        date: toLocalYmd(date),
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const fmtDate = useMemo(
+    () =>
+      date.toLocaleDateString("ru-RU", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      }),
+    [date],
+  );
+
+  return (
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+    >
+      <View style={styles.segment}>
+        <Pressable
+          style={[
+            styles.segmentBtn,
+            txType === "expense" && styles.segmentExpense,
+          ]}
+          onPress={() => setTxType("expense")}
+        >
+          <Text
+            style={[
+              styles.segmentText,
+              txType === "expense" && styles.segmentTextActive,
+            ]}
+          >
+            Расход
+          </Text>
+        </Pressable>
+        <Pressable
+          style={[
+            styles.segmentBtn,
+            txType === "income" && styles.segmentIncome,
+          ]}
+          onPress={() => setTxType("income")}
+        >
+          <Text
+            style={[
+              styles.segmentText,
+              txType === "income" && styles.segmentTextActive,
+            ]}
+          >
+            Доход
+          </Text>
+        </Pressable>
+      </View>
+
+      <View style={styles.amountBlock}>
+        <TextInput
+          style={{ ...styles.amountInput, color: amountColor }}
+          value={amount}
+          onChangeText={(t) => setAmount(t.replace(/[^\d.,]/g, ""))}
+          placeholder="0"
+          placeholderTextColor={colors.textMuted}
+          keyboardType="decimal-pad"
+          multiline={false}
+        />
+        <Text style={{ ...styles.currency, color: amountColor }}>
+          {currency}
+        </Text>
+      </View>
+
+      <Text style={styles.sectionTitle}>Категория</Text>
+      <View style={styles.chips}>
+        {categories.map((c) => (
+          <Pressable
+            key={c.id}
+            style={[styles.chip, categoryId === c.id && styles.chipActive]}
+            onPress={() => setCategoryId(c.id)}
+          >
+            <Text
+              style={[
+                styles.chipText,
+                categoryId === c.id && styles.chipTextActive,
+              ]}
+            >
+              {c.emoji ? `${c.emoji} ${c.name}` : c.name}
+            </Text>
+          </Pressable>
+        ))}
+        {categories.length === 0 && (
+          <Text style={styles.hint}>
+            Категории пустые — добавь в настройках
+          </Text>
+        )}
+      </View>
+
+      <Text style={styles.sectionTitle}>Дата</Text>
+      <Pressable style={styles.field} onPress={() => setShowPicker(true)}>
+        <Text style={styles.fieldText}>{fmtDate}</Text>
+      </Pressable>
+      {showPicker && (
+        <DateTimePicker
+          value={date}
+          mode="date"
+          display="default"
+          onChange={(_, d) => {
+            setShowPicker(false);
+            if (d) setDate(d);
+          }}
+        />
+      )}
+
+      <Text style={styles.sectionTitle}>Заметка</Text>
+      <TextInput
+        style={[styles.field, styles.fieldInput]}
+        value={note}
+        onChangeText={setNote}
+        placeholder="Например: обед с друзьями"
+        placeholderTextColor={colors.textMuted}
+      />
+
+      <Pressable
+        style={({ pressed }) => [
+          styles.saveBtn,
+          (!canSave || pressed) && styles.saveBtnDisabled,
+        ]}
+        onPress={handleSave}
+      >
+        <Text style={styles.saveText}>{submitLabel}</Text>
+      </Pressable>
+    </ScrollView>
+  );
+}
+
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.background },
+    content: { paddingHorizontal: 16, gap: 8, paddingBottom: 96 },
+
+    segment: {
+      flexDirection: "row",
+      backgroundColor: colors.surface,
+      borderRadius: radius.pill,
+      padding: 4,
+      marginBottom: 16,
+    },
+    segmentBtn: {
+      flex: 1,
+      paddingVertical: 12,
+      borderRadius: radius.pill,
+      alignItems: "center",
+    },
+    segmentExpense: { backgroundColor: colors.expense },
+    segmentIncome: { backgroundColor: colors.ice },
+    segmentText: {
+      ...typeStyles.body,
+      fontFamily: fonts.medium,
+      color: colors.textSecondary,
+    },
+    segmentTextActive: { color: colors.onAccent, fontWeight: "700" },
+
+    amountBlock: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "flex-end",
+      backgroundColor: colors.surface,
+      borderRadius: radius.l,
+      padding: 20,
+      marginBottom: 16,
+      paddingHorizontal: 20,
+      paddingRight: 24,
+    },
+    amountInput: {
+      ...typeStyles.balance,
+      flex: 1,
+      textAlign: "right",
+      padding: 0,
+      paddingVertical: 0,
+      height: typeStyles.balance.fontSize * 1.2,
+      textAlignVertical: "center",
+      includeFontPadding: false,
+    },
+    currency: {
+      ...typeStyles.balance,
+      marginLeft: 8,
+      height: typeStyles.balance.fontSize * 1.2,
+      lineHeight: typeStyles.balance.fontSize * 1.2,
+      textAlignVertical: "center",
+      includeFontPadding: false,
+    },
+
+    sectionTitle: {
+      ...typeStyles.caption,
+      color: colors.textSecondary,
+      marginTop: 8,
+      marginBottom: 8,
+    },
+    chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    chip: {
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    chipActive: { backgroundColor: colors.iceDeep, borderColor: colors.ice },
+    chipText: { ...typeStyles.body, color: colors.textPrimary },
+    chipTextActive: { color: colors.background, fontWeight: "700" },
+    hint: { ...typeStyles.caption, color: colors.textMuted },
+
+    field: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.m,
+      padding: 14,
+    },
+    fieldText: { ...typeStyles.body, color: colors.textPrimary },
+    fieldInput: { ...typeStyles.body, color: colors.textPrimary },
+
+    saveBtn: {
+      backgroundColor: colors.gold,
+      borderRadius: radius.pill,
+      paddingVertical: 16,
+      alignItems: "center",
+      marginTop: 24,
+    },
+    saveBtnDisabled: { backgroundColor: colors.goldDeep, opacity: 0.6 },
+    saveText: {
+      ...typeStyles.h2,
+      fontFamily: fonts.bold,
+      color: colors.onAccent,
+    },
+  });
+
+===== ./src/components/TransactionItem.tsx =====
+import { useMemo } from "react";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { currency, radius, useTheme, type ThemeColors } from "../theme/theme";
+import { type as typeStyles } from "../theme/fonts";
+import type { TransactionWithCategory } from "../db/transactions";
+
+type Props = {
+  tx: TransactionWithCategory;
+  onPress?: () => void;
+  onLongPress?: () => void;
+  selectable?: boolean;
+  selected?: boolean;
+};
+
+const fmt = (n: number) =>
+  n.toLocaleString("ru-RU", { maximumFractionDigits: 2 });
+
+export default function TransactionItem({
+  tx,
+  onPress,
+  onLongPress,
+  selectable = false,
+  selected = false,
+}: Props) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const isIncome = tx.type === "income";
+
+  return (
+    <TouchableOpacity
+      style={[styles.row, selectable && selected && styles.rowSelected]}
+      activeOpacity={0.7}
+      onPress={onPress}
+      onLongPress={onLongPress}
+      delayLongPress={350}
+    >
+      {selectable && (
+        <View style={[styles.checkbox, selected && styles.checkboxSelected]}>
+          {selected && (
+            <Ionicons name="checkmark" size={14} color={colors.onAccent} />
+          )}
+        </View>
+      )}
+      <View
+        style={[
+          styles.icon,
+          { backgroundColor: tx.categoryColor ?? colors.surfaceLight },
+        ]}
+      >
+        <Text style={styles.emoji}>{tx.categoryEmoji || "•"}</Text>
+      </View>
+      <View style={styles.textBlock}>
+        <Text style={styles.category} numberOfLines={1}>
+          {tx.categoryName ?? "Без категории"}
+        </Text>
+        {tx.note ? (
+          <Text style={styles.note} numberOfLines={1}>
+            {tx.note}
+          </Text>
+        ) : null}
+      </View>
+      <Text
+        style={[
+          styles.amount,
+          { color: isIncome ? colors.income : colors.expense },
+        ]}
+      >
+        {isIncome ? "+" : "−"}
+        {fmt(tx.amount)} {currency}
+      </Text>
+    </TouchableOpacity>
+  );
+}
+
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.surface,
+      borderRadius: radius.m,
+      padding: 12,
+      marginBottom: 8,
+      borderWidth: 1,
+      borderColor: "transparent",
+    },
+    rowSelected: {
+      borderColor: colors.goldBright,
+    },
+    checkbox: {
+      width: 22,
+      height: 22,
+      borderRadius: 11,
+      borderWidth: 2,
+      borderColor: colors.border,
+      alignItems: "center",
+      justifyContent: "center",
+      marginRight: 10,
+    },
+    checkboxSelected: {
+      backgroundColor: colors.goldBright,
+      borderColor: colors.goldBright,
+    },
+    icon: {
+      width: 40,
+      height: 40,
+      borderRadius: radius.m,
+      justifyContent: "center",
+      alignItems: "center",
+      marginRight: 12,
+    },
+    emoji: { fontSize: 20 },
+    textBlock: { flex: 1, marginRight: 8 },
+    category: {
+      ...typeStyles.body,
+      color: colors.textPrimary,
+      fontWeight: "600",
+    },
+    note: {
+      ...typeStyles.caption,
+      color: colors.textMuted,
+      marginTop: 2,
+    },
+    amount: {
+      ...typeStyles.amount,
+      fontVariant: ["tabular-nums"],
+    },
+  });
+
+===== ./src/constants/theme.ts =====
+/**
+ * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
+ * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://unistyl.es/), etc.
+ */
+
+import '@/global.css';
+
+import { Platform } from 'react-native';
+
+export const Colors = {
+  light: {
+    text: '#000000',
+    background: '#ffffff',
+    backgroundElement: '#F0F0F3',
+    backgroundSelected: '#E0E1E6',
+    textSecondary: '#60646C',
+  },
+  dark: {
+    text: '#ffffff',
+    background: '#000000',
+    backgroundElement: '#212225',
+    backgroundSelected: '#2E3135',
+    textSecondary: '#B0B4BA',
+  },
+} as const;
+
+export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
+
+export const Fonts = Platform.select({
+  ios: {
+    /** iOS `UIFontDescriptorSystemDesignDefault` */
+    sans: 'system-ui',
+    /** iOS `UIFontDescriptorSystemDesignSerif` */
+    serif: 'ui-serif',
+    /** iOS `UIFontDescriptorSystemDesignRounded` */
+    rounded: 'ui-rounded',
+    /** iOS `UIFontDescriptorSystemDesignMonospaced` */
+    mono: 'ui-monospace',
+  },
+  default: {
+    sans: 'normal',
+    serif: 'serif',
+    rounded: 'normal',
+    mono: 'monospace',
+  },
+  web: {
+    sans: 'var(--font-display)',
+    serif: 'var(--font-serif)',
+    rounded: 'var(--font-rounded)',
+    mono: 'var(--font-mono)',
+  },
+});
+
+export const Spacing = {
+  half: 2,
+  one: 4,
+  two: 8,
+  three: 16,
+  four: 24,
+  five: 32,
+  six: 64,
+} as const;
+
+export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
+export const MaxContentWidth = 800;
+
+===== ./src/db/backup.ts =====
+import { getDb, DB_VERSION } from "./index";
+import type { Category } from "./categories";
+import type { Transaction } from "./transactions";
+
+export type BackupPayload = {
+  app: "watfin";
+  schemaVersion: number;
+  exportedAt: string;
+  categories: Category[];
+  transactions: Transaction[];
+  meta: Record<string, string>;
+};
+
+export async function exportBackup(): Promise<BackupPayload> {
+  const db = await getDb();
+
+  const categories = await db.getAllAsync<Category>(
+    "SELECT id, name, type, icon, color, emoji, is_default FROM categories ORDER BY id",
+  );
+  const transactions = await db.getAllAsync<Transaction>(
+    "SELECT id, amount, type, category_id AS categoryId, note, date FROM transactions ORDER BY id",
+  );
+  const metaRows = await db.getAllAsync<{ key: string; value: string }>(
+    "SELECT key, value FROM app_meta",
+  );
+
+  const meta: Record<string, string> = {};
+  for (const row of metaRows) meta[row.key] = row.value;
+
+  return {
+    app: "watfin",
+    schemaVersion: DB_VERSION,
+    exportedAt: new Date().toISOString(),
+    categories,
+    transactions,
+    meta,
+  };
+}
+
+export async function importBackup(
+  payload: BackupPayload,
+): Promise<{ categories: number; transactions: number }> {
+  if (!payload || payload.app !== "watfin") {
+    throw new Error("Файл не от watfin");
+  }
+  if (typeof payload.schemaVersion !== "number") {
+    throw new Error("Повреждённый файл: нет schemaVersion");
+  }
+  if (payload.schemaVersion > DB_VERSION) {
+    throw new Error(
+      `Файл создан в более новой версии приложения (schema ${payload.schemaVersion}, у нас ${DB_VERSION}). Обнови приложение.`,
+    );
+  }
+  if (
+    !Array.isArray(payload.categories) ||
+    !Array.isArray(payload.transactions)
+  ) {
+    throw new Error("Повреждённый файл: нет массивов categories/transactions");
+  }
+
+  const db = await getDb();
+
+  await db.withTransactionAsync(async () => {
+    await db.execAsync(
+      "DELETE FROM transactions; DELETE FROM categories; DELETE FROM app_meta;",
+    );
+
+    for (const c of payload.categories) {
+      await db.runAsync(
+        "INSERT INTO categories (id, name, type, icon, color, emoji, is_default) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        c.id,
+        c.name,
+        c.type,
+        c.icon ?? null,
+        c.color ?? null,
+        c.emoji ?? null,
+        c.is_default ?? 0,
+      );
+    }
+
+    for (const t of payload.transactions) {
+      await db.runAsync(
+        "INSERT INTO transactions (id, amount, type, category_id, note, date) VALUES (?, ?, ?, ?, ?, ?)",
+        t.id,
+        t.amount,
+        t.type,
+        t.categoryId ?? null,
+        t.note ?? null,
+        t.date,
+      );
+    }
+
+    if (payload.meta && typeof payload.meta === "object") {
+      for (const [key, value] of Object.entries(payload.meta)) {
+        if (typeof value !== "string") continue;
+        await db.runAsync(
+          "INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)",
+          [key, value],
+        );
+      }
+    }
+
+    // принудительно seeded=1, чтобы после импорта не засеялись дефолтные категории
+    await db.runAsync(
+      "INSERT OR REPLACE INTO app_meta (key, value) VALUES ('seeded', '1')",
+    );
+  });
+
+  return {
+    categories: payload.categories.length,
+    transactions: payload.transactions.length,
+  };
+}
+
+===== ./src/db/budgets.ts =====
+import { getDb } from "./index";
+
+export interface Budget {
+  id: number;
+  categoryId: number;
+  month: string; // 'YYYY-MM'
+  limitAmount: number;
+}
+
+export interface BudgetWithCategory extends Budget {
+  categoryName: string | null;
+  categoryEmoji: string | null;
+  categoryColor: string | null;
+  spent: number;
+}
+
+/** Создаёт или обновляет лимит бюджета для пары (категория, месяц). month = 'YYYY-MM' */
+export async function setBudget(
+  categoryId: number,
+  month: string,
+  limitAmount: number,
+): Promise<void> {
+  const db = await getDb();
+  await db.runAsync(
+    `INSERT INTO budgets (category_id, month, limit_amount) VALUES (?, ?, ?)
+     ON CONFLICT (category_id, month) DO UPDATE SET limit_amount = excluded.limit_amount`,
+    [categoryId, month, limitAmount],
+  );
+}
+
+export async function deleteBudget(id: number): Promise<void> {
+  const db = await getDb();
+  await db.runAsync("DELETE FROM budgets WHERE id = ?", [id]);
+}
+
+/** Прогресс одного бюджета: null, если бюджет не задан */
+export async function getBudgetProgress(
+  categoryId: number,
+  month: string,
+): Promise<{ limit: number; spent: number } | null> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ limit: number; spent: number | null }>(
+    `SELECT b.limit_amount AS limit,
+            (SELECT SUM(t.amount) FROM transactions t
+              WHERE t.category_id = b.category_id AND t.type = 'expense'
+                AND t.date LIKE b.month || '%') AS spent
+     FROM budgets b
+     WHERE b.category_id = ? AND b.month = ?`,
+    [categoryId, month],
+  );
+  if (!row) return null;
+  return { limit: row.limit, spent: row.spent ?? 0 };
+}
+
+/** Все бюджеты месяца с потраченными суммами по категориям */
+export async function getBudgetsForMonth(
+  month: string,
+): Promise<BudgetWithCategory[]> {
+  const db = await getDb();
+  return db.getAllAsync<BudgetWithCategory>(
+    `SELECT b.id, b.category_id AS categoryId, b.month, b.limit_amount AS limitAmount,
+            c.name  AS categoryName,
+            c.emoji AS categoryEmoji,
+            c.color AS categoryColor,
+            COALESCE((
+              SELECT SUM(t.amount) FROM transactions t
+              WHERE t.category_id = b.category_id AND t.type = 'expense'
+                AND t.date LIKE b.month || '%'
+            ), 0) AS spent
+     FROM budgets b
+     LEFT JOIN categories c ON c.id = b.category_id
+     WHERE b.month = ?
+     ORDER BY b.limit_amount DESC`,
+    [month],
+  );
+}
+
+===== ./src/db/categories.ts =====
+import type { SQLiteDatabase } from "expo-sqlite";
+import { getDb } from "./index";
+
+export interface Category {
+  id: number;
+  name: string;
+  type: "income" | "expense";
+  icon?: string;
+  color?: string;
+  emoji?: string;
+  is_default?: number;
+}
+
+export type CategoryType = "income" | "expense";
+
+export const DEFAULT_CATEGORIES: Omit<Category, "id">[] = [
+  // расходы
+  { name: "Продукты", type: "expense", emoji: "🛒", color: "#F59E0B" },
+  { name: "Транспорт", type: "expense", emoji: "🚌", color: "#3B82F6" },
+  { name: "Кафе", type: "expense", emoji: "☕", color: "#8B5CF6" },
+  { name: "Здоровье", type: "expense", emoji: "💊", color: "#EF4444" },
+  { name: "Дом", type: "expense", emoji: "🏠", color: "#10B981" },
+  { name: "Развлечения", type: "expense", emoji: "🎮", color: "#EC4899" },
+  // доходы
+  { name: "Зарплата", type: "income", emoji: "💼", color: "#22C55E" },
+  { name: "Подарки", type: "income", emoji: "🎁", color: "#EAB308" },
+  { name: "Прочее", type: "income", emoji: "✨", color: "#64748B" },
+];
+
+export async function getCategories(type: CategoryType) {
+  const db = await getDb();
+  return db.getAllAsync<Category>(
+    "SELECT id, name, type, icon, color, emoji, is_default FROM categories WHERE type = ? ORDER BY is_default DESC, name",
+    [type],
+  );
+}
+
+export async function addCategory(
+  name: string,
+  type: CategoryType,
+  emoji: string,
+  color: string,
+) {
+  const db = await getDb();
+  const result = await db.runAsync(
+    "INSERT INTO categories (name, type, emoji, color, is_default) VALUES (?, ?, ?, ?, 0)",
+    [name, type, emoji, color],
+  );
+  return result.lastInsertRowId;
+}
+
+export async function deleteCategory(id: number) {
+  const db = await getDb();
+  await db.withTransactionAsync(async () => {
+    await db.runAsync("DELETE FROM budgets WHERE category_id = ?", [id]);
+    await db.runAsync(
+      "UPDATE transactions SET category_id = NULL WHERE category_id = ?",
+      [id],
+    );
+    await db.runAsync("DELETE FROM categories WHERE id = ?", [id]);
+  });
+}
+
+export async function seedDefaultCategories(db: SQLiteDatabase) {
+  await db.runAsync(
+    "CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT)",
+  );
+
+  const seeded = await db.getFirstAsync<{ value: string }>(
+    "SELECT value FROM app_meta WHERE key = 'seeded'",
+  );
+  if (seeded) return;
+
+  for (const c of DEFAULT_CATEGORIES) {
+    // не вставляем, если категория с таким именем и типом уже есть
+    const exists = await db.getFirstAsync<{ id: number }>(
+      "SELECT id FROM categories WHERE name = ? AND type = ?",
+      [c.name, c.type],
+    );
+    if (exists) continue;
+
+    await db.runAsync(
+      "INSERT INTO categories (name, type, emoji, color, is_default) VALUES (?, ?, ?, ?, 1)",
+      [c.name, c.type, c.emoji ?? "", c.color ?? "#64748B"],
+    );
+  }
+
+  await db.runAsync(
+    "INSERT OR REPLACE INTO app_meta (key, value) VALUES ('seeded', '1')",
+  );
+}
+
+export async function updateCategory(
+  id: number,
+  patch: { name: string; emoji: string; color: string },
+) {
+  const name = patch.name.trim();
+  if (!name) throw new Error("Category name cannot be empty");
+  const db = await getDb();
+  await db.runAsync(
+    "UPDATE categories SET name = ?, emoji = ?, color = ? WHERE id = ?",
+    [name, patch.emoji, patch.color, id],
+  );
+}
+
+===== ./src/db/index.ts =====
+import * as SQLite from "expo-sqlite";
+import { seedDefaultCategories } from "./categories";
+
+let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
+
+export const DB_VERSION = 3;
+
+export function getDb(): Promise<SQLite.SQLiteDatabase> {
+  if (!dbPromise) {
+    dbPromise = initDb();
+  }
+  return dbPromise;
+}
+
+async function initDb() {
+  const db = await SQLite.openDatabaseAsync("finance.db");
+
+  const { user_version } = (await db.getFirstAsync<{ user_version: number }>(
+    "PRAGMA user_version",
+  )) ?? { user_version: 0 };
+
+  if (user_version < DB_VERSION) {
+    await migrate(db, user_version);
+  }
+
+  await db.execAsync(`
+    PRAGMA journal_mode = WAL;
+    CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT);
+    CREATE TABLE IF NOT EXISTS categories (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      type TEXT NOT NULL CHECK (type IN ('income', 'expense')),
+      icon TEXT,
+      color TEXT,
+      emoji TEXT,
+      is_default INTEGER DEFAULT 0
+    );
+    CREATE TABLE IF NOT EXISTS transactions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      amount REAL NOT NULL,
+      type TEXT NOT NULL CHECK (type IN ('income', 'expense')),
+      category_id INTEGER REFERENCES categories(id),
+      note TEXT,
+      date TEXT NOT NULL,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS budgets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      category_id INTEGER NOT NULL REFERENCES categories(id),
+      month TEXT NOT NULL,
+      limit_amount REAL NOT NULL CHECK (limit_amount > 0),
+      UNIQUE (category_id, month)
+    );
+  `);
+  await seedDefaultCategories(db); // передаём уже открытую базу
+  return db;
+}
+
+// Пошаговые миграции: от старой user_version до DB_VERSION.
+// Добавляя таблицу/колонку — допиши шаг вида `if (fromVersion < N)` и подними DB_VERSION.
+async function migrate(db: SQLite.SQLiteDatabase, fromVersion: number) {
+  if (fromVersion < 2) {
+    // v1 → v2: старое поведение — пересоздание таблиц
+    await db.execAsync(
+      "DROP TABLE IF EXISTS transactions; DROP TABLE IF EXISTS categories;",
+    );
+  }
+  if (fromVersion < 3) {
+    // v2 → v3: бюджеты по категориям на месяц
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS budgets (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        category_id INTEGER NOT NULL REFERENCES categories(id),
+        month TEXT NOT NULL,
+        limit_amount REAL NOT NULL CHECK (limit_amount > 0),
+        UNIQUE (category_id, month)
+      );
+    `);
+  }
+  await db.execAsync(`PRAGMA user_version = ${DB_VERSION}`);
+}
+
+===== ./src/db/settings.ts =====
+import { getDb } from "./index";
+
+export async function getSetting(key: string): Promise<string | null> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ value: string }>(
+    "SELECT value FROM app_meta WHERE key = ?",
+    [key],
+  );
+  return row?.value ?? null;
+}
+
+export async function setSetting(key: string, value: string): Promise<void> {
+  const db = await getDb();
+  await db.runAsync(
+    "INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)",
+    [key, value],
+  );
+}
+
+===== ./src/db/transactions.ts =====
+import { getDb } from "./index";
+
+export type TxType = "income" | "expense";
+
+export interface Transaction {
+  id: number;
+  amount: number;
+  type: TxType;
+  categoryId: number | null;
+  note: string | null;
+  date: string;
+}
+
+export async function addTransaction(tx: Omit<Transaction, "id">) {
+  const db = await getDb();
+  const result = await db.runAsync(
+    "INSERT INTO transactions (amount, type, category_id, note, date) VALUES (?, ?, ?, ?, ?)",
+    tx.amount,
+    tx.type,
+    tx.categoryId,
+    tx.note,
+    tx.date,
+  );
+  return result.lastInsertRowId;
+}
+
+export async function getMonthlyTotals(month: string) {
+  // month = '2026-11'
+  const db = await getDb();
+  const rows = await db.getAllAsync<{ type: TxType; total: number }>(
+    `SELECT type, SUM(amount) as total FROM transactions
+     WHERE date LIKE ? || '%' GROUP BY type`,
+    [month],
+  );
+  const expense = rows.find((r) => r.type === "expense")?.total ?? 0;
+  const income = rows.find((r) => r.type === "income")?.total ?? 0;
+  return { income, expense, balance: income - expense };
+}
+
+export async function getRecentTransactions(limit = 10) {
+  const db = await getDb();
+  return db.getAllAsync<Transaction>(
+    `SELECT id, amount, type, category_id AS categoryId, note, date
+     FROM transactions
+     ORDER BY date DESC, id DESC
+     LIMIT ?`,
+    [limit],
+  );
+}
+
+export interface TransactionWithCategory extends Transaction {
+  categoryName: string | null;
+  categoryEmoji: string | null;
+  categoryColor: string | null;
+}
+
+export async function getTransactionsByMonth(
+  month: string,
+): Promise<TransactionWithCategory[]> {
+  const db = await getDb();
+  return db.getAllAsync<TransactionWithCategory>(
+    `SELECT t.id, t.amount, t.type, t.category_id AS categoryId, t.note, t.date,
+            c.name  AS categoryName,
+            c.emoji AS categoryEmoji,
+            c.color AS categoryColor
+     FROM transactions t
+     LEFT JOIN categories c ON c.id = t.category_id
+     WHERE t.date LIKE ? || '%'
+     ORDER BY t.date DESC, t.id DESC`,
+    [month],
+  );
+}
+
+export async function getTransactionById(
+  id: number,
+): Promise<TransactionWithCategory | null> {
+  const db = await getDb();
+  return db.getFirstAsync<TransactionWithCategory>(
+    `SELECT t.id, t.amount, t.type, t.category_id AS categoryId, t.note, t.date,
+            c.name  AS categoryName,
+            c.emoji AS categoryEmoji,
+            c.color AS categoryColor
+     FROM transactions t
+     LEFT JOIN categories c ON c.id = t.category_id
+     WHERE t.id = ?`,
+    [id],
+  );
+}
+
+export async function updateTransaction(
+  id: number,
+  tx: Omit<Transaction, "id">,
+) {
+  const db = await getDb();
+  await db.runAsync(
+    `UPDATE transactions
+     SET amount = ?, type = ?, category_id = ?, note = ?, date = ?
+     WHERE id = ?`,
+    tx.amount,
+    tx.type,
+    tx.categoryId,
+    tx.note,
+    tx.date,
+    id,
+  );
+}
+
+export async function deleteTransaction(id: number) {
+  const db = await getDb();
+  await db.runAsync("DELETE FROM transactions WHERE id = ?", [id]);
+}
+
+export interface CategoryStat {
+  categoryId: number | null;
+  categoryName: string | null;
+  categoryEmoji: string | null;
+  categoryColor: string | null;
+  total: number;
+}
+
+export async function getCategoryStats(
+  month: string,
+  type: TxType = "expense",
+): Promise<CategoryStat[]> {
+  const db = await getDb();
+  return db.getAllAsync<CategoryStat>(
+    `SELECT t.category_id AS categoryId,
+            c.name  AS categoryName,
+            c.emoji AS categoryEmoji,
+            c.color AS categoryColor,
+            SUM(t.amount) AS total
+     FROM transactions t
+     LEFT JOIN categories c ON c.id = t.category_id
+     WHERE t.type = ? AND t.date LIKE ? || '%'
+     GROUP BY t.category_id
+     ORDER BY total DESC`,
+    [type, month],
+  );
+}
+
+export async function deleteTransactions(ids: number[]): Promise<void> {
+  if (ids.length === 0) return;
+  const db = await getDb();
+  const placeholders = ids.map(() => "?").join(",");
+  await db.runAsync(
+    `DELETE FROM transactions WHERE id IN (${placeholders})`,
+    ids,
+  );
+}
+
+===== ./src/hooks/use-color-scheme.ts =====
+export { useColorScheme } from 'react-native';
+
+===== ./src/hooks/use-color-scheme.web.ts =====
+import { useEffect, useState } from 'react';
+import { useColorScheme as useRNColorScheme } from 'react-native';
+
+/**
+ * To support static rendering, this value needs to be re-calculated on the client side for web
+ */
+export function useColorScheme() {
+  const [hasHydrated, setHasHydrated] = useState(false);
+
+  useEffect(() => {
+    setHasHydrated(true);
+  }, []);
+
+  const colorScheme = useRNColorScheme();
+
+  if (hasHydrated) {
+    return colorScheme;
+  }
+
+  return 'light';
+}
+
+===== ./src/hooks/use-theme.ts =====
+/**
+ * Learn more about light and dark modes:
+ * https://docs.expo.dev/guides/color-schemes/
+ */
+
+import { Colors } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
+
+export function useTheme() {
+  const scheme = useColorScheme();
+  const theme = scheme === 'dark' ? 'dark' : 'light';
+
+  return Colors[theme];
+}
+
+===== ./src/theme/fonts.ts =====
+export const fonts = {
+  display: "Unbounded_700Bold", // баланс, заголовки
+  heading: "Unbounded_500Medium", // заголовки секций
+  body: "Manrope_400Regular",
+  medium: "Manrope_500Medium",
+  semiBold: "Manrope_600SemiBold",
+  bold: "Manrope_700Bold",
+} as const;
+
+export const type = {
+  balance: { fontFamily: fonts.display, fontSize: 34, lineHeight: 42 },
+  h1: { fontFamily: fonts.heading, fontSize: 24, lineHeight: 30 },
+  h2: { fontFamily: fonts.heading, fontSize: 18, lineHeight: 24 },
+  body: { fontFamily: fonts.body, fontSize: 16, lineHeight: 22 },
+  caption: { fontFamily: fonts.body, fontSize: 13, lineHeight: 17 },
+  amount: { fontFamily: fonts.semiBold, fontSize: 16, lineHeight: 22 },
+} as const;
+
+===== ./src/theme/styles.ts =====
+// theme/styles.ts
+import { StyleSheet } from "react-native";
+import { colors, radius } from "./theme";
+import { fonts } from "../theme/fonts";
+
+export const card = StyleSheet.create({
+  container: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.m,
+    padding: 16,
+  },
+});
+
+export const text = StyleSheet.create({
+  primary: { color: colors.textPrimary },
+  secondary: { color: colors.textSecondary },
+  income: {
+    color: colors.income,
+    fontFamily: fonts.semiBold,
+    fontWeight: "600",
+  },
+  expense: {
+    color: colors.expense,
+    fontFamily: fonts.semiBold,
+    fontWeight: "600",
+  },
+});
+
+===== ./src/theme/theme.ts =====
+import { createContext, useContext } from "react";
+
+// без `as const`: иначе lightColors с другим background не совместится по типу
+export const colors = {
+  background: "#1B1C22",
+  surface: "#2A2B33",
+  surfaceLight: "#33354F",
+  border: "#3D3F4A",
+
+  textPrimary: "#F2F4F8",
+  textSecondary: "#9CA3B5",
+  textMuted: "#5C6270",
+
+  ice: "#61EBFF",
+  iceSoft: "#A6FBF8",
+  iceDeep: "#3193C8",
+  gold: "#D39F3B",
+  goldBright: "#FFE26D",
+  goldDeep: "#975F0F",
+
+  income: "#61EBFF",
+  expense: "#E86A5E",
+
+  // текст/иконки на акцентных фонах (золото, лёд, коралл) — всегда тёмный
+  onAccent: "#1B1C22",
+};
+
+export type ThemeColors = typeof colors;
+
+export const lightColors: ThemeColors = {
+  ...colors,
+  background: "#F4F6F9",
+  surface: "#FFFFFF",
+  surfaceLight: "#E9EDF3",
+  border: "#DDE2EA",
+  textPrimary: "#22242C",
+  textSecondary: "#5C6270",
+  textMuted: "#8A8F9C",
+  ice: "#1BA7C9",
+  income: "#0E8CA8",
+  gold: "#B8831F",
+  // onAccent остаётся "#1B1C22"
+};
+
+export const spacing = { xs: 4, s: 8, m: 16, l: 24, xl: 32 } as const;
+export const radius = { s: 8, m: 14, l: 22, pill: 999 } as const;
+export const currency = "Б";
+
+export type ThemeMode = "dark" | "light" | "system";
+export type ResolvedMode = "dark" | "light";
+
+export const ThemeContext = createContext<{
+  mode: ThemeMode; // что выбрал пользователь
+  resolvedMode: ResolvedMode; // что фактически применилось
+  colors: ThemeColors;
+  setMode: (m: ThemeMode) => void;
+}>({
+  mode: "system",
+  resolvedMode: "dark",
+  colors,
+  setMode: () => {},
+});
+
+export const useTheme = () => useContext(ThemeContext);
+
+===== ./tsconfig.json =====
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "paths": {
+      "@/*": ["./src/*"],
+      "@/assets/*": ["./assets/*"]
+    }
+  },
+  "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts"]
+}
+

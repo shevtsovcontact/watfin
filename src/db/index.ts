@@ -3,7 +3,7 @@ import { seedDefaultCategories } from "./categories";
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
-export const DB_VERSION = 2;
+export const DB_VERSION = 3;
 
 export function getDb(): Promise<SQLite.SQLiteDatabase> {
   if (!dbPromise) {
@@ -20,10 +20,7 @@ async function initDb() {
   )) ?? { user_version: 0 };
 
   if (user_version < DB_VERSION) {
-    await db.execAsync(
-      "DROP TABLE IF EXISTS transactions; DROP TABLE IF EXISTS categories;",
-    );
-    await db.execAsync(`PRAGMA user_version = ${DB_VERSION}`);
+    await migrate(db, user_version);
   }
 
   await db.execAsync(`
@@ -47,7 +44,38 @@ async function initDb() {
       date TEXT NOT NULL,
       created_at TEXT DEFAULT (datetime('now'))
     );
+    CREATE TABLE IF NOT EXISTS budgets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      category_id INTEGER NOT NULL REFERENCES categories(id),
+      month TEXT NOT NULL,
+      limit_amount REAL NOT NULL CHECK (limit_amount > 0),
+      UNIQUE (category_id, month)
+    );
   `);
   await seedDefaultCategories(db); // передаём уже открытую базу
   return db;
+}
+
+// Пошаговые миграции: от старой user_version до DB_VERSION.
+// Добавляя таблицу/колонку — допиши шаг вида `if (fromVersion < N)` и подними DB_VERSION.
+async function migrate(db: SQLite.SQLiteDatabase, fromVersion: number) {
+  if (fromVersion < 2) {
+    // v1 → v2: старое поведение — пересоздание таблиц
+    await db.execAsync(
+      "DROP TABLE IF EXISTS transactions; DROP TABLE IF EXISTS categories;",
+    );
+  }
+  if (fromVersion < 3) {
+    // v2 → v3: бюджеты по категориям на месяц
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS budgets (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        category_id INTEGER NOT NULL REFERENCES categories(id),
+        month TEXT NOT NULL,
+        limit_amount REAL NOT NULL CHECK (limit_amount > 0),
+        UNIQUE (category_id, month)
+      );
+    `);
+  }
+  await db.execAsync(`PRAGMA user_version = ${DB_VERSION}`);
 }

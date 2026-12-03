@@ -5,11 +5,14 @@ import { router, useFocusEffect } from "expo-router";
 import { useTheme, type ThemeColors } from "../../theme/theme";
 import { type as typeStyles } from "../../theme/fonts";
 import { addTransaction } from "../../db/transactions";
+import { getBudgetProgress } from "../../db/budgets";
 import TransactionForm from "../../components/TransactionForm";
+import { useToast } from "../../components/Toast";
 
 export default function AddScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const toast = useToast();
 
   const [formKey, setFormKey] = useState(0);
   const [focusTrigger, setFocusTrigger] = useState(0);
@@ -30,6 +33,23 @@ export default function AddScreen() {
         onSave={async (values) => {
           await addTransaction(values);
           setFormKey((k) => k + 1);
+          if (values.type === "expense") {
+            const month = values.date.slice(0, 7);
+            try {
+              const progress = await getBudgetProgress(
+                values.categoryId,
+                month,
+              );
+              if (progress && progress.spent > progress.limit) {
+                toast.show(
+                  `Лимит ${progress.limit} Б превышен — потрачено ${progress.spent} Б`,
+                  "error",
+                );
+              }
+            } catch (e) {
+              console.error("Не удалось проверить бюджет:", e);
+            }
+          }
           router.replace("/");
         }}
       />
