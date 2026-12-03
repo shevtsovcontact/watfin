@@ -4,7 +4,12 @@ import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import CategorySettings from "../../components/settings/CategorySettings";
 import TagSettings from "../../components/settings/TagSettings";
-import { radius, useTheme, type ThemeColors } from "../../theme/theme";
+import {
+  radius,
+  useTheme,
+  CURRENCY_OPTIONS,
+  type ThemeColors,
+} from "../../theme/theme";
 import { type as typeStyles } from "../../theme/fonts";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
@@ -20,7 +25,7 @@ import { useToast, humanError } from "../../components/Toast";
 type SettingsTab = "categories" | "tags" | "general";
 
 export default function SettingsScreen() {
-  const { colors, mode, setMode } = useTheme();
+  const { colors, mode, setMode, currency, setCurrency } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const toast = useToast();
   const router = useRouter();
@@ -173,6 +178,33 @@ export default function SettingsScreen() {
               active={mode === "system"}
               onPress={() => setMode("system")}
             />
+          </View>
+
+          <Text style={styles.sectionLabel}>Валюта</Text>
+          <View style={styles.currencyRow}>
+            {CURRENCY_OPTIONS.map((c) => {
+              const active = currency === c;
+              return (
+                <TouchableOpacity
+                  key={c}
+                  style={[
+                    styles.currencyChip,
+                    active && styles.currencyChipActive,
+                  ]}
+                  onPress={() => setCurrency(c)}
+                  activeOpacity={0.7}
+                >
+                  <Text
+                    style={[
+                      styles.currencyText,
+                      active && styles.currencyTextActive,
+                    ]}
+                  >
+                    {c}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </View>
 
           <Text style={styles.sectionLabel}>Автоматизация</Text>
@@ -369,4 +401,30 @@ const makeStyles = (colors: ThemeColors) =>
     themeOptionTextActive: {
       color: colors.onAccent,
     },
+    currencyRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
+      marginBottom: 8,
+    },
+    currencyChip: {
+      minWidth: 48,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderRadius: radius.m,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: "center",
+    },
+    currencyChipActive: {
+      backgroundColor: colors.goldBright,
+      borderColor: colors.goldBright,
+    },
+    currencyText: {
+      ...typeStyles.body,
+      color: colors.textSecondary,
+      fontWeight: "600",
+    },
+    currencyTextActive: { color: colors.onAccent, fontWeight: "700" },
   });

@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import { useFocusEffect } from "expo-router";
 
-import { currency, radius, useTheme, type ThemeColors } from "../theme/theme";
+import { radius, useTheme, type ThemeColors } from "../theme/theme";
 import { type as typeStyles } from "../theme/fonts";
 import { getCategories, type Category } from "../db/categories";
 import {
@@ -35,7 +35,7 @@ const todayYmd = () => {
 };
 
 export default function QuickTemplates({ onAdded }: Props) {
-  const { colors } = useTheme();
+  const { colors, currency } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const toast = useToast();
 

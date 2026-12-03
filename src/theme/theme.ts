@@ -44,7 +44,8 @@ export const lightColors: ThemeColors = {
 
 export const spacing = { xs: 4, s: 8, m: 16, l: 24, xl: 32 } as const;
 export const radius = { s: 8, m: 14, l: 22, pill: 999 } as const;
-export const currency = "Б";
+export const DEFAULT_CURRENCY = "Б";
+export const CURRENCY_OPTIONS = ["Б", "₽", "$", "€", "₸", "₴", "£", "¥"];
 
 export type ThemeMode = "dark" | "light" | "system";
 export type ResolvedMode = "dark" | "light";
@@ -54,11 +55,15 @@ export const ThemeContext = createContext<{
   resolvedMode: ResolvedMode; // что фактически применилось
   colors: ThemeColors;
   setMode: (m: ThemeMode) => void;
+  currency: string;
+  setCurrency: (c: string) => void;
 }>({
   mode: "system",
   resolvedMode: "dark",
   colors,
   setMode: () => {},
+  currency: DEFAULT_CURRENCY,
+  setCurrency: () => {},
 });
 
 export const useTheme = () => useContext(ThemeContext);

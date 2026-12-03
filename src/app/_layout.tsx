@@ -19,6 +19,7 @@ import {
   ThemeContext,
   colors,
   lightColors,
+  DEFAULT_CURRENCY,
   type ThemeMode,
   type ResolvedMode,
 } from "../theme/theme";
@@ -42,6 +43,7 @@ export default function RootLayout() {
 
   const systemScheme = useColorScheme();
   const [mode, setModeState] = useState<ThemeMode>("system");
+  const [currency, setCurrencyState] = useState<string>(DEFAULT_CURRENCY);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
 
   useEffect(() => {
@@ -58,10 +60,14 @@ export default function RootLayout() {
   }, [settingsLoaded]);
 
   useEffect(() => {
-    getSetting("theme_mode").then((v) => {
-      if (v === "light" || v === "dark" || v === "system") setModeState(v);
-      setSettingsLoaded(true);
-    });
+    Promise.all([getSetting("theme_mode"), getSetting("currency")]).then(
+      ([tm, cur]) => {
+        if (tm === "light" || tm === "dark" || tm === "system")
+          setModeState(tm);
+        if (cur) setCurrencyState(cur);
+        setSettingsLoaded(true);
+      },
+    );
   }, []);
 
   const resolvedMode: ResolvedMode =
@@ -72,14 +78,21 @@ export default function RootLayout() {
     setSetting("theme_mode", m);
   }, []);
 
+  const setCurrency = useCallback((c: string) => {
+    setCurrencyState(c);
+    setSetting("currency", c);
+  }, []);
+
   const themeValue = useMemo(
     () => ({
       mode,
       resolvedMode,
       colors: resolvedMode === "dark" ? colors : lightColors,
       setMode,
+      currency,
+      setCurrency,
     }),
-    [mode, resolvedMode, setMode],
+    [mode, resolvedMode, setMode, currency, setCurrency],
   );
 
   useEffect(() => {

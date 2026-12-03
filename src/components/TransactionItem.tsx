@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { currency, radius, useTheme, type ThemeColors } from "../theme/theme";
+import { radius, useTheme, type ThemeColors } from "../theme/theme";
 import { type as typeStyles } from "../theme/fonts";
 import type { TransactionWithCategory } from "../db/transactions";
 
@@ -23,7 +23,7 @@ export default function TransactionItem({
   selectable = false,
   selected = false,
 }: Props) {
-  const { colors } = useTheme();
+  const { colors, currency } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const isIncome = tx.type === "income";
 

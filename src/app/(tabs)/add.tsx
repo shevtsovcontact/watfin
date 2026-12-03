@@ -10,7 +10,7 @@ import TransactionForm from "../../components/TransactionForm";
 import { useToast } from "../../components/Toast";
 
 export default function AddScreen() {
-  const { colors } = useTheme();
+  const { colors, currency } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const toast = useToast();
 
@@ -42,7 +42,7 @@ export default function AddScreen() {
               );
               if (progress && progress.spent > progress.limitAmount) {
                 toast.show(
-                  `Лимит ${progress.limitAmount} Б превышен — потрачено ${progress.spent} Б`,
+                  `Лимит ${progress.limitAmount} ${currency} превышен — потрачено ${progress.spent} ${currency}`,
                   "error",
                 );
               }

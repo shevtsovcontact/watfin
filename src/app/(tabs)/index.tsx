@@ -3,12 +3,7 @@ import { FlatList, StyleSheet, Text, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import Skeleton from "../../components/Skeleton";
 
-import {
-  currency,
-  radius,
-  useTheme,
-  type ThemeColors,
-} from "../../theme/theme";
+import { radius, useTheme, type ThemeColors } from "../../theme/theme";
 import { type } from "../../theme/fonts";
 import {
   getMonthlyTotals,
@@ -19,7 +14,7 @@ import EmptyState from "../../components/EmptyState";
 import QuickTemplates from "../../components/QuickTemplates";
 
 export default function HomeScreen() {
-  const { colors } = useTheme();
+  const { colors, currency } = useTheme();
   const router = useRouter();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 

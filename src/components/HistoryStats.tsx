@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import { useFocusEffect } from "expo-router";
 
-import { currency, radius, useTheme, type ThemeColors } from "../theme/theme";
+import { radius, useTheme, type ThemeColors } from "../theme/theme";
 import { type as typeStyles } from "../theme/fonts";
 import {
   getCategoryStats,
@@ -42,7 +42,7 @@ type BudgetEditorState = {
 } | null;
 
 export default function HistoryStats({ month }: { month: string }) {
-  const { colors } = useTheme();
+  const { colors, currency } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const toast = useToast();
 

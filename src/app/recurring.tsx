@@ -53,7 +53,7 @@ const fmt = (n: number) =>
   n.toLocaleString("ru-RU", { maximumFractionDigits: 2 });
 
 export default function RecurringScreen() {
-  const { colors } = useTheme();
+  const { colors, currency } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const toast = useToast();
 
@@ -201,7 +201,7 @@ export default function RecurringScreen() {
                     {r.note || (r.type === "income" ? "Доход" : "Расход")}
                   </Text>
                   <Text style={styles.ruleMeta}>
-                    {fmt(r.amount)} Б · каждые {r.interval}{" "}
+                    {fmt(r.amount)} {currency} · каждые {r.interval}{" "}
                     {FREQ_LABELS[r.frequency].toLowerCase()}
                   </Text>
                   <Text style={styles.ruleMeta}>
@@ -451,7 +451,7 @@ export default function RecurringScreen() {
         title="Удалить правило?"
         message={
           toDelete
-            ? `${fmt(toDelete.amount)} Б · ${FREQ_LABELS[toDelete.frequency]}`
+            ? `${fmt(toDelete.amount)} ${currency} · ${FREQ_LABELS[toDelete.frequency]}`
             : undefined
         }
         destructive

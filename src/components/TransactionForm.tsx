@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import DateTimePicker from "@react-native-community/datetimepicker";
 
-import { currency, radius, useTheme, type ThemeColors } from "../theme/theme";
+import { radius, useTheme, type ThemeColors } from "../theme/theme";
 import { fonts, type as typeStyles } from "../theme/fonts";
 import { getCategories, type Category } from "../db/categories";
 import { getRecentTransactions, type TxType } from "../db/transactions";
@@ -37,7 +37,7 @@ export default function TransactionForm({
   focusTrigger = 0,
   onSave,
 }: Props) {
-  const { colors } = useTheme();
+  const { colors, currency } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const [txType, setTxType] = useState<TxType>(

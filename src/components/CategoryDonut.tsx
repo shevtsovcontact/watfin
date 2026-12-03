@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 
-import { currency, radius, useTheme, type ThemeColors } from "../theme/theme";
+import { radius, useTheme, type ThemeColors } from "../theme/theme";
 import { type as typeStyles } from "../theme/fonts";
 import type { CategoryStat, TxType } from "../db/transactions";
 
@@ -34,7 +34,7 @@ export default function CategoryDonut({
   stats: CategoryStat[];
   type: TxType;
 }) {
-  const { colors } = useTheme();
+  const { colors, currency } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const total = useMemo(
