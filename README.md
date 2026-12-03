@@ -25,6 +25,8 @@
 - 💾 Экспорт/импорт JSON: бэкап всех данных одним файлом, восстановление с подтверждением
 - 🔔 Тосты — успех и ошибки действий вместо `Alert` и `console.error`
 - 🎯 Пустые состояния с CTA: «Пока пусто → Добавить операцию», «Категорий нет → Создать категорию»
+- 💰 Бюджеты на месяц по категориям: лимит, прогресс-бар, «Превышен» при перерасходе
+- 🔁 Регулярные операции: автоповтор (день/неделя/месяц/год) с интервалом, датами начала и окончания
 - 💾 Всё локально — без сети, без аккаунтов
 
 ## Запуск
@@ -61,6 +63,7 @@ src/
       add.tsx                # Добавление операции
       settings.tsx           # Настройки: тема, данные (экспорт/импорт), категории
     edit/[id].tsx            # Редактирование операции (modal)
+    recurring.tsx            # управление регулярными операциями (modal-стек)
   components/
     TransactionForm.tsx      # общая форма add/edit
     TransactionItem.tsx      # строка операции, с чекбоксом в режиме выбора
@@ -70,6 +73,9 @@ src/
     EmptyState.tsx           # пустое состояние с иконкой, текстом и CTA
     Skeleton.tsx             # пульсирующий плейсхолдер
     Toast.tsx                # ToastProvider + useToast
+    EmptyState.tsx           # пустое состояние с иконкой, текстом и CTA
+    Skeleton.tsx             # пульсирующий плейсхолдер загрузки
+    Toast.tsx                # ToastProvider + useToast
     settings/CategorySettings.tsx
   db/
     index.ts                 # открытие БД, схема, миграции, DB_VERSION
@@ -77,6 +83,8 @@ src/
     categories.ts            # CRUD категорий + сидинг
     settings.ts              # app_meta: key-value настройки
     backup.ts                # exportBackup / importBackup с валидацией
+    budgets.ts               # бюджеты по категориям (month + limit_amount)
+    recurring.ts             # регулярные операции + processRecurringRules
   theme/
     theme.ts                 # палитры (dark/light), spacing, radius, ThemeContext, useTheme
     fonts.ts                 # шрифты и типографика
@@ -91,6 +99,9 @@ src/
 categories    (id, name, type, icon, color, emoji, is_default)
 transactions  (id, amount, type, category_id → categories.id, note, date, created_at)
 app_meta      (key, value)   -- служебные: seeded, theme_mode
+budgets         (id, category_id → categories.id, month, limit_amount, UNIQUE(category_id, month))
+recurring_rules (id, amount, type, category_id → categories.id, note,
+                 frequency, interval, start_date, next_date, end_date, is_active, created_at)
 ```
 
 - `transactions.category_id` — `NULL`, если категория удалена (`deleteCategory` обнуляет ссылки вручную в транзакции).
@@ -117,6 +128,9 @@ app_meta      (key, value)   -- служебные: seeded, theme_mode
 - **`expoConfig`** в `eslint.config.js` разворачивается через `...expoConfig`, иначе `TypeError: Unexpected array`.
 - **Ошибки** — в `console.error` полный текст, в тост через `humanError(e, fallback)`: в `__DEV__` с деталями, в проде — только fallback.
 - **Импорт JSON** — `DocumentPicker.getDocumentAsync({ copyToCacheDirectory: false })` + ручное копирование `content://` через `FileSystem.copyAsync` в `documentDirectory`. Это обходит ограничение Expo Go на чтение `file://` из кэша пикера.
+- **Регулярные операции** (`src/db/recurring.ts`). Таблица `recurring_rules` с полями `frequency` (daily/weekly/monthly/yearly), `interval`, `start_date`, `next_date`, `end_date`, `is_active`. `processRecurringRules()` вызывается в `_layout.tsx` после загрузки настроек: для каждого активного правила генерирует транзакции от `next_date` до сегодня и сдвигает `next_date` через `advanceDate()`. `advanceDate` корректно обрабатывает короткие месяцы (31-е → 28/29 февраля). Защита от бесконечного цикла — `safety < 365`. Если `next_date > end_date` — правило деактивируется (`is_active = 0`). **Не запускать `processRecurringRules` в `useFocusEffect`** — только при старте приложения, иначе дубли.
+- **Бюджеты** (`src/db/budgets.ts`). Таблица `budgets` с `UNIQUE (category_id, month)`, поле `limit_amount`. Бюджет задаётся в модалке редактирования категории и привязан к текущему календарному месяцу. `HistoryStats` показывает строку «Бюджет: X / Y» и красный «Превышен» при `s.total > limit`. Пороги 80%/100% для прогресс-бара.
+- **Миграции БД** (`src/db/index.ts`). Пошаговые, через `migrate(db, fromVersion)` с `if (fromVersion < N)`. **Не использовать DROP при `DB_VERSION++`** — только `ALTER TABLE` / `CREATE TABLE IF NOT EXISTS` в шагах миграции. Текущая версия — `DB_VERSION = 4`.
 
 ## Roadmap
 
@@ -135,8 +149,8 @@ app_meta      (key, value)   -- служебные: seeded, theme_mode
 
 ### 💡 v1.2 — Полезные функции
 
-- [ ] **Бюджеты на месяц по категориям** — лимит, прогресс-бар в статистике, алерт при превышении
-- [ ] **Регулярные операции** — автоповтор (зарплата, подписки), таблица `recurring_rules`
+- [x] **Бюджеты на месяц по категориям** — лимит, прогресс-бар, алерт при превышении
+- [x] **Регулярные операции** — автоповтор (зарплата, подписки), таблица `recurring_rules`
 - [ ] **График доход/расход за 6–12 месяцев** — линейный или столбчатый на экране «Статистика»
 - [ ] **Круговая диаграмма по категориям** рядом с текущими прогресс-барами
 - [ ] **Шаблоны частых операций** — «кофе 5 Б» в один тап с главного
@@ -181,6 +195,10 @@ app_meta      (key, value)   -- служебные: seeded, theme_mode
 - `src/hooks/use-color-scheme.web.ts` — остаток шаблона Expo, для SSR-гидратации. Если проект только iOS/Android — можно удалить.
 - При `DB_VERSION++` база полностью пересоздаётся. Перед релизом нужно перейти на `ALTER`-миграции.
 - Импорт JSON через `copyAsync` работает в Expo Go, но в development build с собственным bundle identifier поведение `DocumentPicker` может отличаться — протестировать при переходе на dev build.
+- **`src/components/Toast.tsx` и `src/components/Skeleton.tsx`** — `Animated.Value` создаётся через `useState(() => new Animated.Value(...))`, а не `useRef(...).current`. Это требование правила `react-hooks/refs`. Не «оптимизировать» обратно на `useRef`.
+- **`ThemeContext` + `useTheme()`** — стили только через `makeStyles(colors)` в `useMemo`. Не импортировать `colors` напрямую в компонентах (исключение — `_layout.tsx` для `contentStyle`).
+- **`humanError(e, fallback)`** (`src/utils/errors.ts`) — в `console.error` полный текст, в тост — fallback. В `__DEV__` показывает детали, в проде — только fallback. Использовать везде в `catch`.
+- **`useFocusEffect` из `expo-router`** — единственный способ обновления данных на фокусируемых экранах. **Не использовать `useIsFocused`** из `@react-navigation/native` (крашится с `Couldn't find a navigation object` в SDK 58). **Не использовать `useEffect` для загрузки данных** на экранах с фокусом — только `useFocusEffect`.
 
 ## Лицензия
 
