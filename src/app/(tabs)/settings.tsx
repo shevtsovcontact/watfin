@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useRouter } from "expo-router";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import CategorySettings from "../../components/settings/CategorySettings";
@@ -21,6 +22,7 @@ export default function SettingsScreen() {
   const { colors, mode, setMode } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const toast = useToast();
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<SettingsTab>("categories");
 
   const [pendingImport, setPendingImport] = useState<{
@@ -160,6 +162,22 @@ export default function SettingsScreen() {
               onPress={() => setMode("system")}
             />
           </View>
+
+          <Text style={styles.sectionLabel}>Автоматизация</Text>
+          <View style={styles.row}>
+            <View style={styles.rowLeft}>
+              <Ionicons
+                name="repeat-outline"
+                size={20}
+                color={colors.textSecondary}
+              />
+              <Text style={styles.rowLabel}>Регулярные операции</Text>
+            </View>
+            <TouchableOpacity onPress={() => router.push("/recurring")}>
+              <Text style={styles.actionLink}>Открыть</Text>
+            </TouchableOpacity>
+          </View>
+
           <Text style={styles.sectionLabel}>Данные</Text>
 
           <View style={styles.row}>

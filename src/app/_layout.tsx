@@ -108,6 +108,7 @@ export default function RootLayout() {
             name="edit/[id]"
             options={{ presentation: "modal", headerShown: false }}
           />
+          <Stack.Screen name="recurring" options={{ headerShown: false }} />
         </Stack>
       </ToastProvider>
     </ThemeContext.Provider>
