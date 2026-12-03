@@ -31,6 +31,9 @@
 - ⚡ Шаблоны частых операций — «кофе 5 Б» в один тап с главного
 - #️⃣ Теги/хештеги в заметках (`#работа`) + фильтр по тегам в истории
 - 🔖 Сохранённые фильтры — «Расходы на еду», «Доходы за год» одним чипом
+- 🏷️ Управление тегами в настройках — переименовать/удалить во всех операциях сразу
+- 🧪 Тесты — Jest + jest-expo, покрыты `utils/dates`, `utils/dateRange`, `utils/tags`
+- ⚙️ CI — GitHub Actions: `lint` + `tsc --noEmit` + `test` на push/PR
 - 💾 Всё локально — без сети, без аккаунтов
 
 ## Запуск
@@ -53,6 +56,8 @@ npm run ios          # или npm run android / npm run web
 | `npm start`                       | Expo dev server     |
 | `npm run ios` / `android` / `web` | запуск на платформе |
 | `npm run lint`                    | ESLint (expo lint)  |
+| `npm test`                        | Jest (unit-тесты)   |
+| `npm run test:watch`              | Jest в watch-режиме |
 
 ## Структура
 
@@ -72,6 +77,10 @@ src/
     TransactionForm.tsx      # общая форма add/edit
     TransactionItem.tsx      # строка операции, с чекбоксом в режиме выбора
     HistoryStats.tsx         # статистика по категориям
+    MonthlyChart.tsx         # столбчатый график доход/расход 6–12 мес.
+    CategoryDonut.tsx        # круговая диаграмма (react-native-svg)
+    QuickTemplates.tsx       # шаблоны на главном: тап = добавить, long-press = удалить
+    SavedFilters.tsx         # чипы сохранённых фильтров в истории
     FloatingTabBar.tsx       # кастомный таб-бар
     ConfirmDialog.tsx        # модалка подтверждения
     EmptyState.tsx           # пустое состояние с иконкой, текстом и CTA
@@ -81,6 +90,7 @@ src/
     Skeleton.tsx             # пульсирующий плейсхолдер загрузки
     Toast.tsx                # ToastProvider + useToast
     settings/CategorySettings.tsx
+    settings/TagSettings.tsx # список/переименование/удаление тегов
   db/
     index.ts                 # открытие БД, схема, миграции, DB_VERSION
     transactions.ts          # CRUD операций, агрегаты, массовое удаление
@@ -89,12 +99,24 @@ src/
     backup.ts                # exportBackup / importBackup с валидацией
     budgets.ts               # бюджеты по категориям (month + limit_amount)
     recurring.ts             # регулярные операции + processRecurringRules
+    templates.ts             # шаблоны быстрых операций
+    tags.ts                  # агрегация тегов, renameTag / deleteTag
+    savedFilters.ts          # сохранённые фильтры в app_meta (JSON)
   theme/
     theme.ts                 # палитры (dark/light), spacing, radius, ThemeContext, useTheme
     fonts.ts                 # шрифты и типографика
   utils/
-    errors.ts                # humanError() — чистый текст ошибки для тоста
+    dates.ts                 # parseLocalDate / toLocalYmd / todayYmd / advanceDate
+    dateRange.ts             # monthKeyOf / buildMonthRange
+    tags.ts                  # extractTags / hasTag / renameTagInNote / removeTagFromNote
   hooks/                     # use-color-scheme (остаток шаблона Expo, для web)
+__tests__/
+  utils/
+    dates.test.ts
+    dateRange.test.ts
+    tags.test.ts
+
+.github/workflows/ci.yml     # lint + tsc + test
 ```
 
 ## Схема данных
@@ -136,6 +158,8 @@ templates       (id, amount, type, category_id → categories.id, note, sort_ord
 - **Регулярные операции** (`src/db/recurring.ts`). Таблица `recurring_rules` с полями `frequency` (daily/weekly/monthly/yearly), `interval`, `start_date`, `next_date`, `end_date`, `is_active`. `processRecurringRules()` вызывается в `_layout.tsx` после загрузки настроек: для каждого активного правила генерирует транзакции от `next_date` до сегодня и сдвигает `next_date` через `advanceDate()`. `advanceDate` корректно обрабатывает короткие месяцы (31-е → 28/29 февраля). Защита от бесконечного цикла — `safety < 365`. Если `next_date > end_date` — правило деактивируется (`is_active = 0`). **Не запускать `processRecurringRules` в `useFocusEffect`** — только при старте приложения, иначе дубли.
 - **Бюджеты** (`src/db/budgets.ts`). Таблица `budgets` с `UNIQUE (category_id, month)`, поле `limit_amount`. Бюджет задаётся в модалке редактирования категории и привязан к текущему календарному месяцу. `HistoryStats` показывает строку «Бюджет: X / Y» и красный «Превышен» при `s.total > limit`. Пороги 80%/100% для прогресс-бара.
 - **Миграции БД** (`src/db/index.ts`). Пошаговые, через `migrate(db, fromVersion)` с `if (fromVersion < N)`. **Не использовать DROP при `DB_VERSION++`** — только `ALTER TABLE` / `CREATE TABLE IF NOT EXISTS` в шагах миграции. Текущая версия — `DB_VERSION = 5`.
+- **`advanceDate(ymd, frequency, interval, anchorDay?)`** (`src/utils/dates.ts`). Для `monthly`/`yearly` `anchorDay` сохраняет исходное число месяца из `start_date`. `processRecurringRules` передаёт `parseLocalDate(rule.startDate).getDate()`. Без `anchorDay` 31-е «залипает» на 28/29/30 после первого короткого месяца — реальный баг, поймали тестом (`__tests__/utils/dates.test.ts`). `advanceDate` реэкспортируется из `recurring.ts` для совместимости.
+- **Тесты и CI.** `jest-expo` через `preset: "jest-expo"` в `package.json`, тесты только для чистых `utils/*` — RN-компоненты не импортируются (иначе нужны `transformIgnorePatterns`). `tsconfig.json` требует `"types": ["expo/types", "jest"]` — иначе `describe`/`expect` не типизируются (наследие `expo/tsconfig.base`). CI: `npm ci → lint → tsc --noEmit → test --ci --runInBand`.
 
 ## Roadmap
 
@@ -182,9 +206,9 @@ templates       (id, amount, type, category_id → categories.id, note, sort_ord
 
 ### 🏗️ Техническое / инфраструктура (параллельно любой версии)
 
-- [ ] **Тесты** — Jest + React Native Testing Library, покрыть `db/` и хелперы дат
+- [x] **Тесты** — Jest + jest-expo, покрыты `utils/dates` / `utils/dateRange` / `utils/tags`; RNTL и `db/*` — следующие
 - [ ] **E2E** — Maestro: «добавил операцию → увидел в истории», «переключил тему → сохранилось»
-- [ ] **CI** — GitHub Actions: `lint`, `tsc --noEmit`, тесты на каждый PR
+- [x] **CI** — GitHub Actions: `lint`, `tsc --noEmit`, `test` на каждый push/PR
 - [ ] **Sentry** — крэши и ошибки в проде
 - [ ] **Миграции схемы** — `ALTER TABLE` вместо DROP при `DB_VERSION++`, чтобы не терять данные
 - [ ] **Локализация** — `i18n-js` / `expo-localization`, ru/en/be
@@ -203,6 +227,7 @@ templates       (id, amount, type, category_id → categories.id, note, sort_ord
 - **`ThemeContext` + `useTheme()`** — стили только через `makeStyles(colors)` в `useMemo`. Не импортировать `colors` напрямую в компонентах (исключение — `_layout.tsx` для `contentStyle`).
 - **`humanError(e, fallback)`** (`src/utils/errors.ts`) — в `console.error` полный текст, в тост — fallback. В `__DEV__` показывает детали, в проде — только fallback. Использовать везде в `catch`.
 - **`useFocusEffect` из `expo-router`** — единственный способ обновления данных на фокусируемых экранах. **Не использовать `useIsFocused`** из `@react-navigation/native` (крашится с `Couldn't find a navigation object` в SDK 58). **Не использовать `useEffect` для загрузки данных** на экранах с фокусом — только `useFocusEffect`.
+- **Anchor day из `start_date`, а не из UI.** Если создать правило «31-го» в феврале, `start_date` будет `2026-02-28` → anchor = 28, и правило «застрянет» на 28-м. В форме создания (`src/app/recurring.tsx`) нет отдельного поля «число месяца» — `start_date` выбирается как календарная дата. Фикс: добавить в форму поле «день месяца» и передавать `startDate` + `anchorDay` раздельно. Не баг `advanceDate`.
 
 ## Лицензия
 
