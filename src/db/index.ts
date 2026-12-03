@@ -3,7 +3,7 @@ import { seedDefaultCategories } from "./categories";
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
-export const DB_VERSION = 3;
+export const DB_VERSION = 4;
 
 export function getDb(): Promise<SQLite.SQLiteDatabase> {
   if (!dbPromise) {
@@ -51,6 +51,20 @@ async function initDb() {
       limit_amount REAL NOT NULL CHECK (limit_amount > 0),
       UNIQUE (category_id, month)
     );
+    CREATE TABLE IF NOT EXISTS recurring_rules (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      amount REAL NOT NULL CHECK (amount > 0),
+      type TEXT NOT NULL CHECK (type IN ('income', 'expense')),
+      category_id INTEGER REFERENCES categories(id),
+      note TEXT,
+      frequency TEXT NOT NULL CHECK (frequency IN ('daily', 'weekly', 'monthly', 'yearly')),
+      interval INTEGER NOT NULL DEFAULT 1 CHECK (interval > 0),
+      start_date TEXT NOT NULL,
+      next_date TEXT NOT NULL,
+      end_date TEXT,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
   `);
   await seedDefaultCategories(db); // передаём уже открытую базу
   return db;
@@ -76,6 +90,25 @@ async function migrate(db: SQLite.SQLiteDatabase, fromVersion: number) {
         UNIQUE (category_id, month)
       );
     `);
+  }
+  if (fromVersion < 4) {
+    // v3 → v4: регулярные операции
+    await db.execAsync(`
+    CREATE TABLE IF NOT EXISTS recurring_rules (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      amount REAL NOT NULL CHECK (amount > 0),
+      type TEXT NOT NULL CHECK (type IN ('income', 'expense')),
+      category_id INTEGER REFERENCES categories(id),
+      note TEXT,
+      frequency TEXT NOT NULL CHECK (frequency IN ('daily', 'weekly', 'monthly', 'yearly')),
+      interval INTEGER NOT NULL DEFAULT 1 CHECK (interval > 0),
+      start_date TEXT NOT NULL,
+      next_date TEXT NOT NULL,
+      end_date TEXT,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+  `);
   }
   await db.execAsync(`PRAGMA user_version = ${DB_VERSION}`);
 }

@@ -57,6 +57,10 @@ export async function deleteCategory(id: number) {
       "UPDATE transactions SET category_id = NULL WHERE category_id = ?",
       [id],
     );
+    await db.runAsync(
+      "UPDATE recurring_rules SET category_id = NULL WHERE category_id = ?",
+      [id],
+    );
     await db.runAsync("DELETE FROM categories WHERE id = ?", [id]);
   });
 }

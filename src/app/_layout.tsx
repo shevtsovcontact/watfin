@@ -24,6 +24,7 @@ import {
 } from "../theme/theme";
 import { getSetting, setSetting } from "../db/settings";
 import { ToastProvider } from "../components/Toast";
+import { processRecurringRules } from "../db/recurring";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -42,6 +43,19 @@ export default function RootLayout() {
   const systemScheme = useColorScheme();
   const [mode, setModeState] = useState<ThemeMode>("system");
   const [settingsLoaded, setSettingsLoaded] = useState(false);
+
+  useEffect(() => {
+    if (!settingsLoaded) return;
+    processRecurringRules()
+      .then((count) => {
+        if (count > 0) {
+          console.log(`[recurring] создано транзакций: ${count}`);
+        }
+      })
+      .catch((e) => {
+        console.error("[recurring] ошибка обработки правил:", e);
+      });
+  }, [settingsLoaded]);
 
   useEffect(() => {
     getSetting("theme_mode").then((v) => {
