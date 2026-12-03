@@ -1,4 +1,9 @@
 import { getDb } from "./index";
+import { advanceDate, todayYmd } from "../utils/dates";
+
+// Реэкспорт для обратной совместимости: если что-то импортирует
+// advanceDate из recurring.ts — продолжит работать.
+export { advanceDate };
 
 export type RecurringFrequency = "daily" | "weekly" | "monthly" | "yearly";
 
@@ -17,60 +22,6 @@ export interface RecurringRule {
 }
 
 type RuleRow = Omit<RecurringRule, "isActive"> & { isActive: number };
-
-const todayYmd = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
-    d.getDate(),
-  ).padStart(2, "0")}`;
-};
-
-const parseYmd = (ymd: string) => {
-  const [y, m, d] = ymd.split("-").map(Number);
-  return new Date(y, m - 1, d);
-};
-
-const toYmd = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
-    d.getDate(),
-  ).padStart(2, "0")}`;
-
-// аккуратно двигает дату на frequency*interval вперёд.
-// для месяцев/лет — если день не существует (31 фев), берёт последний день месяца.
-export function advanceDate(
-  ymd: string,
-  frequency: RecurringFrequency,
-  interval: number,
-): string {
-  const d = parseYmd(ymd);
-  switch (frequency) {
-    case "daily":
-      d.setDate(d.getDate() + interval);
-      break;
-    case "weekly":
-      d.setDate(d.getDate() + 7 * interval);
-      break;
-    case "monthly": {
-      const day = d.getDate();
-      d.setDate(1);
-      d.setMonth(d.getMonth() + interval);
-      const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
-      d.setDate(Math.min(day, lastDay));
-      break;
-    }
-    case "yearly": {
-      const day = d.getDate();
-      const month = d.getMonth();
-      d.setDate(1);
-      d.setFullYear(d.getFullYear() + interval);
-      d.setMonth(month);
-      const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
-      d.setDate(Math.min(day, lastDay));
-      break;
-    }
-  }
-  return toYmd(d);
-}
 
 export async function getRecurringRules(): Promise<RecurringRule[]> {
   const db = await getDb();

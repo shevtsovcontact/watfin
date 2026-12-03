@@ -1,4 +1,9 @@
-import { parseLocalDate, toLocalYmd, todayYmd } from "../../src/utils/dates";
+import {
+  advanceDate,
+  parseLocalDate,
+  toLocalYmd,
+  todayYmd,
+} from "../../src/utils/dates";
 
 describe("parseLocalDate / toLocalYmd", () => {
   it("round-trip без сдвига", () => {
@@ -25,5 +30,104 @@ describe("parseLocalDate / toLocalYmd", () => {
 describe("todayYmd", () => {
   it("возвращает валидный YMD", () => {
     expect(todayYmd()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+});
+
+describe("advanceDate — daily", () => {
+  it("+1 день", () => {
+    expect(advanceDate("2026-03-15", "daily", 1)).toBe("2026-03-16");
+  });
+
+  it("+3 дня через границу месяца", () => {
+    expect(advanceDate("2026-01-30", "daily", 3)).toBe("2026-02-02");
+  });
+
+  it("+1 день через границу года", () => {
+    expect(advanceDate("2025-12-31", "daily", 1)).toBe("2026-01-01");
+  });
+
+  it("високосный 29 февраля", () => {
+    expect(advanceDate("2024-02-28", "daily", 1)).toBe("2024-02-29");
+  });
+});
+
+describe("advanceDate — weekly", () => {
+  it("+1 неделя", () => {
+    expect(advanceDate("2026-03-15", "weekly", 1)).toBe("2026-03-22");
+  });
+
+  it("+2 недели", () => {
+    expect(advanceDate("2026-03-15", "weekly", 2)).toBe("2026-03-29");
+  });
+
+  it("через границу месяца и года", () => {
+    expect(advanceDate("2025-12-25", "weekly", 2)).toBe("2026-01-08");
+  });
+});
+
+describe("advanceDate — monthly (короткие месяцы)", () => {
+  it("обычный переход", () => {
+    expect(advanceDate("2026-01-15", "monthly", 1)).toBe("2026-02-15");
+  });
+
+  it("31 января → 28 февраля (невисокосный)", () => {
+    expect(advanceDate("2026-01-31", "monthly", 1)).toBe("2026-02-28");
+  });
+
+  it("31 января → 29 февраля (високосный)", () => {
+    expect(advanceDate("2024-01-31", "monthly", 1)).toBe("2024-02-29");
+  });
+
+  it("31 марта → 30 апреля", () => {
+    expect(advanceDate("2026-03-31", "monthly", 1)).toBe("2026-04-30");
+  });
+
+  it("31 декабря → 31 января (через год)", () => {
+    expect(advanceDate("2025-12-31", "monthly", 1)).toBe("2026-01-31");
+  });
+
+  it("+2 месяца", () => {
+    expect(advanceDate("2026-01-15", "monthly", 2)).toBe("2026-03-15");
+  });
+
+  it("+12 месяцев = +1 год", () => {
+    expect(advanceDate("2026-03-15", "monthly", 12)).toBe("2027-03-15");
+  });
+
+  it("29 февраля 2024 + 1 месяц → 29 марта 2024", () => {
+    expect(advanceDate("2024-02-29", "monthly", 1)).toBe("2024-03-29");
+  });
+});
+
+describe("advanceDate — yearly", () => {
+  it("обычный переход", () => {
+    expect(advanceDate("2026-03-15", "yearly", 1)).toBe("2027-03-15");
+  });
+
+  it("29 февраля 2024 → 28 февраля 2025 (невисокосный)", () => {
+    expect(advanceDate("2024-02-29", "yearly", 1)).toBe("2025-02-28");
+  });
+
+  it("29 февраля 2024 + 4 года → 29 февраля 2028", () => {
+    expect(advanceDate("2024-02-29", "yearly", 4)).toBe("2028-02-29");
+  });
+
+  it("+2 года", () => {
+    expect(advanceDate("2026-06-01", "yearly", 2)).toBe("2028-06-01");
+  });
+});
+
+describe("advanceDate — цепочка (idempotency важен)", () => {
+  it("12 × monthly(1) от 2026-01-31 корректно проходит все короткие месяцы", () => {
+    let cur = "2026-01-31";
+    const seen: string[] = [];
+    for (let i = 0; i < 12; i++) {
+      cur = advanceDate(cur, "monthly", 1);
+      seen.push(cur);
+    }
+    // проверяем ключевые точки: фев — 28, апр — 30, и вернулись на 31 в январе
+    expect(seen[0]).toBe("2026-02-28"); // февраль
+    expect(seen[2]).toBe("2026-04-30"); // апрель
+    expect(seen[11]).toBe("2027-01-31"); // снова 31
   });
 });
