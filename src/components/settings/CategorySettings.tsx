@@ -26,6 +26,7 @@ import { radius, useTheme, type ThemeColors } from "../../theme/theme";
 import { type as typeStyles } from "../../theme/fonts";
 import ConfirmDialog from "../ConfirmDialog";
 import { useToast, humanError } from "../Toast";
+import EmptyState from "../EmptyState";
 
 const CATEGORY_COLORS = [
   "#F59E0B",
@@ -289,29 +290,41 @@ export default function CategorySettings() {
           </View>
         )}
 
-        <Text style={styles.sectionTitle}>Расходы</Text>
-        <View style={[styles.card, styles.expenseCard]}>
-          {expenseCats.map((c) => (
-            <CategoryRow
-              key={c.id}
-              category={c}
-              onEdit={openEdit}
-              onDelete={handleDelete}
-            />
-          ))}
-        </View>
+        {expenseCats.length === 0 && incomeCats.length === 0 ? (
+          <EmptyState
+            icon="pricetags-outline"
+            title="Категорий нет"
+            description="Создай первую категорию, чтобы начать добавлять операции."
+            actionLabel="Создать категорию"
+            onAction={() => openForm("expense")}
+          />
+        ) : (
+          <>
+            <Text style={styles.sectionTitle}>Расходы</Text>
+            <View style={[styles.card, styles.expenseCard]}>
+              {expenseCats.map((c) => (
+                <CategoryRow
+                  key={c.id}
+                  category={c}
+                  onEdit={openEdit}
+                  onDelete={handleDelete}
+                />
+              ))}
+            </View>
 
-        <Text style={styles.sectionTitle}>Доходы</Text>
-        <View style={styles.card}>
-          {incomeCats.map((c) => (
-            <CategoryRow
-              key={c.id}
-              category={c}
-              onEdit={openEdit}
-              onDelete={handleDelete}
-            />
-          ))}
-        </View>
+            <Text style={styles.sectionTitle}>Доходы</Text>
+            <View style={styles.card}>
+              {incomeCats.map((c) => (
+                <CategoryRow
+                  key={c.id}
+                  category={c}
+                  onEdit={openEdit}
+                  onDelete={handleDelete}
+                />
+              ))}
+            </View>
+          </>
+        )}
       </ScrollView>
 
       <Modal

@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { FlatList, StyleSheet, Text, View } from "react-native";
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 
 import {
   currency,
@@ -14,9 +14,11 @@ import {
   getRecentTransactions,
   type Transaction,
 } from "../../db/transactions";
+import EmptyState from "../../components/EmptyState";
 
 export default function HomeScreen() {
   const { colors } = useTheme();
+  const router = useRouter();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const [totals, setTotals] = useState({ income: 0, expense: 0, balance: 0 });
@@ -74,7 +76,13 @@ export default function HomeScreen() {
           </View>
         )}
         ListEmptyComponent={
-          <Text style={styles.empty}>Пока пусто — добавь первую операцию</Text>
+          <EmptyState
+            icon="wallet-outline"
+            title="Пока пусто"
+            description="Добавь первую операцию — доход или расход, и он появится здесь."
+            actionLabel="Добавить операцию"
+            onAction={() => router.push("/add")}
+          />
         }
       />
     </View>
@@ -128,11 +136,5 @@ const makeStyles = (colors: ThemeColors) =>
       ...type.amount,
       fontVariant: ["tabular-nums"],
       color: colors.expense,
-    },
-    empty: {
-      ...type.caption,
-      color: colors.textMuted,
-      textAlign: "center",
-      marginTop: 24,
     },
   });

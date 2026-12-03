@@ -23,6 +23,7 @@ import {
 import TransactionItem from "../../components/TransactionItem";
 import ConfirmDialog from "../../components/ConfirmDialog";
 import HistoryStats from "../../components/HistoryStats";
+import EmptyState from "../../components/EmptyState";
 
 const monthKey = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -331,7 +332,19 @@ export default function HistoryScreen() {
               onLongPress={() => setToDelete(item)}
             />
           )}
-          ListEmptyComponent={<Text style={styles.empty}>{emptyText}</Text>}
+          ListEmptyComponent={
+            hasQuery || categoryFilter !== null || filter !== "all" ? (
+              <Text style={styles.empty}>{emptyText}</Text>
+            ) : (
+              <EmptyState
+                icon="list-outline"
+                title="Операций нет"
+                description={`За ${formatMonthLabel(month).toLowerCase()} ничего не записано. Добавь первую операцию или переключись на другой месяц.`}
+                actionLabel="Добавить операцию"
+                onAction={() => router.push("/add")}
+              />
+            )
+          }
           contentContainerStyle={styles.listContent}
           stickySectionHeadersEnabled={false}
           keyboardShouldPersistTaps="handled"
