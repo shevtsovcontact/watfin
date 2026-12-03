@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { FlatList, StyleSheet, Text, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
+import Skeleton from "../../components/Skeleton";
 
 import {
   currency,
@@ -23,12 +24,18 @@ export default function HomeScreen() {
 
   const [totals, setTotals] = useState({ income: 0, expense: 0, balance: 0 });
   const [recent, setRecent] = useState<Transaction[]>([]);
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
-    const now = new Date();
-    const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-    setTotals(await getMonthlyTotals(month));
-    setRecent(await getRecentTransactions(10));
+    setLoading(true);
+    try {
+      const now = new Date();
+      const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+      setTotals(await getMonthlyTotals(month));
+      setRecent(await getRecentTransactions(10));
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useFocusEffect(
@@ -44,47 +51,72 @@ export default function HomeScreen() {
     <View style={styles.screen}>
       <View style={styles.card}>
         <Text style={styles.cardLabel}>Баланс за месяц</Text>
-        <Text style={styles.balance}>
-          {fmt(totals.balance)} {currency}
-        </Text>
+        {loading ? (
+          <Skeleton width={160} height={42} borderRadius={12} />
+        ) : (
+          <Text style={styles.balance}>
+            {fmt(totals.balance)} {currency}
+          </Text>
+        )}
         <View style={styles.row}>
-          <Text style={styles.income}>
-            +{fmt(totals.income)} {currency}
-          </Text>
-          <Text style={styles.expense}>
-            −{fmt(totals.expense)} {currency}
-          </Text>
+          {loading ? (
+            <>
+              <Skeleton width={80} height={20} borderRadius={8} />
+              <Skeleton width={80} height={20} borderRadius={8} />
+            </>
+          ) : (
+            <>
+              <Text style={styles.income}>
+                +{fmt(totals.income)} {currency}
+              </Text>
+              <Text style={styles.expense}>
+                −{fmt(totals.expense)} {currency}
+              </Text>
+            </>
+          )}
         </View>
       </View>
 
       <Text style={styles.sectionTitle}>Последние операции</Text>
-      <FlatList
-        style={{ flex: 1 }}
-        data={recent}
-        keyExtractor={(item) => String(item.id)}
-        renderItem={({ item }) => (
-          <View style={styles.txItem}>
-            <Text style={styles.txNote}>{item.note ?? "Без заметки"}</Text>
-            <Text
-              style={
-                item.type === "income" ? styles.txIncome : styles.txExpense
-              }
-            >
-              {item.type === "income" ? "+" : "−"}
-              {fmt(item.amount)} {currency}
-            </Text>
-          </View>
-        )}
-        ListEmptyComponent={
-          <EmptyState
-            icon="wallet-outline"
-            title="Пока пусто"
-            description="Добавь первую операцию — доход или расход, и он появится здесь."
-            actionLabel="Добавить операцию"
-            onAction={() => router.push("/add")}
-          />
-        }
-      />
+
+      {loading ? (
+        <View style={styles.skeletonList}>
+          {[0, 1, 2, 3, 4].map((i) => (
+            <View key={i} style={styles.skeletonItem}>
+              <Skeleton width="60%" height={16} borderRadius={6} />
+              <Skeleton width={70} height={16} borderRadius={6} />
+            </View>
+          ))}
+        </View>
+      ) : (
+        <FlatList
+          style={{ flex: 1 }}
+          data={recent}
+          keyExtractor={(item) => String(item.id)}
+          renderItem={({ item }) => (
+            <View style={styles.txItem}>
+              <Text style={styles.txNote}>{item.note ?? "Без заметки"}</Text>
+              <Text
+                style={
+                  item.type === "income" ? styles.txIncome : styles.txExpense
+                }
+              >
+                {item.type === "income" ? "+" : "−"}
+                {fmt(item.amount)} {currency}
+              </Text>
+            </View>
+          )}
+          ListEmptyComponent={
+            <EmptyState
+              icon="wallet-outline"
+              title="Пока пусто"
+              description="Добавь первую операцию — доход или расход, и он появится здесь."
+              actionLabel="Добавить операцию"
+              onAction={() => router.push("/add")}
+            />
+          }
+        />
+      )}
     </View>
   );
 }
@@ -136,5 +168,16 @@ const makeStyles = (colors: ThemeColors) =>
       ...type.amount,
       fontVariant: ["tabular-nums"],
       color: colors.expense,
+    },
+    skeletonList: {
+      gap: 8,
+    },
+    skeletonItem: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      backgroundColor: colors.surface,
+      borderRadius: radius.m,
+      padding: 16,
     },
   });

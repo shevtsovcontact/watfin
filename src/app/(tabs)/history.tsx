@@ -24,6 +24,7 @@ import TransactionItem from "../../components/TransactionItem";
 import ConfirmDialog from "../../components/ConfirmDialog";
 import HistoryStats from "../../components/HistoryStats";
 import EmptyState from "../../components/EmptyState";
+import Skeleton from "../../components/Skeleton";
 
 const monthKey = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -65,6 +66,7 @@ export default function HistoryScreen() {
   const [query, setQuery] = useState("");
   const [month, setMonth] = useState(monthKey(new Date()));
   const [txs, setTxs] = useState<TransactionWithCategory[]>([]);
+  const [loading, setLoading] = useState(true);
   const [toDelete, setToDelete] = useState<TransactionWithCategory | null>(
     null,
   );
@@ -73,7 +75,12 @@ export default function HistoryScreen() {
   const isCurrentMonth = month === currentMonthKey;
 
   const load = useCallback(async () => {
-    setTxs(await getTransactionsByMonth(month));
+    setLoading(true);
+    try {
+      setTxs(await getTransactionsByMonth(month));
+    } finally {
+      setLoading(false);
+    }
   }, [month]);
 
   useFocusEffect(
@@ -312,43 +319,58 @@ export default function HistoryScreen() {
       )}
 
       {tab === "operations" ? (
-        <SectionList
-          sections={sections}
-          keyExtractor={(item) => String(item.id)}
-          renderSectionHeader={({ section }) => (
-            <Text style={styles.sectionHeader}>
-              {formatDateLabel(section.title)}
-            </Text>
-          )}
-          renderItem={({ item }) => (
-            <TransactionItem
-              tx={item}
-              onPress={() =>
-                router.push({
-                  pathname: "/edit/[id]",
-                  params: { id: String(item.id) },
-                })
-              }
-              onLongPress={() => setToDelete(item)}
-            />
-          )}
-          ListEmptyComponent={
-            hasQuery || categoryFilter !== null || filter !== "all" ? (
-              <Text style={styles.empty}>{emptyText}</Text>
-            ) : (
-              <EmptyState
-                icon="list-outline"
-                title="Операций нет"
-                description={`За ${formatMonthLabel(month).toLowerCase()} ничего не записано. Добавь первую операцию или переключись на другой месяц.`}
-                actionLabel="Добавить операцию"
-                onAction={() => router.push("/add")}
+        loading ? (
+          <View style={styles.skeletonList}>
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <View key={i} style={styles.skeletonRow}>
+                <Skeleton width={40} height={40} borderRadius={radius.m} />
+                <View style={styles.skeletonTextBlock}>
+                  <Skeleton width="70%" height={14} borderRadius={6} />
+                  <Skeleton width="40%" height={12} borderRadius={6} />
+                </View>
+                <Skeleton width={60} height={16} borderRadius={6} />
+              </View>
+            ))}
+          </View>
+        ) : (
+          <SectionList
+            sections={sections}
+            keyExtractor={(item) => String(item.id)}
+            renderSectionHeader={({ section }) => (
+              <Text style={styles.sectionHeader}>
+                {formatDateLabel(section.title)}
+              </Text>
+            )}
+            renderItem={({ item }) => (
+              <TransactionItem
+                tx={item}
+                onPress={() =>
+                  router.push({
+                    pathname: "/edit/[id]",
+                    params: { id: String(item.id) },
+                  })
+                }
+                onLongPress={() => setToDelete(item)}
               />
-            )
-          }
-          contentContainerStyle={styles.listContent}
-          stickySectionHeadersEnabled={false}
-          keyboardShouldPersistTaps="handled"
-        />
+            )}
+            ListEmptyComponent={
+              hasQuery || categoryFilter !== null || filter !== "all" ? (
+                <Text style={styles.empty}>{emptyText}</Text>
+              ) : (
+                <EmptyState
+                  icon="list-outline"
+                  title="Операций нет"
+                  description={`За ${formatMonthLabel(month).toLowerCase()} ничего не записано. Добавь первую операцию или переключись на другой месяц.`}
+                  actionLabel="Добавить операцию"
+                  onAction={() => router.push("/add")}
+                />
+              )
+            }
+            contentContainerStyle={styles.listContent}
+            stickySectionHeadersEnabled={false}
+            keyboardShouldPersistTaps="handled"
+          />
+        )
       ) : (
         <HistoryStats month={month} />
       )}
@@ -680,5 +702,22 @@ const makeStyles = (colors: ThemeColors) =>
       color: colors.textMuted,
       textAlign: "center",
       marginTop: 32,
+    },
+    skeletonList: {
+      paddingHorizontal: 16,
+      paddingTop: 8,
+      gap: 8,
+    },
+    skeletonRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.surface,
+      borderRadius: radius.m,
+      padding: 12,
+      gap: 12,
+    },
+    skeletonTextBlock: {
+      flex: 1,
+      gap: 6,
     },
   });
