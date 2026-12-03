@@ -37,10 +37,13 @@ export async function deleteBudget(id: number): Promise<void> {
 export async function getBudgetProgress(
   categoryId: number,
   month: string,
-): Promise<{ limit: number; spent: number } | null> {
+): Promise<{ limitAmount: number; spent: number } | null> {
   const db = await getDb();
-  const row = await db.getFirstAsync<{ limit: number; spent: number | null }>(
-    `SELECT b.limit_amount AS limit,
+  const row = await db.getFirstAsync<{
+    limitAmount: number;
+    spent: number | null;
+  }>(
+    `SELECT b.limit_amount AS limitAmount,
             (SELECT SUM(t.amount) FROM transactions t
               WHERE t.category_id = b.category_id AND t.type = 'expense'
                 AND t.date LIKE b.month || '%') AS spent
@@ -49,7 +52,7 @@ export async function getBudgetProgress(
     [categoryId, month],
   );
   if (!row) return null;
-  return { limit: row.limit, spent: row.spent ?? 0 };
+  return { limitAmount: row.limitAmount, spent: row.spent ?? 0 };
 }
 
 /** Все бюджеты месяца с потраченными суммами по категориям */

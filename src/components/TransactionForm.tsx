@@ -12,7 +12,8 @@ import DateTimePicker from "@react-native-community/datetimepicker";
 import { currency, radius, useTheme, type ThemeColors } from "../theme/theme";
 import { fonts, type as typeStyles } from "../theme/fonts";
 import { getCategories, type Category } from "../db/categories";
-import type { TxType } from "../db/transactions";
+import { getRecentTransactions, type TxType } from "../db/transactions";
+import { extractTags, hasTag } from "../utils/tags";
 
 export type TransactionFormValues = {
   amount: number;
@@ -59,6 +60,7 @@ export default function TransactionForm({
     initialValues?.categoryId ?? null,
   );
   const [note, setNote] = useState(initialValues?.note ?? "");
+  const [recentTags, setRecentTags] = useState<string[]>([]);
   const [date, setDate] = useState<Date>(() =>
     initialValues?.date ? parseLocalDate(initialValues.date) : new Date(),
   );
@@ -78,6 +80,31 @@ export default function TransactionForm({
       alive = false;
     };
   }, [txType, focusTrigger]);
+
+  useEffect(() => {
+    let alive = true;
+    getRecentTransactions(200).then((rows) => {
+      if (!alive) return;
+      const counter = new Map<string, { tag: string; count: number }>();
+      for (const t of rows) {
+        for (const tag of extractTags(t.note)) {
+          const key = tag.toLowerCase();
+          const cur = counter.get(key);
+          if (cur) cur.count += 1;
+          else counter.set(key, { tag, count: 1 });
+        }
+      }
+      setRecentTags(
+        [...counter.values()]
+          .sort((a, b) => b.count - a.count)
+          .slice(0, 12)
+          .map((e) => e.tag),
+      );
+    });
+    return () => {
+      alive = false;
+    };
+  }, [focusTrigger]);
 
   const parsedAmount = useMemo(
     () => Number(amount.replace(",", ".")),
@@ -101,6 +128,12 @@ export default function TransactionForm({
     } finally {
       setSaving(false);
     }
+  };
+
+  const addTag = (tag: string) => {
+    if (hasTag(note, tag)) return;
+    const trimmed = note.trim();
+    setNote(trimmed ? `${trimmed} #${tag}` : `#${tag}`);
   };
 
   const fmtDate = useMemo(
@@ -219,6 +252,41 @@ export default function TransactionForm({
         placeholderTextColor={colors.textMuted}
       />
 
+      {recentTags.length > 0 && (
+        <>
+          <Text style={styles.tagHint}>
+            Недавние теги — тап добавит в заметку
+          </Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.tagScroll}
+            keyboardShouldPersistTaps="handled"
+          >
+            {recentTags.map((tag) => {
+              const active = hasTag(note, tag);
+              return (
+                <Pressable
+                  key={tag}
+                  style={[styles.tagChip, active && styles.tagChipActive]}
+                  onPress={() => addTag(tag)}
+                  disabled={active}
+                >
+                  <Text
+                    style={[
+                      styles.tagChipText,
+                      active && styles.tagChipTextActive,
+                    ]}
+                  >
+                    #{tag}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </>
+      )}
+
       <Pressable
         style={({ pressed }) => [
           styles.saveBtn,
@@ -306,7 +374,7 @@ const makeStyles = (colors: ThemeColors) =>
     },
     chipActive: { backgroundColor: colors.iceDeep, borderColor: colors.ice },
     chipText: { ...typeStyles.body, color: colors.textPrimary },
-    chipTextActive: { color: colors.background, fontWeight: "700" },
+    chipTextActive: { color: colors.onAccent, fontWeight: "700" },
     hint: { ...typeStyles.caption, color: colors.textMuted },
 
     field: {
@@ -316,7 +384,33 @@ const makeStyles = (colors: ThemeColors) =>
     },
     fieldText: { ...typeStyles.body, color: colors.textPrimary },
     fieldInput: { ...typeStyles.body, color: colors.textPrimary },
-
+    tagHint: {
+      ...typeStyles.caption,
+      color: colors.textMuted,
+      marginTop: 6,
+    },
+    tagScroll: { gap: 6, paddingTop: 6, paddingRight: 16 },
+    tagChip: {
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    tagChipActive: {
+      backgroundColor: colors.iceDeep,
+      borderColor: colors.ice,
+    },
+    tagChipText: {
+      ...typeStyles.caption,
+      color: colors.textSecondary,
+      fontWeight: "600",
+    },
+    tagChipTextActive: {
+      color: colors.onAccent,
+      fontWeight: "700",
+    },
     saveBtn: {
       backgroundColor: colors.gold,
       borderRadius: radius.pill,

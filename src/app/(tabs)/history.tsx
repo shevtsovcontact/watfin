@@ -26,6 +26,9 @@ import HistoryStats from "../../components/HistoryStats";
 import EmptyState from "../../components/EmptyState";
 import Skeleton from "../../components/Skeleton";
 import { useToast, humanError } from "../../components/Toast";
+import { extractTags, hasTag } from "../../utils/tags";
+import SavedFilters from "../../components/SavedFilters";
+import type { SavedFilter } from "../../db/savedFilters";
 
 const monthKey = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -64,6 +67,7 @@ export default function HistoryScreen() {
   const [tab, setTab] = useState<HistoryTab>("operations");
   const [filter, setFilter] = useState<TxFilter>("all");
   const [categoryFilter, setCategoryFilter] = useState<number | null>(null);
+  const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [categoryPickerOpen, setCategoryPickerOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [month, setMonth] = useState(monthKey(new Date()));
@@ -117,6 +121,21 @@ export default function HistoryScreen() {
     () => activeCategories.find((c) => c.id === categoryFilter) ?? null,
     [activeCategories, categoryFilter],
   );
+  const allTags = useMemo(() => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const t of txs) {
+      if (filter !== "all" && t.type !== filter) continue;
+      for (const tag of extractTags(t.note)) {
+        const key = tag.toLowerCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          out.push(tag);
+        }
+      }
+    }
+    return out;
+  }, [txs, filter]);
 
   const filteredTxs = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -124,12 +143,13 @@ export default function HistoryScreen() {
       if (filter !== "all" && t.type !== filter) return false;
       if (categoryFilter !== null && t.categoryId !== categoryFilter)
         return false;
+      if (tagFilter !== null && !hasTag(t.note, tagFilter)) return false;
       if (!q) return true;
       const inNote = t.note?.toLowerCase().includes(q) ?? false;
       const inCategory = t.categoryName?.toLowerCase().includes(q) ?? false;
       return inNote || inCategory;
     });
-  }, [txs, filter, query, categoryFilter]);
+  }, [txs, filter, query, categoryFilter, tagFilter]);
 
   const sections = useMemo(() => {
     const groups: Record<string, TransactionWithCategory[]> = {};
@@ -143,17 +163,27 @@ export default function HistoryScreen() {
     if (f === filter) return;
     setFilter(f);
     setCategoryFilter(null);
+    setTagFilter(null);
+  };
+
+  const applySavedFilter = (f: SavedFilter) => {
+    setFilter(f.type);
+    setCategoryFilter(f.categoryId);
+    setTagFilter(f.tag);
+    setSelectedIds(new Set());
   };
 
   const changeMonth = (delta: number) => {
     setMonth((k) => shiftMonth(k, delta));
     setCategoryFilter(null);
+    setTagFilter(null);
     setSelectedIds(new Set());
   };
 
   const goToToday = () => {
     setMonth(currentMonthKey);
     setCategoryFilter(null);
+    setTagFilter(null);
     setSelectedIds(new Set());
   };
 
@@ -203,13 +233,15 @@ export default function HistoryScreen() {
   const hasQuery = query.trim().length > 0;
   const emptyText = hasQuery
     ? "Ничего не найдено"
-    : categoryFilter !== null
-      ? "Нет операций по этой категории"
-      : filter === "all"
-        ? "За этот месяц операций нет"
-        : filter === "expense"
-          ? "За этот месяц расходов нет"
-          : "За этот месяц доходов нет";
+    : tagFilter !== null
+      ? `Нет операций с тегом #${tagFilter}`
+      : categoryFilter !== null
+        ? "Нет операций по этой категории"
+        : filter === "all"
+          ? "За этот месяц операций нет"
+          : filter === "expense"
+            ? "За этот месяц расходов нет"
+            : "За этот месяц доходов нет";
 
   return (
     <View style={styles.container}>
@@ -337,6 +369,45 @@ export default function HistoryScreen() {
                   onPress={() => handleSetTypeFilter("income")}
                 />
               </View>
+
+              <SavedFilters
+                current={{
+                  type: filter,
+                  categoryId: categoryFilter,
+                  tag: tagFilter,
+                }}
+                categoryName={selectedCategory?.name ?? null}
+                onApply={applySavedFilter}
+              />
+
+              {allTags.length > 0 && (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.tagRow}
+                >
+                  {allTags.map((tag) => {
+                    const active = tagFilter === tag;
+                    return (
+                      <TouchableOpacity
+                        key={tag}
+                        style={[styles.tagChip, active && styles.tagChipActive]}
+                        onPress={() => setTagFilter(active ? null : tag)}
+                        activeOpacity={0.7}
+                      >
+                        <Text
+                          style={[
+                            styles.tagText,
+                            active && styles.tagTextActive,
+                          ]}
+                        >
+                          #{tag}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+              )}
 
               {activeCategories.length > 0 && (
                 <View style={styles.categoryTriggerRow}>
@@ -685,6 +756,30 @@ const makeStyles = (colors: ThemeColors) =>
       paddingHorizontal: 16,
       marginBottom: 8,
     },
+    tagRow: {
+      gap: 6,
+      paddingHorizontal: 16,
+      paddingRight: 24,
+      marginBottom: 8,
+    },
+    tagChip: {
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    tagChipActive: {
+      backgroundColor: colors.goldBright,
+      borderColor: colors.goldBright,
+    },
+    tagText: {
+      ...typeStyles.caption,
+      color: colors.textSecondary,
+      fontWeight: "600",
+    },
+    tagTextActive: { color: colors.onAccent, fontWeight: "700" },
     filterChip: {
       paddingHorizontal: 14,
       paddingVertical: 8,

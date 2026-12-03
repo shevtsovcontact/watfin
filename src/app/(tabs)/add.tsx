@@ -40,9 +40,9 @@ export default function AddScreen() {
                 values.categoryId,
                 month,
               );
-              if (progress && progress.spent > progress.limit) {
+              if (progress && progress.spent > progress.limitAmount) {
                 toast.show(
-                  `Лимит ${progress.limit} Б превышен — потрачено ${progress.spent} Б`,
+                  `Лимит ${progress.limitAmount} Б превышен — потрачено ${progress.spent} Б`,
                   "error",
                 );
               }
