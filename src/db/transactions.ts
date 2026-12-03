@@ -1,4 +1,5 @@
 import { getDb } from "./index";
+import { buildMonthRange } from "../utils/dateRange";
 
 export type TxType = "income" | "expense";
 
@@ -154,9 +155,6 @@ export interface MonthlyTotal {
   expense: number;
 }
 
-const monthKeyOf = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-
 /**
  * Возвращает totals за `monthsBack` месяцев подряд, включая `endMonth` (по умолчанию — текущий).
  * Пропущенные месяцы заполняются нулями. Порядок: от самого старого к `endMonth`.
@@ -166,14 +164,8 @@ export async function getMonthlyTotalsRange(
   endMonth?: string,
 ): Promise<MonthlyTotal[]> {
   const db = await getDb();
-  const end = endMonth ?? monthKeyOf(new Date());
-  const [ey, em] = end.split("-").map(Number);
 
-  const months: string[] = [];
-  for (let i = monthsBack - 1; i >= 0; i--) {
-    // локальные месяцы без UTC-сдвига
-    months.push(monthKeyOf(new Date(ey, em - 1 - i, 1)));
-  }
+  const months = buildMonthRange(monthsBack, endMonth);
 
   const from = months[0];
   const to = months[months.length - 1];

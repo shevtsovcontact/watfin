@@ -14,6 +14,7 @@ import { fonts, type as typeStyles } from "../theme/fonts";
 import { getCategories, type Category } from "../db/categories";
 import { getRecentTransactions, type TxType } from "../db/transactions";
 import { extractTags, hasTag } from "../utils/tags";
+import { parseLocalDate, toLocalYmd } from "../utils/dates";
 
 export type TransactionFormValues = {
   amount: number;
@@ -29,16 +30,6 @@ type Props = {
   focusTrigger?: number;
   onSave: (values: TransactionFormValues) => Promise<void>;
 };
-
-const parseLocalDate = (ymd: string) => {
-  const [y, m, d] = ymd.split("-").map(Number);
-  return new Date(y, m - 1, d);
-};
-
-const toLocalYmd = (date: Date) =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(
-    date.getDate(),
-  ).padStart(2, "0")}`;
 
 export default function TransactionForm({
   initialValues,

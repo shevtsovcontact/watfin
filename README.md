@@ -27,6 +27,10 @@
 - 🎯 Пустые состояния с CTA: «Пока пусто → Добавить операцию», «Категорий нет → Создать категорию»
 - 💰 Бюджеты на месяц по категориям: лимит, прогресс-бар, «Превышен» при перерасходе
 - 🔁 Регулярные операции: автоповтор (день/неделя/месяц/год) с интервалом, датами начала и окончания
+- 📊 График доход/расход за 6–12 месяцев + круговая диаграмма по категориям
+- ⚡ Шаблоны частых операций — «кофе 5 Б» в один тап с главного
+- #️⃣ Теги/хештеги в заметках (`#работа`) + фильтр по тегам в истории
+- 🔖 Сохранённые фильтры — «Расходы на еду», «Доходы за год» одним чипом
 - 💾 Всё локально — без сети, без аккаунтов
 
 ## Запуск
@@ -102,6 +106,7 @@ app_meta      (key, value)   -- служебные: seeded, theme_mode
 budgets         (id, category_id → categories.id, month, limit_amount, UNIQUE(category_id, month))
 recurring_rules (id, amount, type, category_id → categories.id, note,
                  frequency, interval, start_date, next_date, end_date, is_active, created_at)
+templates       (id, amount, type, category_id → categories.id, note, sort_order, created_at)
 ```
 
 - `transactions.category_id` — `NULL`, если категория удалена (`deleteCategory` обнуляет ссылки вручную в транзакции).
@@ -130,7 +135,7 @@ recurring_rules (id, amount, type, category_id → categories.id, note,
 - **Импорт JSON** — `DocumentPicker.getDocumentAsync({ copyToCacheDirectory: false })` + ручное копирование `content://` через `FileSystem.copyAsync` в `documentDirectory`. Это обходит ограничение Expo Go на чтение `file://` из кэша пикера.
 - **Регулярные операции** (`src/db/recurring.ts`). Таблица `recurring_rules` с полями `frequency` (daily/weekly/monthly/yearly), `interval`, `start_date`, `next_date`, `end_date`, `is_active`. `processRecurringRules()` вызывается в `_layout.tsx` после загрузки настроек: для каждого активного правила генерирует транзакции от `next_date` до сегодня и сдвигает `next_date` через `advanceDate()`. `advanceDate` корректно обрабатывает короткие месяцы (31-е → 28/29 февраля). Защита от бесконечного цикла — `safety < 365`. Если `next_date > end_date` — правило деактивируется (`is_active = 0`). **Не запускать `processRecurringRules` в `useFocusEffect`** — только при старте приложения, иначе дубли.
 - **Бюджеты** (`src/db/budgets.ts`). Таблица `budgets` с `UNIQUE (category_id, month)`, поле `limit_amount`. Бюджет задаётся в модалке редактирования категории и привязан к текущему календарному месяцу. `HistoryStats` показывает строку «Бюджет: X / Y» и красный «Превышен» при `s.total > limit`. Пороги 80%/100% для прогресс-бара.
-- **Миграции БД** (`src/db/index.ts`). Пошаговые, через `migrate(db, fromVersion)` с `if (fromVersion < N)`. **Не использовать DROP при `DB_VERSION++`** — только `ALTER TABLE` / `CREATE TABLE IF NOT EXISTS` в шагах миграции. Текущая версия — `DB_VERSION = 4`.
+- **Миграции БД** (`src/db/index.ts`). Пошаговые, через `migrate(db, fromVersion)` с `if (fromVersion < N)`. **Не использовать DROP при `DB_VERSION++`** — только `ALTER TABLE` / `CREATE TABLE IF NOT EXISTS` в шагах миграции. Текущая версия — `DB_VERSION = 5`.
 
 ## Roadmap
 
@@ -151,12 +156,12 @@ recurring_rules (id, amount, type, category_id → categories.id, note,
 
 - [x] **Бюджеты на месяц по категориям** — лимит, прогресс-бар, алерт при превышении
 - [x] **Регулярные операции** — автоповтор (зарплата, подписки), таблица `recurring_rules`
-- [ ] **График доход/расход за 6–12 месяцев** — линейный или столбчатый на экране «Статистика»
-- [ ] **Круговая диаграмма по категориям** рядом с текущими прогресс-барами
-- [ ] **Шаблоны частых операций** — «кофе 5 Б» в один тап с главного
-- [ ] **Теги/хештеги в заметках** — `#работа` в поле заметки, фильтр по тегам
-- [ ] **Сохранённые фильтры** — «Расходы на еду за месяц», «Доходы за год»
-- [ ] **Быстрое добавление с главного** — плавающая кнопка «+»
+- [x] **График доход/расход за 6–12 месяцев** — линейный или столбчатый на экране «Статистика»
+- [x] **Круговая диаграмма по категориям** рядом с текущими прогресс-барами
+- [x] **Шаблоны частых операций** — «кофе 5 Б» в один тап с главного
+- [x] **Теги/хештеги в заметках** — `#работа` в поле заметки, фильтр по тегам
+- [x] **Сохранённые фильтры** — «Расходы на еду за месяц», «Доходы за год»
+- [x] **Быстрое добавление с главного** — плавающая кнопка «+»
 
 ### 🚀 v1.3 — Расширенные сценарии
 
@@ -191,7 +196,6 @@ recurring_rules (id, amount, type, category_id → categories.id, note,
 ## Известные шероховатости
 
 - В светлой теме `balance` и `summaryBalance` используют `colors.goldBright` — на белом фоне может быть бледновато. Кандидат на замену на `colors.gold`.
-- `chipTextActive` в `TransactionForm` использует `colors.background` вместо `colors.onAccent` — на светлой теме активный чип категории читается хуже, чем мог бы.
 - `src/hooks/use-color-scheme.web.ts` — остаток шаблона Expo, для SSR-гидратации. Если проект только iOS/Android — можно удалить.
 - При `DB_VERSION++` база полностью пересоздаётся. Перед релизом нужно перейти на `ALTER`-миграции.
 - Импорт JSON через `copyAsync` работает в Expo Go, но в development build с собственным bundle identifier поведение `DocumentPicker` может отличаться — протестировать при переходе на dev build.
