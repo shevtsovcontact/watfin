@@ -16,6 +16,7 @@ import {
   type Transaction,
 } from "../../db/transactions";
 import EmptyState from "../../components/EmptyState";
+import QuickTemplates from "../../components/QuickTemplates";
 
 export default function HomeScreen() {
   const { colors } = useTheme();
@@ -76,6 +77,8 @@ export default function HomeScreen() {
           )}
         </View>
       </View>
+
+      <QuickTemplates onAdded={load} />
 
       <Text style={styles.sectionTitle}>Последние операции</Text>
 

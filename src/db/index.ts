@@ -3,7 +3,7 @@ import { seedDefaultCategories } from "./categories";
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
-export const DB_VERSION = 4;
+export const DB_VERSION = 5;
 
 export function getDb(): Promise<SQLite.SQLiteDatabase> {
   if (!dbPromise) {
@@ -65,6 +65,15 @@ async function initDb() {
       is_active INTEGER NOT NULL DEFAULT 1,
       created_at TEXT DEFAULT (datetime('now'))
     );
+    CREATE TABLE IF NOT EXISTS templates (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      amount REAL NOT NULL CHECK (amount > 0),
+      type TEXT NOT NULL CHECK (type IN ('income', 'expense')),
+      category_id INTEGER REFERENCES categories(id),
+      note TEXT,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
   `);
   await seedDefaultCategories(db); // передаём уже открытую базу
   return db;
@@ -110,5 +119,20 @@ async function migrate(db: SQLite.SQLiteDatabase, fromVersion: number) {
     );
   `);
   }
+  if (fromVersion < 5) {
+    // v4 → v5: шаблоны быстрых операций
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS templates (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        amount REAL NOT NULL CHECK (amount > 0),
+        type TEXT NOT NULL CHECK (type IN ('income', 'expense')),
+        category_id INTEGER REFERENCES categories(id),
+        note TEXT,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT DEFAULT (datetime('now'))
+      );
+    `);
+  }
+  await db.execAsync(`PRAGMA user_version = ${DB_VERSION}`);
   await db.execAsync(`PRAGMA user_version = ${DB_VERSION}`);
 }
