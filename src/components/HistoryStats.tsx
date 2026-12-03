@@ -29,6 +29,7 @@ import {
 } from "../db/budgets";
 import { useToast, humanError } from "./Toast";
 import MonthlyChart from "./MonthlyChart";
+import CategoryDonut from "./CategoryDonut";
 
 const fmt = (n: number) =>
   n.toLocaleString("ru-RU", { maximumFractionDigits: 2 });
@@ -246,6 +247,8 @@ export default function HistoryStats({ month }: { month: string }) {
           )}
         </View>
       )}
+
+      <CategoryDonut stats={stats} type={type} />
 
       <Text style={styles.totalLine}>
         {type === "expense" ? "Потрачено" : "Получено"}: {fmt(sum)} {currency}
