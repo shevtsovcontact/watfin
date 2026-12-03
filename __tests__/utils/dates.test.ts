@@ -117,17 +117,50 @@ describe("advanceDate — yearly", () => {
   });
 });
 
-describe("advanceDate — цепочка (idempotency важен)", () => {
-  it("12 × monthly(1) от 2026-01-31 корректно проходит все короткие месяцы", () => {
+describe("advanceDate — anchorDay (сохраняет число месяца)", () => {
+  it("31 янв → 28 фев → 31 мар (anchor=31)", () => {
+    const feb = advanceDate("2026-01-31", "monthly", 1, 31);
+    expect(feb).toBe("2026-02-28");
+    const mar = advanceDate(feb, "monthly", 1, 31);
+    expect(mar).toBe("2026-03-31");
+  });
+
+  it("31 мар → 30 апр → 31 мая (anchor=31)", () => {
+    const apr = advanceDate("2026-03-31", "monthly", 1, 31);
+    expect(apr).toBe("2026-04-30");
+    const may = advanceDate(apr, "monthly", 1, 31);
+    expect(may).toBe("2026-05-31");
+  });
+
+  it("без anchor — классическое поведение (клампится навсегда)", () => {
+    const feb = advanceDate("2026-01-31", "monthly", 1);
+    expect(feb).toBe("2026-02-28");
+    const mar = advanceDate(feb, "monthly", 1);
+    expect(mar).toBe("2026-03-28");
+  });
+
+  it("12 × monthly(1) с anchor=31 проходит все короткие месяцы", () => {
     let cur = "2026-01-31";
     const seen: string[] = [];
     for (let i = 0; i < 12; i++) {
-      cur = advanceDate(cur, "monthly", 1);
+      cur = advanceDate(cur, "monthly", 1, 31);
       seen.push(cur);
     }
-    // проверяем ключевые точки: фев — 28, апр — 30, и вернулись на 31 в январе
-    expect(seen[0]).toBe("2026-02-28"); // февраль
-    expect(seen[2]).toBe("2026-04-30"); // апрель
-    expect(seen[11]).toBe("2027-01-31"); // снова 31
+    expect(seen[0]).toBe("2026-02-28");
+    expect(seen[1]).toBe("2026-03-31");
+    expect(seen[2]).toBe("2026-04-30");
+    expect(seen[3]).toBe("2026-05-31");
+    expect(seen[11]).toBe("2027-01-31");
+  });
+
+  it("yearly: 29 фев 2024 → 28 фев 2025 → … → 29 фев 2028 (anchor=29)", () => {
+    const y25 = advanceDate("2024-02-29", "yearly", 1, 29);
+    expect(y25).toBe("2025-02-28");
+    const y26 = advanceDate(y25, "yearly", 1, 29);
+    expect(y26).toBe("2026-02-28");
+    const y27 = advanceDate(y26, "yearly", 1, 29);
+    expect(y27).toBe("2027-02-28");
+    const y28 = advanceDate(y27, "yearly", 1, 29);
+    expect(y28).toBe("2028-02-29");
   });
 });

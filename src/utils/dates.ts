@@ -24,6 +24,7 @@ export function advanceDate(
   ymd: string,
   frequency: AdvanceFrequency,
   interval: number,
+  anchorDay?: number,
 ): string {
   const d = parseLocalDate(ymd);
   switch (frequency) {
@@ -34,7 +35,7 @@ export function advanceDate(
       d.setDate(d.getDate() + 7 * interval);
       break;
     case "monthly": {
-      const day = d.getDate();
+      const day = anchorDay ?? d.getDate();
       d.setDate(1);
       d.setMonth(d.getMonth() + interval);
       const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
@@ -42,7 +43,7 @@ export function advanceDate(
       break;
     }
     case "yearly": {
-      const day = d.getDate();
+      const day = anchorDay ?? d.getDate();
       const month = d.getMonth();
       d.setDate(1);
       d.setFullYear(d.getFullYear() + interval);

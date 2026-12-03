@@ -1,5 +1,9 @@
 import { getDb } from "./index";
-import { advanceDate, todayYmd } from "../utils/dates";
+import {
+  advanceDate,
+  todayYmd,
+  parseLocalDate as parseYmd,
+} from "../utils/dates";
 
 // Реэкспорт для обратной совместимости: если что-то импортирует
 // advanceDate из recurring.ts — продолжит работать.
@@ -139,6 +143,7 @@ export async function processRecurringRules(): Promise<number> {
     for (const rule of rules) {
       let next = rule.nextDate;
       let safety = 0;
+      const anchorDay = parseYmd(rule.startDate).getDate();
 
       while (next <= today && safety < 365) {
         // если есть end_date и next перевалил за него — стоп
@@ -150,7 +155,7 @@ export async function processRecurringRules(): Promise<number> {
           [rule.amount, rule.type, rule.categoryId, rule.note, next],
         );
         created += 1;
-        next = advanceDate(next, rule.frequency, rule.interval);
+        next = advanceDate(next, rule.frequency, rule.interval, anchorDay);
         safety += 1;
       }
 
