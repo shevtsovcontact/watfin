@@ -15,6 +15,7 @@ import {
 import * as SplashScreen from "expo-splash-screen";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColorScheme } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import {
   ThemeContext,
   colors,
@@ -102,28 +103,30 @@ export default function RootLayout() {
   if ((!fontsLoaded && !fontError) || !settingsLoaded) return null;
 
   return (
-    <ThemeContext.Provider value={themeValue}>
-      <ToastProvider>
-        <StatusBar style={resolvedMode === "dark" ? "light" : "dark"} />
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: {
-              backgroundColor: themeValue.colors.background,
-              paddingTop: insets.top + 16,
-            },
-            headerTintColor: themeValue.colors.textPrimary,
-            headerShadowVisible: false,
-          }}
-        >
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen
-            name="edit/[id]"
-            options={{ presentation: "modal", headerShown: false }}
-          />
-          <Stack.Screen name="recurring" options={{ headerShown: false }} />
-        </Stack>
-      </ToastProvider>
-    </ThemeContext.Provider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ThemeContext.Provider value={themeValue}>
+        <ToastProvider>
+          <StatusBar style={resolvedMode === "dark" ? "light" : "dark"} />
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: {
+                backgroundColor: themeValue.colors.background,
+                paddingTop: insets.top + 16,
+              },
+              headerTintColor: themeValue.colors.textPrimary,
+              headerShadowVisible: false,
+            }}
+          >
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen
+              name="edit/[id]"
+              options={{ presentation: "modal", headerShown: false }}
+            />
+            <Stack.Screen name="recurring" options={{ headerShown: false }} />
+          </Stack>
+        </ToastProvider>
+      </ThemeContext.Provider>
+    </GestureHandlerRootView>
   );
 }

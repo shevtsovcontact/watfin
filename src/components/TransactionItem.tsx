@@ -4,11 +4,13 @@ import { Ionicons } from "@expo/vector-icons";
 import { radius, useTheme, type ThemeColors } from "../theme/theme";
 import { type as typeStyles } from "../theme/fonts";
 import type { TransactionWithCategory } from "../db/transactions";
+import ReanimatedSwipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 
 type Props = {
   tx: TransactionWithCategory;
   onPress?: () => void;
   onLongPress?: () => void;
+  onDelete?: () => void;
   selectable?: boolean;
   selected?: boolean;
 };
@@ -20,6 +22,7 @@ export default function TransactionItem({
   tx,
   onPress,
   onLongPress,
+  onDelete,
   selectable = false,
   selected = false,
 }: Props) {
@@ -27,7 +30,7 @@ export default function TransactionItem({
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const isIncome = tx.type === "income";
 
-  return (
+  const row = (
     <TouchableOpacity
       style={[styles.row, selectable && selected && styles.rowSelected]}
       activeOpacity={0.7}
@@ -70,6 +73,27 @@ export default function TransactionItem({
         {fmt(tx.amount)} {currency}
       </Text>
     </TouchableOpacity>
+  );
+
+  if (!onDelete || selectable) return row;
+
+  return (
+    <ReanimatedSwipeable
+      renderRightActions={() => (
+        <TouchableOpacity
+          style={styles.deleteAction}
+          onPress={onDelete}
+          activeOpacity={0.8}
+        >
+          <Ionicons name="trash-outline" size={22} color={colors.onAccent} />
+        </TouchableOpacity>
+      )}
+      rightThreshold={40}
+      overshootRight={false}
+      friction={2}
+    >
+      {row}
+    </ReanimatedSwipeable>
   );
 }
 
@@ -125,5 +149,14 @@ const makeStyles = (colors: ThemeColors) =>
     amount: {
       ...typeStyles.amount,
       fontVariant: ["tabular-nums"],
+    },
+    deleteAction: {
+      width: 80,
+      marginLeft: 8,
+      marginBottom: 8,
+      borderRadius: radius.m,
+      backgroundColor: colors.expense,
+      alignItems: "center",
+      justifyContent: "center",
     },
   });

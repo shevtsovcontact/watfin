@@ -15,6 +15,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { radius, useTheme, type ThemeColors } from "../../theme/theme";
 import { type as typeStyles } from "../../theme/fonts";
 import {
+  deleteTransaction,
   deleteTransactions,
   getTransactionsByMonth,
   type TransactionWithCategory,
@@ -77,6 +78,7 @@ export default function HistoryScreen() {
   // selection
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
+  const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
 
   const currentMonthKey = monthKey(new Date());
   const isCurrentMonth = month === currentMonthKey;
@@ -227,6 +229,21 @@ export default function HistoryScreen() {
     } catch (e) {
       console.error("Не удалось удалить операции:", e);
       toast.show(humanError(e, "Не удалось удалить операции"), "error");
+    }
+  };
+
+  const confirmSingleDelete = async () => {
+    if (pendingDeleteId === null) return;
+    const id = pendingDeleteId;
+    try {
+      await deleteTransaction(id);
+      setPendingDeleteId(null);
+      await load();
+      toast.show("Операция удалена", "success");
+    } catch (e) {
+      console.error("Не удалось удалить операцию:", e);
+      setPendingDeleteId(null);
+      toast.show(humanError(e, "Не удалось удалить операцию"), "error");
     }
   };
 
@@ -487,6 +504,7 @@ export default function HistoryScreen() {
                 selected={selectedIds.has(item.id)}
                 onPress={() => handlePress(item.id)}
                 onLongPress={() => handleLongPress(item.id)}
+                onDelete={() => setPendingDeleteId(item.id)}
               />
             )}
             ListEmptyComponent={
@@ -587,6 +605,14 @@ export default function HistoryScreen() {
         destructive
         onConfirm={confirmBulkDeleteAction}
         onCancel={() => setConfirmBulkDelete(false)}
+      />
+      <ConfirmDialog
+        visible={pendingDeleteId !== null}
+        title="Удалить операцию?"
+        message="Отменить это действие будет нельзя"
+        destructive
+        onConfirm={confirmSingleDelete}
+        onCancel={() => setPendingDeleteId(null)}
       />
     </View>
   );
