@@ -3,7 +3,7 @@ import { seedDefaultCategories } from "./categories";
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
-export const DB_VERSION = 9;
+export const DB_VERSION = 10;
 
 export function getDb(): Promise<SQLite.SQLiteDatabase> {
   if (!dbPromise) {
@@ -242,6 +242,14 @@ async function migrate(db: SQLite.SQLiteDatabase, fromVersion: number) {
        await db.execAsync("ALTER TABLE transactions ADD COLUMN receipt_uri TEXT");
      }
    }
+
+   if (fromVersion < 10) {
+  await db.execAsync("ALTER TABLE transactions ADD COLUMN import_hash TEXT");
+  await db.execAsync(
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_tx_import_hash " +
+    "ON transactions(import_hash) WHERE import_hash IS NOT NULL"
+  );
+}
 
   await db.execAsync(`PRAGMA user_version = ${DB_VERSION}`);
 }

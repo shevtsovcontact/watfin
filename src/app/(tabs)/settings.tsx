@@ -65,6 +65,8 @@ export default function SettingsScreen() {
   const [stats, setStats] = useState<AppStats | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [resetting, setResetting] = useState(false);
+  const [isSharing, setIsSharing] = useState(false);
+
 
   useFocusEffect(
     useCallback(() => {
@@ -74,29 +76,55 @@ export default function SettingsScreen() {
     }, []),
   );
 
-  const handleExport = async () => {
-    try {
-      const payload = await exportBackup();
-      const json = JSON.stringify(payload, null, 2);
-      const stamp = new Date().toISOString().slice(0, 10);
-      const path = `${FileSystem.cacheDirectory}watfin-backup-${stamp}.json`;
-      await FileSystem.writeAsStringAsync(path, json, {
-        encoding: FileSystem.EncodingType.UTF8,
-      });
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(path, {
-          mimeType: "application/json",
-          dialogTitle: "Сохранить бэкап watfin",
-        });
-        toast.show("Бэкап создан", "success");
-      } else {
-        toast.show(`Файл сохранён: ${path}`, "info");
+const handleExport = async () => {
+  // 1. Защита от повторного вызова, если предыдущий шаринг ещё "висит"
+  if (isSharing) return;
+
+  try {
+    const payload = await exportBackup();
+    const json = JSON.stringify(payload, null, 2);
+    const stamp = new Date().toISOString().slice(0, 10);
+    const path = `${FileSystem.cacheDirectory}watfin-backup-${stamp}.json`;
+    await FileSystem.writeAsStringAsync(path, json, {
+      encoding: FileSystem.EncodingType.UTF8,
+    });
+
+    if (await Sharing.isAvailableAsync()) {
+      setIsSharing(true); // Блокируем повторные вызовы
+
+      // 2. Устанавливаем таймаут-предохранитель на случай, если промис "зависнет" (баг Android)
+      const timeoutPromise = new Promise((_, reject) =>
+        setTimeout(() => reject(new Error('Share timeout')), 30000) // 30 секунд
+      );
+
+      try {
+        await Promise.race([
+          Sharing.shareAsync(path, {
+            mimeType: "application/json",
+            dialogTitle: "Сохранить бэкап watfin",
+          }),
+          timeoutPromise,
+        ]);
+        // Сюда попадаем, если шаринг завершился (успех или отмена) в течение 30 сек.
+        // API не различает успех и отмену, поэтому показываем нейтральное сообщение.
+        toast.show("Диалог экспорта закрыт", "info"); 
+      } catch (shareError) {
+        // Сюда попадаем, если сработал таймаут или произошла другая ошибка шаринга
+        console.warn("Sharing finished with error/timeout:", shareError);
+        toast.show("Не удалось завершить экспорт. Попробуйте ещё раз.", "error");
+      } finally {
+        setIsSharing(false); // В любом случае снимаем блокировку
       }
-    } catch (e) {
-      console.error("Ошибка экспорта:", e);
-      toast.show(humanError(e, "Ошибка экспорта"), "error");
+
+    } else {
+      toast.show(`Файл сохранён: ${path}`, "info");
     }
-  };
+  } catch (e) {
+    console.error("Ошибка экспорта:", e);
+    toast.show(humanError(e, "Ошибка экспорта"), "error");
+    // Если ошибка произошла до вызова shareAsync, isSharing остаётся false
+  }
+};
 
   const handleImportPick = async () => {
     try {
@@ -179,7 +207,7 @@ export default function SettingsScreen() {
     },
   ];
 
-  const dataRows = [
+    const dataRows = [
     {
       icon: "download-outline" as const,
       label: "Экспорт",
@@ -187,8 +215,13 @@ export default function SettingsScreen() {
     },
     {
       icon: "push-outline" as const,
-      label: "Импорт",
+      label: "Импорт JSON",
       onPress: handleImportPick,
+    },
+    {
+      icon: "cloud-upload-outline" as const,
+      label: "Импорт CSV",
+      onPress: () => router.push("/settings/import-csv"),
     },
   ];
 
@@ -288,7 +321,7 @@ export default function SettingsScreen() {
             style={[styles.row, i < dataRows.length - 1 && styles.rowBorder]}
             onPress={item.onPress}
             activeOpacity={0.6}
-            disabled={importing && item.label === "Импорт"}
+            disabled={importing && item.label === "Импорт JSON"}
           >
             <Ionicons
               name={item.icon}
@@ -305,9 +338,9 @@ export default function SettingsScreen() {
         ))}
       </View>
       <Text style={styles.hint}>
-        Экспорт создаёт JSON со всеми данными. Импорт заменит текущие данные
-        содержимым файла.
-      </Text>
+  Экспорт создаёт JSON со всеми данными. Импорт JSON заменит текущие данные
+  содержимым файла. Импорт CSV добавляет операции из банковской выписки.
+</Text>
 
       <Text style={styles.sectionLabel}>О приложении</Text>
       <View style={styles.card}>
