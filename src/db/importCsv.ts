@@ -10,6 +10,8 @@ export type ImportMapping = {
   noteCol: number | null;
   typeCol: number | null;
   typeMode: ImportTypeMode;
+  expenseCategoryId: number | null;
+  incomeCategoryId: number | null;
 };
 
 export type ImportResult = { added: number; skipped: number; errors: number };
@@ -56,13 +58,15 @@ export async function importCsvRows(
 
       const note = mapping.noteCol != null ? (row[mapping.noteCol] ?? "").trim() : "";
       const h = hashImport(date, amount, type, note);
+      const categoryId =
+       type === "income" ? mapping.incomeCategoryId : mapping.expenseCategoryId;
 
-      const res = await db.runAsync(
-        `INSERT OR IGNORE INTO transactions
-           (amount, type, category_id, note, date, account_id, receipt_uri, import_hash)
-         VALUES (?, ?, NULL, ?, ?, ?, NULL, ?)`,
-        [amount, type, note || null, date, acc, h],
-      );
+  const res = await db.runAsync(
+  `INSERT OR IGNORE INTO transactions
+     (amount, type, category_id, note, date, account_id, receipt_uri, import_hash)
+   VALUES (?, ?, ?, ?, ?, ?, NULL, ?)`,
+  [amount, type, categoryId, note || null, date, acc, h],
+);
       if (res.changes > 0) added++;
       else skipped++;
     }

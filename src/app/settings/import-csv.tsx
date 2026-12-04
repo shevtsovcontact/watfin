@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as DocumentPicker from "expo-document-picker";
@@ -8,6 +8,7 @@ import { radius, useTheme, type ThemeColors } from "../../theme/theme";
 import { fonts, type as typeStyles } from "../../theme/fonts";
 import { parseCsv } from "../../utils/csv";
 import { importCsvRows, type ImportMapping, type ImportResult } from "../../db/importCsv";
+import { getCategories, type Category } from "../../db/categories";
 
 export default function ImportCsvScreen() {
   const { colors } = useTheme();
@@ -16,11 +17,19 @@ export default function ImportCsvScreen() {
   const [fileName, setFileName] = useState<string>("");
   const [rows, setRows] = useState<string[][] | null>(null);
   const [hasHeader, setHasHeader] = useState(true);
-  const [mapping, setMapping] = useState<ImportMapping>({
-    dateCol: 0, amountCol: 1, noteCol: null, typeCol: null, typeMode: "sign",
-  });
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
+  const [expenseCategories, setExpenseCategories] = useState<Category[]>([]);
+const [incomeCategories, setIncomeCategories] = useState<Category[]>([]);
+const [mapping, setMapping] = useState<ImportMapping>({
+  dateCol: 0, amountCol: 1, noteCol: null, typeCol: null, typeMode: "sign",
+  expenseCategoryId: null, incomeCategoryId: null,
+});
+
+useEffect(() => {
+  getCategories("expense").then(setExpenseCategories);
+  getCategories("income").then(setIncomeCategories);
+}, []);
 
   const header = useMemo(() => {
     if (!rows || rows.length === 0) return [];
@@ -106,6 +115,24 @@ export default function ImportCsvScreen() {
             />
           )}
 
+          {mapping.typeMode !== "all_income" && (
+  <CategoryChips
+    label="Категория для расходов"
+    categories={expenseCategories}
+    value={mapping.expenseCategoryId}
+    onChange={(v) => setMapping({ ...mapping, expenseCategoryId: v })}
+  />
+)}
+
+{mapping.typeMode !== "all_expense" && (
+  <CategoryChips
+    label="Категория для доходов"
+    categories={incomeCategories}
+    value={mapping.incomeCategoryId}
+    onChange={(v) => setMapping({ ...mapping, incomeCategoryId: v })}
+  />
+)}
+
           <Text style={styles.sectionTitle}>Превью ({dataRows.length} строк)</Text>
           <View style={styles.preview}>
             {preview.map((r, i) => (
@@ -177,6 +204,56 @@ function ColumnPicker({
             >
               <Text style={[styles.chipText, active && styles.chipTextActive]} numberOfLines={1}>
                 {h || `Колонка ${i + 1}`}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+    </>
+  );
+}
+
+function CategoryChips({
+  label, categories, value, onChange,
+}: {
+  label: string;
+  categories: Category[];
+  value: number | null;
+  onChange: (v: number | null) => void;
+}) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  return (
+    <>
+      <Text style={styles.sectionTitle}>{label}</Text>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ gap: 6, paddingBottom: 4 }}
+      >
+        <TouchableOpacity
+          style={[styles.chip, value === null && styles.chipActive]}
+          onPress={() => onChange(null)}
+          activeOpacity={0.7}
+        >
+          <Text style={[styles.chipText, value === null && styles.chipTextActive]}>
+            Без категории
+          </Text>
+        </TouchableOpacity>
+        {categories.map((c) => {
+          const active = c.id === value;
+          return (
+            <TouchableOpacity
+              key={c.id}
+              style={[styles.chip, active && styles.chipActive]}
+              onPress={() => onChange(c.id)}
+              activeOpacity={0.7}
+            >
+              <Text
+                style={[styles.chipText, active && styles.chipTextActive]}
+                numberOfLines={1}
+              >
+                {c.emoji} {c.name}
               </Text>
             </TouchableOpacity>
           );
