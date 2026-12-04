@@ -123,6 +123,7 @@ export default function SavedFilters({
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
+        style={{ flexGrow: 0, flexShrink: 0 }}
         contentContainerStyle={styles.row}
         keyboardShouldPersistTaps="handled"
       >
@@ -221,6 +222,7 @@ const makeStyles = (colors: ThemeColors) =>
       paddingHorizontal: 16,
       paddingRight: 24,
       marginBottom: 8,
+      alignItems: "center",
     },
     chip: {
       paddingHorizontal: 12,
@@ -230,6 +232,7 @@ const makeStyles = (colors: ThemeColors) =>
       borderWidth: 1,
       borderColor: colors.border,
       maxWidth: 220,
+      alignSelf: "center",
     },
     chipActive: {
       backgroundColor: colors.iceDeep,
@@ -248,6 +251,7 @@ const makeStyles = (colors: ThemeColors) =>
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.gold,
+      alignSelf: "center",
     },
     addChipText: {
       ...typeStyles.caption,

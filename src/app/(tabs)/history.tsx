@@ -467,6 +467,7 @@ export default function HistoryScreen() {
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
+                  style={{ flexGrow: 0, flexShrink: 0 }}
                   contentContainerStyle={styles.accountRow}
                 >
                   <TouchableOpacity
@@ -512,20 +513,23 @@ export default function HistoryScreen() {
                 </ScrollView>
               )}
 
-              <SavedFilters
-                current={{
-                  type: filter === "transfer" ? "all" : filter,
-                  categoryId: categoryFilter,
-                  tag: tagFilter,
-                }}
-                categoryName={selectedCategory?.name ?? null}
-                onApply={applySavedFilter}
-              />
+              {filter !== "transfer" && (
+                <SavedFilters
+                  current={{
+                    type: filter,
+                    categoryId: categoryFilter,
+                    tag: tagFilter,
+                  }}
+                  categoryName={selectedCategory?.name ?? null}
+                  onApply={applySavedFilter}
+                />
+              )}
 
               {allTags.length > 0 && (
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
+                  style={{ flexGrow: 0, flexShrink: 0 }}
                   contentContainerStyle={styles.tagRow}
                 >
                   {allTags.map((tag) => {
@@ -795,7 +799,10 @@ function FilterChip({
       onPress={onPress}
       activeOpacity={0.7}
     >
-      <Text style={[styles.filterText, active && styles.filterTextActive]}>
+      <Text
+        style={[styles.filterText, active && styles.filterTextActive]}
+        numberOfLines={1}
+      >
         {label}
       </Text>
     </TouchableOpacity>
@@ -927,26 +934,30 @@ const makeStyles = (colors: ThemeColors) =>
       color: colors.textMuted,
       fontSize: 16,
     },
-
     filterRow: {
       flexDirection: "row",
-      flexWrap: "wrap",
       gap: 8,
       paddingHorizontal: 16,
       marginBottom: 8,
     },
     filterChip: {
-      paddingHorizontal: 14,
-      paddingVertical: 8,
+      flex: 1,
+      minHeight: 32,
+      paddingHorizontal: 4,
       borderRadius: radius.pill,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
+      alignItems: "center",
+      justifyContent: "center",
     },
     filterText: {
       ...typeStyles.caption,
+      fontSize: 12,
+      lineHeight: 16,
       color: colors.textSecondary,
       fontWeight: "600",
+      textAlign: "center",
     },
     filterTextActive: { color: colors.onAccent },
 
@@ -955,14 +966,17 @@ const makeStyles = (colors: ThemeColors) =>
       paddingHorizontal: 16,
       paddingRight: 24,
       marginBottom: 8,
+      alignItems: "center",
     },
     accountChip: {
-      paddingHorizontal: 12,
-      paddingVertical: 6,
+      minHeight: 28,
+      paddingHorizontal: 10,
       borderRadius: radius.pill,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
+      alignItems: "center",
+      justifyContent: "center",
     },
     accountChipActive: {
       backgroundColor: colors.iceDeep,
@@ -970,6 +984,8 @@ const makeStyles = (colors: ThemeColors) =>
     },
     accountChipText: {
       ...typeStyles.caption,
+      fontSize: 11,
+      lineHeight: 14,
       color: colors.textSecondary,
       fontWeight: "600",
     },
@@ -980,14 +996,17 @@ const makeStyles = (colors: ThemeColors) =>
       paddingHorizontal: 16,
       paddingRight: 24,
       marginBottom: 8,
+      alignItems: "center",
     },
     tagChip: {
+      minHeight: 26,
       paddingHorizontal: 10,
-      paddingVertical: 4,
       borderRadius: radius.pill,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
+      alignItems: "center",
+      justifyContent: "center",
     },
     tagChipActive: {
       backgroundColor: colors.goldBright,
@@ -995,6 +1014,8 @@ const makeStyles = (colors: ThemeColors) =>
     },
     tagText: {
       ...typeStyles.caption,
+      fontSize: 11,
+      lineHeight: 14,
       color: colors.textSecondary,
       fontWeight: "600",
     },

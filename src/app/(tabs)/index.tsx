@@ -198,12 +198,24 @@ export default function HomeScreen() {
               </View>
             </View>
 
-            <Text style={styles.sectionTitle}>Последние операции</Text>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Последние операции</Text>
+              <TouchableOpacity
+                style={styles.addBtn}
+                onPress={() => router.push("/add")}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel="Добавить операцию"
+              >
+                <Ionicons name="add" size={20} color={colors.onAccent} />
+              </TouchableOpacity>
+            </View>
 
             <FlatList
               style={{ flex: 1 }}
               data={page.recent}
               keyExtractor={(item) => String(item.id)}
+              contentContainerStyle={{ paddingBottom: 96 }}
               renderItem={({ item }) => (
                 <View style={styles.txItem}>
                   <Text style={styles.txNote}>
@@ -234,16 +246,6 @@ export default function HomeScreen() {
           </View>
         ))}
       </ScrollView>
-
-      <TouchableOpacity
-        style={styles.fab}
-        onPress={() => router.push("/add")}
-        activeOpacity={0.85}
-        accessibilityRole="button"
-        accessibilityLabel="Добавить операцию"
-      >
-        <Ionicons name="add" size={28} color={colors.onAccent} />
-      </TouchableOpacity>
     </View>
   );
 }
@@ -253,7 +255,6 @@ const makeStyles = (colors: ThemeColors) =>
     screen: {
       flex: 1,
       backgroundColor: colors.background,
-      paddingBottom: 96,
     },
     dotsRow: {
       flexDirection: "row",
@@ -298,7 +299,6 @@ const makeStyles = (colors: ThemeColors) =>
     sectionTitle: {
       ...type.h2,
       color: colors.textPrimary,
-      marginBottom: 12,
     },
     txItem: {
       flexDirection: "row",
@@ -328,20 +328,18 @@ const makeStyles = (colors: ThemeColors) =>
       borderRadius: radius.m,
       padding: 16,
     },
-    fab: {
-      position: "absolute",
-      right: 24,
-      bottom: 88,
-      width: 56,
-      height: 56,
-      borderRadius: 28,
-      backgroundColor: colors.goldBright,
+    sectionHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: 12,
+    },
+    addBtn: {
       alignItems: "center",
       justifyContent: "center",
-      shadowColor: "#000",
-      shadowOpacity: 0.2,
-      shadowRadius: 8,
-      shadowOffset: { width: 0, height: 4 },
-      elevation: 8,
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: colors.goldBright,
     },
   });

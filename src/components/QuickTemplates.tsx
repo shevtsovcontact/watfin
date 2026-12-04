@@ -9,12 +9,12 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
 
 import { radius, useTheme, type ThemeColors } from "../theme/theme";
 import { type as typeStyles } from "../theme/fonts";
 import { getCategories, type Category } from "../db/categories";
-import { getAccounts, getDefaultAccount, type Account } from "../db/accounts";
 import {
   createTemplate,
   deleteTemplate,
@@ -36,11 +36,12 @@ const todayYmd = () => {
 };
 
 export default function QuickTemplates({ onAdded }: Props) {
-  const { colors, currency } = useTheme();
+  const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const toast = useToast();
 
   const [templates, setTemplates] = useState<Template[]>([]);
+  const [catMap, setCatMap] = useState<Map<number, Category>>(new Map());
   const [adding, setAdding] = useState(false);
 
   const [formOpen, setFormOpen] = useState(false);
@@ -49,14 +50,20 @@ export default function QuickTemplates({ onAdded }: Props) {
   const [note, setNote] = useState("");
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [accounts, setAccounts] = useState<Account[]>([]);
-  const [accountId, setAccountId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
 
   const [toDelete, setToDelete] = useState<Template | null>(null);
 
   const load = useCallback(async () => {
-    setTemplates(await getTemplates());
+    const [tpls, expCats, incCats] = await Promise.all([
+      getTemplates(),
+      getCategories("expense"),
+      getCategories("income"),
+    ]);
+    setTemplates(tpls);
+    const m = new Map<number, Category>();
+    for (const c of [...expCats, ...incCats]) m.set(c.id, c);
+    setCatMap(m);
   }, []);
 
   useFocusEffect(
@@ -75,10 +82,6 @@ export default function QuickTemplates({ onAdded }: Props) {
     setAmount("");
     setNote("");
     loadCategories("expense");
-    Promise.all([getAccounts(), getDefaultAccount()]).then(([accs, def]) => {
-      setAccounts(accs);
-      setAccountId(def.id);
-    });
     setFormOpen(true);
   };
 
@@ -95,12 +98,11 @@ export default function QuickTemplates({ onAdded }: Props) {
         amount: t.amount,
         type: t.type,
         categoryId: t.categoryId,
-        accountId: t.accountId ?? undefined,
         note: t.note,
         date: todayYmd(),
       });
       toast.show(
-        `${t.note || (t.type === "income" ? "Доход" : "Расход")} · ${fmt(t.amount)} ${currency}`,
+        `${t.note || (t.type === "income" ? "Доход" : "Расход")} · ${fmt(t.amount)}`,
         "success",
       );
       onAdded?.();
@@ -127,7 +129,7 @@ export default function QuickTemplates({ onAdded }: Props) {
         amount: parsedAmount,
         type: txType,
         categoryId,
-        accountId,
+        accountId: null,
         note: note.trim() || null,
       });
       setFormOpen(false);
@@ -159,48 +161,86 @@ export default function QuickTemplates({ onAdded }: Props) {
       <View style={styles.section}>
         <View style={styles.header}>
           <Text style={styles.title}>Быстрое добавление</Text>
-          <TouchableOpacity onPress={openForm} hitSlop={8}>
-            <Text style={styles.addLink}>+ Шаблон</Text>
+          <TouchableOpacity
+            onPress={openForm}
+            hitSlop={8}
+            style={styles.addChip}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="add" size={14} color={colors.gold} />
+            <Text style={styles.addChipText}>Шаблон</Text>
           </TouchableOpacity>
         </View>
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.scroll}
-        >
-          {templates.length === 0 ? (
-            <TouchableOpacity
-              style={styles.emptyCard}
-              onPress={openForm}
-              activeOpacity={0.7}
-            >
-              <Text style={styles.emptyText}>
-                Создай шаблон — «кофе 5 Б» в один тап
+        {templates.length === 0 ? (
+          <TouchableOpacity
+            style={styles.emptyCard}
+            onPress={openForm}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="flash-outline" size={22} color={colors.gold} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.emptyTitle}>Создать первый шаблон</Text>
+              <Text style={styles.emptyHint}>
+                «Кофе 5» — и добавлять в один тап
               </Text>
-            </TouchableOpacity>
-          ) : (
-            templates.map((t) => (
-              <TouchableOpacity
-                key={t.id}
-                style={styles.card}
-                onPress={() => applyTemplate(t)}
-                onLongPress={() => setToDelete(t)}
-                delayLongPress={400}
-                activeOpacity={0.8}
-                disabled={adding}
-              >
-                <Text style={styles.amount} numberOfLines={1}>
-                  {t.type === "income" ? "+" : "−"}
-                  {fmt(t.amount)} {currency}
-                </Text>
-                <Text style={styles.note} numberOfLines={1}>
-                  {t.note || (t.type === "income" ? "Доход" : "Расход")}
-                </Text>
-              </TouchableOpacity>
-            ))
-          )}
-        </ScrollView>
+            </View>
+            <Ionicons
+              name="chevron-forward"
+              size={18}
+              color={colors.textMuted}
+            />
+          </TouchableOpacity>
+        ) : (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.scroll}
+          >
+            {templates.map((t) => {
+              const cat =
+                t.categoryId !== null ? catMap.get(t.categoryId) : null;
+              const isIncome = t.type === "income";
+              return (
+                <TouchableOpacity
+                  key={t.id}
+                  style={styles.card}
+                  onPress={() => applyTemplate(t)}
+                  onLongPress={() => setToDelete(t)}
+                  delayLongPress={400}
+                  activeOpacity={0.8}
+                  disabled={adding}
+                >
+                  <View
+                    style={[
+                      styles.cardIcon,
+                      {
+                        backgroundColor: cat?.color ?? colors.surfaceLight,
+                      },
+                    ]}
+                  >
+                    <Text style={styles.cardEmoji}>
+                      {cat?.emoji || (isIncome ? "💰" : "💸")}
+                    </Text>
+                  </View>
+                  <Text
+                    style={[
+                      styles.cardAmount,
+                      { color: isIncome ? colors.income : colors.expense },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {isIncome ? "+" : "−"}
+                    {fmt(t.amount)}
+                  </Text>
+                  <Text style={styles.cardNote} numberOfLines={1}>
+                    {cat?.name ?? t.note ?? "—"}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        )}
       </View>
 
       <Modal
@@ -286,34 +326,7 @@ export default function QuickTemplates({ onAdded }: Props) {
               ))}
             </View>
 
-            {accounts.length > 1 && (
-              <>
-                <Text style={styles.label}>Счёт</Text>
-                <View style={styles.chips}>
-                  {accounts.map((a) => (
-                    <TouchableOpacity
-                      key={a.id}
-                      style={[
-                        styles.chip,
-                        accountId === a.id && styles.chipActive,
-                      ]}
-                      onPress={() => setAccountId(a.id)}
-                    >
-                      <Text
-                        style={[
-                          styles.chipText,
-                          accountId === a.id && styles.chipTextActive,
-                        ]}
-                      >
-                        {a.name}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              </>
-            )}
-
-            <Text style={styles.label}>Заметка</Text>
+            <Text style={styles.label}>Заметка (опционально)</Text>
             <TextInput
               style={styles.input}
               value={note}
@@ -346,7 +359,7 @@ export default function QuickTemplates({ onAdded }: Props) {
         title="Удалить шаблон?"
         message={
           toDelete
-            ? `${toDelete.note || (toDelete.type === "income" ? "Доход" : "Расход")} · ${fmt(toDelete.amount)} ${currency}`
+            ? `${toDelete.note || (toDelete.type === "income" ? "Доход" : "Расход")} · ${fmt(toDelete.amount)}`
             : undefined
         }
         destructive
@@ -359,44 +372,83 @@ export default function QuickTemplates({ onAdded }: Props) {
 
 const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-    section: { marginBottom: 16 },
+    section: { marginBottom: 20 },
     header: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
-      marginBottom: 8,
+      marginBottom: 10,
     },
     title: { ...typeStyles.h2, color: colors.textPrimary },
-    addLink: {
+    addChip: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 3,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: radius.pill,
+      borderWidth: 1,
+      borderColor: colors.gold,
+    },
+    addChipText: {
       ...typeStyles.caption,
       color: colors.gold,
       fontWeight: "700",
     },
+
     scroll: { gap: 8, paddingRight: 16 },
+
     card: {
-      minWidth: 120,
-      maxWidth: 160,
-      paddingHorizontal: 12,
-      paddingVertical: 10,
+      width: 96,
+      paddingVertical: 12,
+      paddingHorizontal: 10,
       borderRadius: radius.m,
       backgroundColor: colors.surface,
-      gap: 4,
+      alignItems: "center",
+      gap: 6,
     },
-    amount: {
+    cardIcon: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    cardEmoji: { fontSize: 22 },
+    cardAmount: {
       ...typeStyles.amount,
-      color: colors.textPrimary,
       fontVariant: ["tabular-nums"],
+      fontWeight: "700",
     },
-    note: { ...typeStyles.caption, color: colors.textSecondary },
+    cardNote: {
+      ...typeStyles.caption,
+      fontSize: 11,
+      color: colors.textMuted,
+      textAlign: "center",
+    },
+
     emptyCard: {
-      paddingHorizontal: 14,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
       paddingVertical: 14,
+      paddingHorizontal: 16,
       borderRadius: radius.m,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
+      borderStyle: "dashed",
     },
-    emptyText: { ...typeStyles.caption, color: colors.textMuted },
+    emptyTitle: {
+      ...typeStyles.body,
+      color: colors.textPrimary,
+      fontWeight: "600",
+    },
+    emptyHint: {
+      ...typeStyles.caption,
+      color: colors.textMuted,
+      marginTop: 2,
+    },
 
     modalOverlay: {
       flex: 1,
