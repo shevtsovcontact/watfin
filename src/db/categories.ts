@@ -1,5 +1,5 @@
 import type { SQLiteDatabase } from "expo-sqlite";
-import { getDb } from "./index";
+import { getDb } from "./connection";
 
 export interface Category {
   id: number;
@@ -31,7 +31,7 @@ export async function getCategories(type: CategoryType) {
   const db = await getDb();
   return db.getAllAsync<Category>(
     "SELECT id, name, type, icon, color, emoji, is_default FROM categories WHERE type = ? ORDER BY is_default DESC, name",
-    [type],
+    [type]
   );
 }
 
@@ -39,12 +39,12 @@ export async function addCategory(
   name: string,
   type: CategoryType,
   emoji: string,
-  color: string,
+  color: string
 ) {
   const db = await getDb();
   const result = await db.runAsync(
     "INSERT INTO categories (name, type, emoji, color, is_default) VALUES (?, ?, ?, ?, 0)",
-    [name, type, emoji, color],
+    [name, type, emoji, color]
   );
   return result.lastInsertRowId;
 }
@@ -55,11 +55,11 @@ export async function deleteCategory(id: number) {
     await db.runAsync("DELETE FROM budgets WHERE category_id = ?", [id]);
     await db.runAsync(
       "UPDATE transactions SET category_id = NULL WHERE category_id = ?",
-      [id],
+      [id]
     );
     await db.runAsync(
       "UPDATE recurring_rules SET category_id = NULL WHERE category_id = ?",
-      [id],
+      [id]
     );
     await db.runAsync("DELETE FROM categories WHERE id = ?", [id]);
   });
@@ -67,11 +67,11 @@ export async function deleteCategory(id: number) {
 
 export async function seedDefaultCategories(db: SQLiteDatabase) {
   await db.runAsync(
-    "CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT)",
+    "CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT)"
   );
 
   const seeded = await db.getFirstAsync<{ value: string }>(
-    "SELECT value FROM app_meta WHERE key = 'seeded'",
+    "SELECT value FROM app_meta WHERE key = 'seeded'"
   );
   if (seeded) return;
 
@@ -79,30 +79,30 @@ export async function seedDefaultCategories(db: SQLiteDatabase) {
     // не вставляем, если категория с таким именем и типом уже есть
     const exists = await db.getFirstAsync<{ id: number }>(
       "SELECT id FROM categories WHERE name = ? AND type = ?",
-      [c.name, c.type],
+      [c.name, c.type]
     );
     if (exists) continue;
 
     await db.runAsync(
       "INSERT INTO categories (name, type, emoji, color, is_default) VALUES (?, ?, ?, ?, 1)",
-      [c.name, c.type, c.emoji ?? "", c.color ?? "#64748B"],
+      [c.name, c.type, c.emoji ?? "", c.color ?? "#64748B"]
     );
   }
 
   await db.runAsync(
-    "INSERT OR REPLACE INTO app_meta (key, value) VALUES ('seeded', '1')",
+    "INSERT OR REPLACE INTO app_meta (key, value) VALUES ('seeded', '1')"
   );
 }
 
 export async function updateCategory(
   id: number,
-  patch: { name: string; emoji: string; color: string },
+  patch: { name: string; emoji: string; color: string }
 ) {
   const name = patch.name.trim();
   if (!name) throw new Error("Category name cannot be empty");
   const db = await getDb();
   await db.runAsync(
     "UPDATE categories SET name = ?, emoji = ?, color = ? WHERE id = ?",
-    [name, patch.emoji, patch.color, id],
+    [name, patch.emoji, patch.color, id]
   );
 }

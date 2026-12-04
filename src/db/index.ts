@@ -1,16 +1,12 @@
 import * as SQLite from "expo-sqlite";
 import { seedDefaultCategories } from "./categories";
+import { registerInitializer } from "./connection";
 
-let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
+// Регистрируем инициализатор на уровне модуля: любой первый импорт
+// index.ts поднимет и его, так что ленивое поведение сохраняется.
+registerInitializer(initDb);
 
 export const DB_VERSION = 12;
-
-export function getDb(): Promise<SQLite.SQLiteDatabase> {
-  if (!dbPromise) {
-    dbPromise = initDb();
-  }
-  return dbPromise;
-}
 
 // Гарантированное добавление колонок — безусловно при каждом запуске,
 // идемпотентно (есть колонка → ALTER бросит ошибку, молча пропускаем).
@@ -19,7 +15,6 @@ async function ensureCurrencyColumns(db: SQLite.SQLiteDatabase) {
   const ensureCol = async (table: string, ddl: string) => {
     try {
       await db.execAsync(`ALTER TABLE ${table} ADD COLUMN ${ddl};`);
-      console.log(`[db] добавлена колонка: ${table} ${ddl}`);
     } catch {
       // колонка уже существует — нормальный путь
     }
@@ -118,24 +113,17 @@ async function initDb() {
       ON transactions(import_hash) WHERE import_hash IS NOT NULL;
 
   `);
-    console.log("[db] шаг 1 (CREATE) — ок");
     const tables = await db.getAllAsync<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"
-    );
-    console.log(
-      "[db] таблицы после CREATE:",
-      tables.map((t) => t.name).join(", ")
     );
 
     // 2) Колонки v11 — для баз, созданных старой схемой (на свежей уже есть).
     await ensureCurrencyColumns(db);
-    console.log("[db] шаг 2 (ensureCol) — ок");
 
     // 3) Версионные миграции — теперь таблицы гарантированно существуют.
     const { user_version } = (await db.getFirstAsync<{ user_version: number }>(
       "PRAGMA user_version"
     )) ?? { user_version: 0 };
-    console.log("[db] шаг 3: user_version =", user_version);
 
     if (user_version === 0) {
       // Свежая база: схема уже создана CREATE-блоком выше, миграции не нужны.
@@ -157,13 +145,10 @@ async function initDb() {
     if (user_version < DB_VERSION) {
       await migrate(db, user_version);
     }
-    console.log("[db] шаг 3 (migrate) — ок");
 
     await db.getFirstAsync("SELECT COUNT(*) AS n FROM transactions");
-    console.log("[db] шаг 3.5: таблица transactions доступна");
 
     await seedDefaultCategories(db);
-    console.log("[db] шаг 4 (категории) — ок");
 
     // 4) Перенос данных v11 — по маркеру, без изменений.
     const done = await db
@@ -214,6 +199,12 @@ async function initDb() {
     throw e;
   }
 }
+
+// Регистрируем инициализатор на уровне модуля: любой первый импорт
+// index.ts поднимет и его, так что ленивое поведение сохраняется.
+registerInitializer(initDb);
+
+export { getDb } from "./connection";
 
 // Пошаговые миграции: от старой user_version до DB_VERSION.
 // Добавляя таблицу/колонку — допиши шаг вида `if (fromVersion < N)` и подними DB_VERSION.
