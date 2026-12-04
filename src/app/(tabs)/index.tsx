@@ -22,10 +22,10 @@ import { type } from "../../theme/fonts";
 import {
   getMonthlyTotals,
   getRecentTransactions,
+  getAccountBalance,
   type TransactionWithCategory,
 } from "../../db/transactions";
 import { getAccounts, getDefaultAccount } from "../../db/accounts";
-import { getTransferDelta } from "../../db/transfers";
 
 type ScrollViewInstance = ComponentRef<typeof ScrollView>;
 
@@ -87,13 +87,13 @@ export default function HomeScreen() {
       const built = await Promise.all(
         pageDefs.map(async (def) => {
           const base = await getMonthlyTotals(month, def.accountId);
-          const delta = await getTransferDelta(month, def.accountId);
+          const balance = await getAccountBalance(def.accountId);
           return {
             ...def,
-            totals: { ...base, balance: base.balance + delta },
+            totals: { ...base, balance },
             recent: await getRecentTransactions(RECENT_LIMIT, def.accountId),
           };
-        }),
+        })
       );
       setPages(built);
       setPageIndex((prev) => Math.min(prev, Math.max(0, built.length - 1)));
@@ -105,7 +105,7 @@ export default function HomeScreen() {
   useFocusEffect(
     useCallback(() => {
       load();
-    }, [load]),
+    }, [load])
   );
 
   const showPager = pages.length > 1;
@@ -126,7 +126,7 @@ export default function HomeScreen() {
       <View style={styles.screen}>
         <View style={styles.page}>
           <View style={styles.balanceCard}>
-            <Text style={styles.balanceLabel}>Баланс за месяц</Text>
+            <Text style={styles.balanceLabel}>Баланс</Text>
             <Skeleton width={160} height={42} borderRadius={12} />
             <View style={styles.balanceRow}>
               <Skeleton width={80} height={20} borderRadius={8} />
@@ -190,7 +190,7 @@ export default function HomeScreen() {
                 <>
                   <View style={styles.balanceCard}>
                     <Text style={styles.balanceLabel}>
-                      {showPager ? `Баланс · ${page.label}` : "Баланс за месяц"}
+                      {showPager ? `Баланс · ${page.label}` : "Баланс"}
                     </Text>
                     <Text style={styles.balance}>
                       {fmt(page.totals.balance)} {currency}

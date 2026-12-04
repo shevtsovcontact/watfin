@@ -13,7 +13,7 @@ export interface Transaction {
   accountId?: number | null;
   note: string | null;
   date: string;
- receiptUri?: string | null;
+  receiptUri?: string | null;
 }
 
 export async function addTransaction(tx: Omit<Transaction, "id">) {
@@ -25,14 +25,22 @@ export async function addTransaction(tx: Omit<Transaction, "id">) {
   }
   const result = await db.runAsync(
     "INSERT INTO transactions (amount, type, category_id, note, date, account_id, receipt_uri) VALUES (?, ?, ?, ?, ?, ?, ?)",
-    [tx.amount, tx.type, tx.categoryId, tx.note, tx.date, accountId, tx.receiptUri ?? null],
+    [
+      tx.amount,
+      tx.type,
+      tx.categoryId,
+      tx.note,
+      tx.date,
+      accountId,
+      tx.receiptUri ?? null,
+    ]
   );
   return result.lastInsertRowId;
 }
 
 export async function getMonthlyTotals(
   month: string,
-  accountId?: number | null,
+  accountId?: number | null
 ) {
   // month = '2026-11'
   const db = await getDb();
@@ -42,7 +50,7 @@ export async function getMonthlyTotals(
     `SELECT type, SUM(amount) as total FROM transactions
      WHERE date LIKE ? || '%' ${accFilter}
      GROUP BY type`,
-    params,
+    params
   );
   const expense = rows.find((r) => r.type === "expense")?.total ?? 0;
   const income = rows.find((r) => r.type === "income")?.total ?? 0;
@@ -51,7 +59,7 @@ export async function getMonthlyTotals(
 
 export async function getRecentTransactions(
   limit = 10,
-  accountId?: number | null,
+  accountId?: number | null
 ): Promise<TransactionWithCategory[]> {
   const db = await getDb();
   const where = accountId != null ? "WHERE t.account_id = ?" : "";
@@ -67,7 +75,7 @@ export async function getRecentTransactions(
      ${where}
      ORDER BY t.date DESC, t.id DESC
      LIMIT ?`,
-    params,
+    params
   );
 }
 
@@ -79,7 +87,7 @@ export interface TransactionWithCategory extends Transaction {
 
 export async function getTransactionsByMonth(
   month: string,
-  accountId?: number | null,
+  accountId?: number | null
 ): Promise<TransactionWithCategory[]> {
   const db = await getDb();
   const accFilter = accountId != null ? "AND t.account_id = ?" : "";
@@ -95,12 +103,12 @@ export async function getTransactionsByMonth(
      WHERE t.date LIKE ? || '%'
      ${accFilter}
      ORDER BY t.date DESC, t.id DESC`,
-    params,
+    params
   );
 }
 
 export async function getTransactionById(
-  id: number,
+  id: number
 ): Promise<TransactionWithCategory | null> {
   const db = await getDb();
   return db.getFirstAsync<TransactionWithCategory>(
@@ -112,21 +120,21 @@ export async function getTransactionById(
      FROM transactions t
      LEFT JOIN categories c ON c.id = t.category_id
      WHERE t.id = ?`,
-    [id],
+    [id]
   );
 }
 
 export async function updateTransaction(
   id: number,
-  tx: Omit<Transaction, "id">,
+  tx: Omit<Transaction, "id">
 ) {
   const db = await getDb();
   const cur = await db.getFirstAsync<{ account_id: number | null }>(
     "SELECT account_id FROM transactions WHERE id = ?",
-    [id],
+    [id]
   );
   const accountId =
-    tx.accountId !== undefined ? tx.accountId : cur?.account_id ?? null;
+    tx.accountId !== undefined ? tx.accountId : (cur?.account_id ?? null);
   await db.runAsync(
     `UPDATE transactions
      SET amount = ?, type = ?, category_id = ?, note = ?, date = ?, account_id = ?, receipt_uri = ?
@@ -140,7 +148,7 @@ export async function updateTransaction(
       accountId,
       tx.receiptUri ?? null,
       id,
-    ],
+    ]
   );
 }
 
@@ -160,7 +168,7 @@ export interface CategoryStat {
 export async function getCategoryStats(
   month: string,
   type: TxType = "expense",
-  accountId?: number | null,
+  accountId?: number | null
 ): Promise<CategoryStat[]> {
   const db = await getDb();
   const accFilter = accountId != null ? "AND t.account_id = ?" : "";
@@ -177,7 +185,7 @@ export async function getCategoryStats(
      WHERE t.type = ? AND t.date LIKE ? || '%' ${accFilter}
      GROUP BY t.category_id
      ORDER BY total DESC`,
-    params,
+    params
   );
 }
 
@@ -187,7 +195,7 @@ export async function deleteTransactions(ids: number[]): Promise<void> {
   const placeholders = ids.map(() => "?").join(",");
   await db.runAsync(
     `DELETE FROM transactions WHERE id IN (${placeholders})`,
-    ids,
+    ids
   );
 }
 
@@ -204,7 +212,7 @@ export interface MonthlyTotal {
 export async function getMonthlyTotalsRange(
   monthsBack: number,
   endMonth?: string,
-  accountId?: number | null,
+  accountId?: number | null
 ): Promise<MonthlyTotal[]> {
   const db = await getDb();
 
@@ -225,7 +233,7 @@ export async function getMonthlyTotalsRange(
      WHERE substr(date, 1, 7) >= ? AND substr(date, 1, 7) <= ?
      ${accFilter}
      GROUP BY month, type`,
-    params,
+    params
   );
 
   const byMonth = new Map<string, { income: number; expense: number }>();
@@ -238,4 +246,39 @@ export async function getMonthlyTotalsRange(
   }
 
   return months.map((month) => ({ month, ...byMonth.get(month)! }));
+}
+
+export async function getAccountBalance(
+  accountId?: number | null
+): Promise<number> {
+  const db = await getDb();
+
+  const txWhere = accountId != null ? "WHERE account_id = ?" : "";
+  const txParams = accountId != null ? [accountId] : [];
+  const txRow = await db.getFirstAsync<{ net: number }>(
+    `SELECT COALESCE(SUM(CASE WHEN type = 'income' THEN amount ELSE -amount END), 0) AS net
+     FROM transactions ${txWhere}`,
+    txParams
+  );
+
+  const accRow =
+    accountId != null
+      ? await db.getFirstAsync<{ ib: number }>(
+          "SELECT initial_balance AS ib FROM accounts WHERE id = ?",
+          [accountId]
+        )
+      : await db.getFirstAsync<{ ib: number }>(
+          "SELECT COALESCE(SUM(initial_balance), 0) AS ib FROM accounts"
+        );
+
+  const trRow =
+    accountId != null
+      ? await db.getFirstAsync<{ d: number }>(
+          `SELECT COALESCE(SUM(CASE WHEN to_account_id = ? THEN amount ELSE -amount END), 0) AS d
+         FROM transfers WHERE from_account_id = ? OR to_account_id = ?`,
+          [accountId, accountId, accountId]
+        )
+      : { d: 0 };
+
+  return (txRow?.net ?? 0) + (accRow?.ib ?? 0) + (trRow?.d ?? 0);
 }
