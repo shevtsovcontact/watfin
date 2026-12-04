@@ -13,6 +13,7 @@ export interface Transaction {
   accountId?: number | null;
   note: string | null;
   date: string;
+  receiptUri?: string | null;
 }
 
 export async function addTransaction(tx: Omit<Transaction, "id">) {
@@ -23,8 +24,8 @@ export async function addTransaction(tx: Omit<Transaction, "id">) {
     accountId = acc.id;
   }
   const result = await db.runAsync(
-    "INSERT INTO transactions (amount, type, category_id, note, date, account_id) VALUES (?, ?, ?, ?, ?, ?)",
-    [tx.amount, tx.type, tx.categoryId, tx.note, tx.date, accountId],
+    "INSERT INTO transactions (amount, type, category_id, note, date, account_id, receipt_uri) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    [tx.amount, tx.type, tx.categoryId, tx.note, tx.date, accountId, tx.receiptUri ?? null],
   );
   return result.lastInsertRowId;
 }
@@ -128,9 +129,9 @@ export async function updateTransaction(
     tx.accountId !== undefined ? tx.accountId : (cur?.account_id ?? null);
   await db.runAsync(
     `UPDATE transactions
-     SET amount = ?, type = ?, category_id = ?, note = ?, date = ?, account_id = ?
+     SET amount = ?, type = ?, category_id = ?, note = ?, date = ?, account_id = ?, receipt_uri = ?
      WHERE id = ?`,
-    [tx.amount, tx.type, tx.categoryId, tx.note, tx.date, accountId, id],
+    [tx.amount, tx.type, tx.categoryId, tx.note, tx.date, accountId, tx.receiptUri ?? null, id],
   );
 }
 

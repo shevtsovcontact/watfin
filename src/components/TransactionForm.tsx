@@ -6,9 +6,12 @@ import {
   Text,
   TextInput,
   View,
+  TouchableOpacity
 } from "react-native";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { Ionicons } from "@expo/vector-icons";
+import * as ImagePicker from "expo-image-picker";
+import { Image } from "expo-image";
 
 import { radius, useTheme, type ThemeColors } from "../theme/theme";
 import { fonts, type as typeStyles } from "../theme/fonts";
@@ -26,6 +29,7 @@ export type TransactionFormValues = {
   accountId?: number | null;
   note: string | null;
   date: string;
+  receiptUri?: string | null;
 };
 
 type Props = {
@@ -59,6 +63,9 @@ export default function TransactionForm({
     initialValues?.accountId ?? null,
   );
   const [note, setNote] = useState(initialValues?.note ?? "");
+    const [receiptUri, setReceiptUri] = useState<string | null>(
+    initialValues?.receiptUri ?? null,
+  );
   const [recentTags, setRecentTags] = useState<string[]>([]);
   const [date, setDate] = useState<Date>(() =>
     initialValues?.date ? parseLocalDate(initialValues.date) : new Date(),
@@ -140,6 +147,7 @@ export default function TransactionForm({
         accountId,
         note: note.trim() || null,
         date: toLocalYmd(date),
+        receiptUri,
       });
     } finally {
       setSaving(false);
@@ -160,6 +168,16 @@ export default function TransactionForm({
     if (hasTag(note, tag)) return;
     const trimmed = note.trim();
     setNote(trimmed ? `${trimmed} #${tag}` : `#${tag}`);
+  };
+
+    const pickReceipt = async () => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) return;
+    const res = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      quality: 0.6,
+    });
+    if (!res.canceled) setReceiptUri(res.assets[0].uri);
   };
 
   return (
@@ -311,6 +329,25 @@ export default function TransactionForm({
         placeholderTextColor={colors.textMuted}
         multiline
       />
+
+            <Text style={styles.sectionTitle}>Чек</Text>
+      {receiptUri ? (
+        <View style={styles.receiptWrap}>
+          <Image source={{ uri: receiptUri }} style={styles.receiptImg} contentFit="cover" />
+          <TouchableOpacity
+            style={styles.receiptRemove}
+            onPress={() => setReceiptUri(null)}
+            hitSlop={8}
+          >
+            <Ionicons name="close" size={18} color={colors.onAccent} />
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <Pressable style={styles.receiptBtn} onPress={pickReceipt}>
+          <Ionicons name="camera-outline" size={18} color={colors.textSecondary} />
+          <Text style={styles.receiptBtnText}>Прикрепить фото</Text>
+        </Pressable>
+      )}
 
       {recentTags.length > 0 && (
         <>
@@ -547,5 +584,19 @@ const makeStyles = (colors: ThemeColors) =>
       ...typeStyles.h2,
       fontFamily: fonts.bold,
       color: colors.onAccent,
+    },
+        receiptBtn: {
+      flexDirection: "row", alignItems: "center", gap: 8,
+      paddingVertical: 12, paddingHorizontal: 14,
+      borderRadius: radius.m, backgroundColor: colors.surface,
+      borderWidth: 1, borderColor: colors.border, borderStyle: "dashed",
+    },
+    receiptBtnText: { ...typeStyles.body, color: colors.textSecondary },
+    receiptWrap: { position: "relative", alignSelf: "flex-start" },
+    receiptImg: { width: 120, height: 120, borderRadius: radius.m },
+    receiptRemove: {
+      position: "absolute", top: 6, right: 6,
+      width: 26, height: 26, borderRadius: 13,
+      backgroundColor: colors.expense, alignItems: "center", justifyContent: "center",
     },
   });

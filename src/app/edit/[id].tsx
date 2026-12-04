@@ -66,6 +66,7 @@ export default function EditScreen() {
           accountId: tx.accountId ?? undefined,
           note: tx.note ?? "",
           date: tx.date,
+          receiptUri: tx.receiptUri ?? null,
         }}
         onSave={async (values) => {
           await updateTransaction(tx.id, values);
