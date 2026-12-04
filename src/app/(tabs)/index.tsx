@@ -196,12 +196,18 @@ export default function HomeScreen() {
                       {fmt(page.totals.balance)} {currency}
                     </Text>
                     <View style={styles.balanceRow}>
-                      <Text style={styles.income}>
-                        +{fmt(page.totals.income)} {currency}
-                      </Text>
-                      <Text style={styles.expense}>
-                        −{fmt(page.totals.expense)} {currency}
-                      </Text>
+                      <View style={styles.balanceCol}>
+                        <Text style={styles.income}>
+                          +{fmt(page.totals.income)} {currency}
+                        </Text>
+                        <Text style={styles.balanceSub}>доходы · месяц</Text>
+                      </View>
+                      <View style={styles.balanceCol}>
+                        <Text style={styles.expense}>
+                          −{fmt(page.totals.expense)} {currency}
+                        </Text>
+                        <Text style={styles.balanceSub}>расходы · месяц</Text>
+                      </View>
                     </View>
                   </View>
 
@@ -432,4 +438,6 @@ const makeStyles = (colors: ThemeColors) =>
       paddingBottom: 88,
       backgroundColor: colors.background,
     },
+    balanceCol: { alignItems: "center", gap: 2 },
+    balanceSub: { ...type.caption, color: colors.textMuted, fontSize: 11 },
   });
