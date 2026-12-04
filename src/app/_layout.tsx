@@ -137,6 +137,9 @@ export default function RootLayout() {
               name="transfer"
               options={{ presentation: "modal", headerShown: false }}
             />
+            <Stack.Screen name="settings/categories" options={{ headerShown: false }} />
+          <Stack.Screen name="settings/accounts" options={{ headerShown: false }} />
+          <Stack.Screen name="settings/tags" options={{ headerShown: false }} />
           </Stack>
           {needsOnboarding && <Onboarding onDone={finishOnboarding} />}
         </ToastProvider>
