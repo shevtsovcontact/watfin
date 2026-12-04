@@ -21,7 +21,9 @@ import {
   setDefaultAccount,
   updateAccount,
   type Account,
+  getAccountById,
 } from "../../db/accounts";
+import { getAccountBalance } from "../../db/transactions";
 import ConfirmDialog from "../ConfirmDialog";
 import EmptyState from "../EmptyState";
 import { useToast, humanError } from "../Toast";
@@ -53,6 +55,7 @@ type Editor = {
   name: string;
   icon: string;
   color: string;
+  initialBalance: string;
 } | null;
 
 export default function AccountSettings() {
@@ -72,7 +75,7 @@ export default function AccountSettings() {
   useFocusEffect(
     useCallback(() => {
       load();
-    }, [load]),
+    }, [load])
   );
 
   const openCreate = () => {
@@ -81,15 +84,18 @@ export default function AccountSettings() {
       name: "",
       icon: "wallet",
       color: ACCOUNT_COLORS[1],
+      initialBalance: "0",
     });
   };
 
-  const openEdit = (a: Account) => {
+  const openEdit = async (a: Account) => {
+    const bal = await getAccountBalance(a.id);
     setEditor({
       id: a.id,
       name: a.name,
       icon: a.icon ?? "wallet",
       color: a.color ?? ACCOUNT_COLORS[1],
+      initialBalance: String(bal),
     });
   };
 
@@ -98,19 +104,29 @@ export default function AccountSettings() {
     const name = editor.name.trim();
     if (!name) return;
     setSaving(true);
+    const ib = Number(editor.initialBalance.replace(",", "."));
+    const parsed = Number(editor.initialBalance.replace(",", "."));
+    const target = Number.isFinite(parsed) ? parsed : 0;
     try {
       if (editor.id === null) {
         await addAccount({
           name,
           icon: editor.icon,
           color: editor.color,
+          initialBalance: target,
         });
         toast.show("Счёт создан", "success");
       } else {
+        const [acc, bal] = await Promise.all([
+          getAccountById(editor.id),
+          getAccountBalance(editor.id),
+        ]);
+        const newInitial = (acc?.initialBalance ?? 0) + (target - bal);
         await updateAccount(editor.id, {
           name,
           icon: editor.icon,
           color: editor.color,
+          initialBalance: newInitial,
         });
         toast.show("Счёт обновлён", "success");
       }
@@ -275,6 +291,26 @@ export default function AccountSettings() {
               autoFocus
               maxLength={30}
             />
+
+            <Text style={styles.label}>Текущий баланс</Text>
+            <TextInput
+              style={styles.input}
+              value={editor?.initialBalance ?? ""}
+              onChangeText={(t) =>
+                setEditor((prev) =>
+                  prev
+                    ? { ...prev, initialBalance: t.replace(/[^\d.,\-]/g, "") }
+                    : prev
+                )
+              }
+              placeholder="0"
+              placeholderTextColor={colors.textMuted}
+              keyboardType="decimal-pad"
+            />
+            <Text style={styles.hint}>
+              Реальный остаток на счёте. Приложение пересчитает начальный
+              остаток так, чтобы баланс совпал.
+            </Text>
 
             <Text style={styles.label}>Иконка</Text>
             <View style={styles.iconGrid}>
