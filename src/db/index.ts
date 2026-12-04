@@ -3,7 +3,7 @@ import { seedDefaultCategories } from "./categories";
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
-export const DB_VERSION = 5;
+export const DB_VERSION = 6;
 
 export function getDb(): Promise<SQLite.SQLiteDatabase> {
   if (!dbPromise) {
@@ -35,11 +35,21 @@ async function initDb() {
       emoji TEXT,
       is_default INTEGER DEFAULT 0
     );
+    CREATE TABLE IF NOT EXISTS accounts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      icon TEXT,
+      color TEXT,
+      initial_balance REAL NOT NULL DEFAULT 0,
+      is_default INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
     CREATE TABLE IF NOT EXISTS transactions (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       amount REAL NOT NULL,
       type TEXT NOT NULL CHECK (type IN ('income', 'expense')),
       category_id INTEGER REFERENCES categories(id),
+      account_id INTEGER REFERENCES accounts(id),
       note TEXT,
       date TEXT NOT NULL,
       created_at TEXT DEFAULT (datetime('now'))
@@ -56,6 +66,7 @@ async function initDb() {
       amount REAL NOT NULL CHECK (amount > 0),
       type TEXT NOT NULL CHECK (type IN ('income', 'expense')),
       category_id INTEGER REFERENCES categories(id),
+      account_id INTEGER REFERENCES accounts(id),
       note TEXT,
       frequency TEXT NOT NULL CHECK (frequency IN ('daily', 'weekly', 'monthly', 'yearly')),
       interval INTEGER NOT NULL DEFAULT 1 CHECK (interval > 0),
@@ -70,6 +81,7 @@ async function initDb() {
       amount REAL NOT NULL CHECK (amount > 0),
       type TEXT NOT NULL CHECK (type IN ('income', 'expense')),
       category_id INTEGER REFERENCES categories(id),
+      account_id INTEGER REFERENCES accounts(id),
       note TEXT,
       sort_order INTEGER NOT NULL DEFAULT 0,
       created_at TEXT DEFAULT (datetime('now'))
@@ -133,6 +145,68 @@ async function migrate(db: SQLite.SQLiteDatabase, fromVersion: number) {
       );
     `);
   }
-  await db.execAsync(`PRAGMA user_version = ${DB_VERSION}`);
+  if (fromVersion < 6) {
+    // v5 → v6: аккаунты (несколько кошельков)
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS accounts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        icon TEXT,
+        color TEXT,
+        initial_balance REAL NOT NULL DEFAULT 0,
+        is_default INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT DEFAULT (datetime('now'))
+      );
+    `);
+
+    // Заводим дефолтный счёт, если его нет
+    const existing = await db.getFirstAsync<{ id: number }>(
+      "SELECT id FROM accounts WHERE is_default = 1 LIMIT 1",
+    );
+    let defaultId = existing?.id;
+    if (!defaultId) {
+      const r = await db.runAsync(
+        "INSERT INTO accounts (name, icon, color, initial_balance, is_default) VALUES ('Основной', 'wallet', '#D39F3B', 0, 1)",
+      );
+      defaultId = r.lastInsertRowId;
+    }
+
+    const addColumnIfMissing = async (
+      table: string,
+      column: string,
+      ddl: string,
+    ) => {
+      const cols = await db.getAllAsync<{ name: string }>(
+        `PRAGMA table_info(${table})`,
+      );
+      if (cols.length === 0) return false; // таблицы нет — создастся в CREATE-блоке
+      if (cols.some((c) => c.name === column)) return false;
+      await db.execAsync(ddl);
+      return true;
+    };
+
+    const txAdded = await addColumnIfMissing(
+      "transactions",
+      "account_id",
+      "ALTER TABLE transactions ADD COLUMN account_id INTEGER REFERENCES accounts(id)",
+    );
+    if (txAdded) {
+      await db.runAsync(
+        "UPDATE transactions SET account_id = ? WHERE account_id IS NULL",
+        [defaultId],
+      );
+    }
+
+    await addColumnIfMissing(
+      "recurring_rules",
+      "account_id",
+      "ALTER TABLE recurring_rules ADD COLUMN account_id INTEGER REFERENCES accounts(id)",
+    );
+    await addColumnIfMissing(
+      "templates",
+      "account_id",
+      "ALTER TABLE templates ADD COLUMN account_id INTEGER REFERENCES accounts(id)",
+    );
+  }
   await db.execAsync(`PRAGMA user_version = ${DB_VERSION}`);
 }

@@ -14,8 +14,12 @@ export async function resetAllData(): Promise<void> {
       DELETE FROM recurring_rules;
       DELETE FROM templates;
       DELETE FROM categories;
+      DELETE FROM accounts;
       DELETE FROM app_meta WHERE key = 'seeded';
     `);
+    await db.runAsync(
+      "INSERT INTO accounts (name, icon, color, initial_balance, is_default) VALUES ('Основной', 'wallet', '#D39F3B', 0, 1)",
+    );
     await seedDefaultCategories(db);
   });
 }

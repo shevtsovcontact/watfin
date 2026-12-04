@@ -1,0 +1,136 @@
+import { getDb } from "./index";
+
+export interface Account {
+  id: number;
+  name: string;
+  icon: string | null;
+  color: string | null;
+  initialBalance: number;
+  isDefault: number;
+}
+
+const SELECT = `SELECT id, name, icon, color,
+                       initial_balance AS initialBalance,
+                       is_default AS isDefault
+                FROM accounts`;
+
+export async function getAccounts(): Promise<Account[]> {
+  const db = await getDb();
+  return db.getAllAsync<Account>(
+    `${SELECT} ORDER BY is_default DESC, name ASC`,
+  );
+}
+
+export async function getAccountById(id: number): Promise<Account | null> {
+  const db = await getDb();
+  return db.getFirstAsync<Account>(`${SELECT} WHERE id = ?`, [id]);
+}
+
+export async function getDefaultAccount(): Promise<Account> {
+  const db = await getDb();
+  let acc = await db.getFirstAsync<Account>(
+    `${SELECT} WHERE is_default = 1 LIMIT 1`,
+  );
+  if (!acc) {
+    const r = await db.runAsync(
+      "INSERT INTO accounts (name, icon, color, initial_balance, is_default) VALUES ('Основной', 'wallet', '#D39F3B', 0, 1)",
+    );
+    acc = {
+      id: r.lastInsertRowId,
+      name: "Основной",
+      icon: "wallet",
+      color: "#D39F3B",
+      initialBalance: 0,
+      isDefault: 1,
+    };
+  }
+  return acc;
+}
+
+export async function addAccount(input: {
+  name: string;
+  icon?: string | null;
+  color?: string | null;
+  initialBalance?: number;
+}): Promise<number> {
+  const db = await getDb();
+  const r = await db.runAsync(
+    "INSERT INTO accounts (name, icon, color, initial_balance, is_default) VALUES (?, ?, ?, ?, 0)",
+    [
+      input.name.trim(),
+      input.icon ?? null,
+      input.color ?? null,
+      input.initialBalance ?? 0,
+    ],
+  );
+  return r.lastInsertRowId;
+}
+
+export async function updateAccount(
+  id: number,
+  patch: {
+    name?: string;
+    icon?: string | null;
+    color?: string | null;
+    initialBalance?: number;
+  },
+): Promise<void> {
+  const db = await getDb();
+  const current = await getAccountById(id);
+  if (!current) throw new Error("Счёт не найден");
+  await db.runAsync(
+    "UPDATE accounts SET name = ?, icon = ?, color = ?, initial_balance = ? WHERE id = ?",
+    [
+      patch.name !== undefined ? patch.name.trim() : current.name,
+      patch.icon !== undefined ? patch.icon : current.icon,
+      patch.color !== undefined ? patch.color : current.color,
+      patch.initialBalance !== undefined
+        ? patch.initialBalance
+        : current.initialBalance,
+      id,
+    ],
+  );
+}
+
+export async function setDefaultAccount(id: number): Promise<void> {
+  const db = await getDb();
+  await db.withTransactionAsync(async () => {
+    await db.runAsync("UPDATE accounts SET is_default = 0");
+    await db.runAsync("UPDATE accounts SET is_default = 1 WHERE id = ?", [id]);
+  });
+}
+
+export async function deleteAccount(id: number): Promise<void> {
+  const db = await getDb();
+  const total = await db.getFirstAsync<{ n: number }>(
+    "SELECT COUNT(*) AS n FROM accounts",
+  );
+  if ((total?.n ?? 0) <= 1) throw new Error("Нельзя удалить единственный счёт");
+  const acc = await getAccountById(id);
+  if (!acc) return;
+  if (acc.isDefault === 1) {
+    throw new Error(
+      "Нельзя удалить счёт по умолчанию. Назначьте другой счёт по умолчанию.",
+    );
+  }
+  const fallback = await db.getFirstAsync<{ id: number }>(
+    "SELECT id FROM accounts WHERE is_default = 1 AND id != ? LIMIT 1",
+    [id],
+  );
+  if (!fallback) throw new Error("Не найден счёт по умолчанию для переноса");
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      "UPDATE transactions SET account_id = ? WHERE account_id = ?",
+      [fallback.id, id],
+    );
+    await db.runAsync(
+      "UPDATE recurring_rules SET account_id = ? WHERE account_id = ?",
+      [fallback.id, id],
+    );
+    await db.runAsync(
+      "UPDATE templates SET account_id = ? WHERE account_id = ?",
+      [fallback.id, id],
+    );
+    await db.runAsync("DELETE FROM accounts WHERE id = ?", [id]);
+  });
+}

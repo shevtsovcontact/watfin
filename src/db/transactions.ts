@@ -1,5 +1,7 @@
 import { getDb } from "./index";
 import { buildMonthRange } from "../utils/dateRange";
+import { getDefaultAccount } from "./accounts";
+import type { SQLiteBindValue } from "expo-sqlite";
 
 export type TxType = "income" | "expense";
 
@@ -8,44 +10,58 @@ export interface Transaction {
   amount: number;
   type: TxType;
   categoryId: number | null;
+  accountId?: number | null;
   note: string | null;
   date: string;
 }
 
 export async function addTransaction(tx: Omit<Transaction, "id">) {
   const db = await getDb();
+  let accountId = tx.accountId ?? null;
+  if (accountId == null) {
+    const acc = await getDefaultAccount();
+    accountId = acc.id;
+  }
   const result = await db.runAsync(
-    "INSERT INTO transactions (amount, type, category_id, note, date) VALUES (?, ?, ?, ?, ?)",
-    tx.amount,
-    tx.type,
-    tx.categoryId,
-    tx.note,
-    tx.date,
+    "INSERT INTO transactions (amount, type, category_id, note, date, account_id) VALUES (?, ?, ?, ?, ?, ?)",
+    [tx.amount, tx.type, tx.categoryId, tx.note, tx.date, accountId],
   );
   return result.lastInsertRowId;
 }
 
-export async function getMonthlyTotals(month: string) {
+export async function getMonthlyTotals(
+  month: string,
+  accountId?: number | null,
+) {
   // month = '2026-11'
   const db = await getDb();
+  const accFilter = accountId != null ? "AND account_id = ?" : "";
+  const params = accountId != null ? [month, accountId] : [month];
   const rows = await db.getAllAsync<{ type: TxType; total: number }>(
     `SELECT type, SUM(amount) as total FROM transactions
-     WHERE date LIKE ? || '%' GROUP BY type`,
-    [month],
+     WHERE date LIKE ? || '%' ${accFilter}
+     GROUP BY type`,
+    params,
   );
   const expense = rows.find((r) => r.type === "expense")?.total ?? 0;
   const income = rows.find((r) => r.type === "income")?.total ?? 0;
   return { income, expense, balance: income - expense };
 }
 
-export async function getRecentTransactions(limit = 10) {
+export async function getRecentTransactions(
+  limit = 10,
+  accountId?: number | null,
+) {
   const db = await getDb();
+  const where = accountId != null ? "WHERE account_id = ?" : "";
+  const params = accountId != null ? [accountId, limit] : [limit];
   return db.getAllAsync<Transaction>(
-    `SELECT id, amount, type, category_id AS categoryId, note, date
-     FROM transactions
+    `SELECT id, amount, type, category_id AS categoryId,
+            account_id AS accountId, note, date
+     FROM transactions ${where}
      ORDER BY date DESC, id DESC
      LIMIT ?`,
-    [limit],
+    params,
   );
 }
 
@@ -57,18 +73,23 @@ export interface TransactionWithCategory extends Transaction {
 
 export async function getTransactionsByMonth(
   month: string,
+  accountId?: number | null,
 ): Promise<TransactionWithCategory[]> {
   const db = await getDb();
+  const accFilter = accountId != null ? "AND t.account_id = ?" : "";
+  const params = accountId != null ? [month, accountId] : [month];
   return db.getAllAsync<TransactionWithCategory>(
-    `SELECT t.id, t.amount, t.type, t.category_id AS categoryId, t.note, t.date,
+    `SELECT t.id, t.amount, t.type, t.category_id AS categoryId,
+            t.account_id AS accountId, t.note, t.date,
             c.name  AS categoryName,
             c.emoji AS categoryEmoji,
             c.color AS categoryColor
      FROM transactions t
      LEFT JOIN categories c ON c.id = t.category_id
      WHERE t.date LIKE ? || '%'
+     ${accFilter}
      ORDER BY t.date DESC, t.id DESC`,
-    [month],
+    params,
   );
 }
 
@@ -77,7 +98,8 @@ export async function getTransactionById(
 ): Promise<TransactionWithCategory | null> {
   const db = await getDb();
   return db.getFirstAsync<TransactionWithCategory>(
-    `SELECT t.id, t.amount, t.type, t.category_id AS categoryId, t.note, t.date,
+    `SELECT t.id, t.amount, t.type, t.category_id AS categoryId,
+            t.account_id AS accountId, t.note, t.date,
             c.name  AS categoryName,
             c.emoji AS categoryEmoji,
             c.color AS categoryColor
@@ -93,16 +115,17 @@ export async function updateTransaction(
   tx: Omit<Transaction, "id">,
 ) {
   const db = await getDb();
+  const cur = await db.getFirstAsync<{ account_id: number | null }>(
+    "SELECT account_id FROM transactions WHERE id = ?",
+    [id],
+  );
+  const accountId =
+    tx.accountId !== undefined ? tx.accountId : (cur?.account_id ?? null);
   await db.runAsync(
     `UPDATE transactions
-     SET amount = ?, type = ?, category_id = ?, note = ?, date = ?
+     SET amount = ?, type = ?, category_id = ?, note = ?, date = ?, account_id = ?
      WHERE id = ?`,
-    tx.amount,
-    tx.type,
-    tx.categoryId,
-    tx.note,
-    tx.date,
-    id,
+    [tx.amount, tx.type, tx.categoryId, tx.note, tx.date, accountId, id],
   );
 }
 
@@ -122,8 +145,12 @@ export interface CategoryStat {
 export async function getCategoryStats(
   month: string,
   type: TxType = "expense",
+  accountId?: number | null,
 ): Promise<CategoryStat[]> {
   const db = await getDb();
+  const accFilter = accountId != null ? "AND t.account_id = ?" : "";
+  const params: SQLiteBindValue[] = [type, month];
+  if (accountId != null) params.push(accountId);
   return db.getAllAsync<CategoryStat>(
     `SELECT t.category_id AS categoryId,
             c.name  AS categoryName,
@@ -132,10 +159,10 @@ export async function getCategoryStats(
             SUM(t.amount) AS total
      FROM transactions t
      LEFT JOIN categories c ON c.id = t.category_id
-     WHERE t.type = ? AND t.date LIKE ? || '%'
+     WHERE t.type = ? AND t.date LIKE ? || '%' ${accFilter}
      GROUP BY t.category_id
      ORDER BY total DESC`,
-    [type, month],
+    params,
   );
 }
 
@@ -162,6 +189,7 @@ export interface MonthlyTotal {
 export async function getMonthlyTotalsRange(
   monthsBack: number,
   endMonth?: string,
+  accountId?: number | null,
 ): Promise<MonthlyTotal[]> {
   const db = await getDb();
 
@@ -169,7 +197,9 @@ export async function getMonthlyTotalsRange(
 
   const from = months[0];
   const to = months[months.length - 1];
-
+  const accFilter = accountId != null ? "AND account_id = ?" : "";
+  const params: SQLiteBindValue[] = [from, to];
+  if (accountId != null) params.push(accountId);
   const rows = await db.getAllAsync<{
     month: string;
     type: TxType;
@@ -178,8 +208,9 @@ export async function getMonthlyTotalsRange(
     `SELECT substr(date, 1, 7) AS month, type, SUM(amount) AS total
      FROM transactions
      WHERE substr(date, 1, 7) >= ? AND substr(date, 1, 7) <= ?
+     ${accFilter}
      GROUP BY month, type`,
-    [from, to],
+    params,
   );
 
   const byMonth = new Map<string, { income: number; expense: number }>();

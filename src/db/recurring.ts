@@ -16,6 +16,7 @@ export interface RecurringRule {
   amount: number;
   type: "income" | "expense";
   categoryId: number | null;
+  accountId: number | null;
   note: string | null;
   frequency: RecurringFrequency;
   interval: number;
@@ -30,7 +31,8 @@ type RuleRow = Omit<RecurringRule, "isActive"> & { isActive: number };
 export async function getRecurringRules(): Promise<RecurringRule[]> {
   const db = await getDb();
   return db.getAllAsync<RecurringRule>(
-    `SELECT id, amount, type, category_id AS categoryId, note,
+    `SELECT id, amount, type, category_id AS categoryId,
+            account_id AS accountId, note,
             frequency, interval, start_date AS startDate, next_date AS nextDate,
             end_date AS endDate, is_active AS isActive
      FROM recurring_rules
@@ -126,8 +128,13 @@ export async function processRecurringRules(): Promise<number> {
   const db = await getDb();
   const today = todayYmd();
 
+  const defaultAcc = await db.getFirstAsync<{ id: number }>(
+    "SELECT id FROM accounts WHERE is_default = 1 LIMIT 1",
+  );
+  const fallbackAccountId = defaultAcc?.id ?? null;
   const rules = await db.getAllAsync<RuleRow>(
-    `SELECT id, amount, type, category_id AS categoryId, note,
+    `SELECT id, amount, type, category_id AS categoryId,
+            account_id AS accountId, note,
             frequency, interval, start_date AS startDate, next_date AS nextDate,
             end_date AS endDate, is_active AS isActive
      FROM recurring_rules
@@ -150,9 +157,16 @@ export async function processRecurringRules(): Promise<number> {
         if (rule.endDate && next > rule.endDate) break;
 
         await db.runAsync(
-          `INSERT INTO transactions (amount, type, category_id, note, date)
-           VALUES (?, ?, ?, ?, ?)`,
-          [rule.amount, rule.type, rule.categoryId, rule.note, next],
+          `INSERT INTO transactions (amount, type, category_id, note, date, account_id)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+          [
+            rule.amount,
+            rule.type,
+            rule.categoryId,
+            rule.note,
+            next,
+            rule.accountId ?? fallbackAccountId,
+          ],
         );
         created += 1;
         next = advanceDate(next, rule.frequency, rule.interval, anchorDay);

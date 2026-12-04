@@ -1,11 +1,13 @@
 import { getDb, DB_VERSION } from "./index";
 import type { Category } from "./categories";
 import type { Transaction } from "./transactions";
+import type { Account } from "./accounts";
 
 export type BackupPayload = {
   app: "watfin";
   schemaVersion: number;
   exportedAt: string;
+  accounts?: Account[];
   categories: Category[];
   transactions: Transaction[];
   meta: Record<string, string>;
@@ -17,8 +19,11 @@ export async function exportBackup(): Promise<BackupPayload> {
   const categories = await db.getAllAsync<Category>(
     "SELECT id, name, type, icon, color, emoji, is_default FROM categories ORDER BY id",
   );
+  const accounts = await db.getAllAsync<Account>(
+    "SELECT id, name, icon, color, initial_balance AS initialBalance, is_default AS isDefault FROM accounts ORDER BY id",
+  );
   const transactions = await db.getAllAsync<Transaction>(
-    "SELECT id, amount, type, category_id AS categoryId, note, date FROM transactions ORDER BY id",
+    "SELECT id, amount, type, category_id AS categoryId, account_id AS accountId, note, date FROM transactions ORDER BY id",
   );
   const metaRows = await db.getAllAsync<{ key: string; value: string }>(
     "SELECT key, value FROM app_meta",
@@ -31,6 +36,7 @@ export async function exportBackup(): Promise<BackupPayload> {
     app: "watfin",
     schemaVersion: DB_VERSION,
     exportedAt: new Date().toISOString(),
+    accounts,
     categories,
     transactions,
     meta,
@@ -62,8 +68,42 @@ export async function importBackup(
 
   await db.withTransactionAsync(async () => {
     await db.execAsync(
-      "DELETE FROM transactions; DELETE FROM categories; DELETE FROM app_meta;",
+      `DELETE FROM transactions;
+       DELETE FROM budgets;
+       DELETE FROM recurring_rules;
+       DELETE FROM templates;
+       DELETE FROM categories;
+       DELETE FROM accounts;
+       DELETE FROM app_meta;`,
     );
+
+    const payloadAccounts = Array.isArray(payload.accounts)
+      ? payload.accounts
+      : [];
+    let defaultAccountId: number;
+    if (payloadAccounts.length === 0) {
+      const r = await db.runAsync(
+        "INSERT INTO accounts (name, icon, color, initial_balance, is_default) VALUES ('Основной', 'wallet', '#D39F3B', 0, 1)",
+      );
+      defaultAccountId = r.lastInsertRowId;
+    } else {
+      for (const a of payloadAccounts) {
+        await db.runAsync(
+          "INSERT INTO accounts (id, name, icon, color, initial_balance, is_default) VALUES (?, ?, ?, ?, ?, ?)",
+          [
+            a.id,
+            a.name,
+            a.icon ?? null,
+            a.color ?? null,
+            a.initialBalance ?? 0,
+            a.isDefault ?? 0,
+          ],
+        );
+      }
+      const def =
+        payloadAccounts.find((a) => a.isDefault === 1) ?? payloadAccounts[0];
+      defaultAccountId = def.id;
+    }
 
     for (const c of payload.categories) {
       await db.runAsync(
@@ -80,13 +120,16 @@ export async function importBackup(
 
     for (const t of payload.transactions) {
       await db.runAsync(
-        "INSERT INTO transactions (id, amount, type, category_id, note, date) VALUES (?, ?, ?, ?, ?, ?)",
-        t.id,
-        t.amount,
-        t.type,
-        t.categoryId ?? null,
-        t.note ?? null,
-        t.date,
+        "INSERT INTO transactions (id, amount, type, category_id, note, date, account_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        [
+          t.id,
+          t.amount,
+          t.type,
+          t.categoryId ?? null,
+          t.note ?? null,
+          t.date,
+          t.accountId ?? defaultAccountId,
+        ],
       );
     }
 
