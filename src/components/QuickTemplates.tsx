@@ -163,31 +163,27 @@ export default function QuickTemplates({ onAdded }: Props) {
           <Text style={styles.title}>Быстрое добавление</Text>
           <TouchableOpacity
             onPress={openForm}
-            hitSlop={8}
-            style={styles.addChip}
+            hitSlop={10}
+            style={styles.addBtn}
             activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Новый шаблон"
           >
-            <Ionicons name="add" size={14} color={colors.gold} />
-            <Text style={styles.addChipText}>Шаблон</Text>
+            <Ionicons name="add" size={16} color={colors.textSecondary} />
           </TouchableOpacity>
         </View>
 
         {templates.length === 0 ? (
           <TouchableOpacity
-            style={styles.emptyCard}
+            style={styles.emptyPill}
             onPress={openForm}
             activeOpacity={0.7}
           >
-            <Ionicons name="flash-outline" size={22} color={colors.gold} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.emptyTitle}>Создать первый шаблон</Text>
-              <Text style={styles.emptyHint}>
-                «Кофе 5» — и добавлять в один тап
-              </Text>
-            </View>
+            <Ionicons name="flash-outline" size={16} color={colors.textMuted} />
+            <Text style={styles.emptyPillText}>Создать первый шаблон</Text>
             <Ionicons
               name="chevron-forward"
-              size={18}
+              size={14}
               color={colors.textMuted}
             />
           </TouchableOpacity>
@@ -195,6 +191,7 @@ export default function QuickTemplates({ onAdded }: Props) {
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
+            style={{ flexGrow: 0 }}
             contentContainerStyle={styles.scroll}
           >
             {templates.map((t) => {
@@ -204,38 +201,33 @@ export default function QuickTemplates({ onAdded }: Props) {
               return (
                 <TouchableOpacity
                   key={t.id}
-                  style={styles.card}
+                  style={styles.pill}
                   onPress={() => applyTemplate(t)}
                   onLongPress={() => setToDelete(t)}
                   delayLongPress={400}
                   activeOpacity={0.8}
                   disabled={adding}
                 >
-                  <View
-                    style={[
-                      styles.cardIcon,
-                      {
-                        backgroundColor: cat?.color ?? colors.surfaceLight,
-                      },
-                    ]}
-                  >
-                    <Text style={styles.cardEmoji}>
-                      {cat?.emoji || (isIncome ? "💰" : "💸")}
+                  <Text style={styles.pillEmoji}>
+                    {cat?.emoji || (isIncome ? "💰" : "💸")}
+                  </Text>
+                  <View style={styles.pillTextBlock}>
+                    <Text
+                      style={[
+                        styles.pillAmount,
+                        {
+                          color: isIncome ? colors.income : colors.expense,
+                        },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {isIncome ? "+" : "−"}
+                      {fmt(t.amount)}
+                    </Text>
+                    <Text style={styles.pillNote} numberOfLines={1}>
+                      {cat?.name ?? t.note ?? "—"}
                     </Text>
                   </View>
-                  <Text
-                    style={[
-                      styles.cardAmount,
-                      { color: isIncome ? colors.income : colors.expense },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {isIncome ? "+" : "−"}
-                    {fmt(t.amount)}
-                  </Text>
-                  <Text style={styles.cardNote} numberOfLines={1}>
-                    {cat?.name ?? t.note ?? "—"}
-                  </Text>
                 </TouchableOpacity>
               );
             })}
@@ -372,7 +364,7 @@ export default function QuickTemplates({ onAdded }: Props) {
 
 const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-    section: { marginBottom: 20 },
+    section: { marginBottom: 0 },
     header: {
       flexDirection: "row",
       alignItems: "center",
@@ -380,76 +372,63 @@ const makeStyles = (colors: ThemeColors) =>
       marginBottom: 10,
     },
     title: { ...typeStyles.h2, color: colors.textPrimary },
-    addChip: {
-      flexDirection: "row",
+    addBtn: {
+      width: 28,
+      height: 28,
+      borderRadius: 14,
       alignItems: "center",
-      gap: 3,
-      paddingHorizontal: 10,
-      paddingVertical: 4,
-      borderRadius: radius.pill,
+      justifyContent: "center",
+      backgroundColor: colors.surface,
       borderWidth: 1,
-      borderColor: colors.gold,
-    },
-    addChipText: {
-      ...typeStyles.caption,
-      color: colors.gold,
-      fontWeight: "700",
+      borderColor: colors.border,
     },
 
     scroll: { gap: 8, paddingRight: 16 },
 
-    card: {
-      width: 96,
-      paddingVertical: 12,
-      paddingHorizontal: 10,
-      borderRadius: radius.m,
-      backgroundColor: colors.surface,
-      alignItems: "center",
-      gap: 6,
-    },
-    cardIcon: {
-      width: 44,
-      height: 44,
-      borderRadius: 22,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    cardEmoji: { fontSize: 22 },
-    cardAmount: {
-      ...typeStyles.amount,
-      fontVariant: ["tabular-nums"],
-      fontWeight: "700",
-    },
-    cardNote: {
-      ...typeStyles.caption,
-      fontSize: 11,
-      color: colors.textMuted,
-      textAlign: "center",
-    },
-
-    emptyCard: {
+    pill: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 12,
-      paddingVertical: 14,
-      paddingHorizontal: 16,
+      gap: 8,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: radius.m,
+      backgroundColor: colors.surface,
+      minWidth: 110,
+    },
+    pillEmoji: { fontSize: 18 },
+    pillTextBlock: { gap: 1 },
+    pillAmount: {
+      ...typeStyles.amount,
+      fontSize: 14,
+      lineHeight: 18,
+      fontWeight: "700",
+      fontVariant: ["tabular-nums"],
+    },
+    pillNote: {
+      ...typeStyles.caption,
+      fontSize: 11,
+      lineHeight: 14,
+      color: colors.textMuted,
+    },
+
+    emptyPill: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      paddingVertical: 10,
+      paddingHorizontal: 14,
       borderRadius: radius.m,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
       borderStyle: "dashed",
     },
-    emptyTitle: {
-      ...typeStyles.body,
-      color: colors.textPrimary,
-      fontWeight: "600",
-    },
-    emptyHint: {
+    emptyPillText: {
       ...typeStyles.caption,
       color: colors.textMuted,
-      marginTop: 2,
+      flex: 1,
+      fontWeight: "600",
     },
-
     modalOverlay: {
       flex: 1,
       justifyContent: "flex-end",

@@ -51,15 +51,20 @@ export async function getMonthlyTotals(
 export async function getRecentTransactions(
   limit = 10,
   accountId?: number | null,
-) {
+): Promise<TransactionWithCategory[]> {
   const db = await getDb();
-  const where = accountId != null ? "WHERE account_id = ?" : "";
+  const where = accountId != null ? "WHERE t.account_id = ?" : "";
   const params = accountId != null ? [accountId, limit] : [limit];
-  return db.getAllAsync<Transaction>(
-    `SELECT id, amount, type, category_id AS categoryId,
-            account_id AS accountId, note, date
-     FROM transactions ${where}
-     ORDER BY date DESC, id DESC
+  return db.getAllAsync<TransactionWithCategory>(
+    `SELECT t.id, t.amount, t.type, t.category_id AS categoryId,
+            t.account_id AS accountId, t.note, t.date,
+            c.name  AS categoryName,
+            c.emoji AS categoryEmoji,
+            c.color AS categoryColor
+     FROM transactions t
+     LEFT JOIN categories c ON c.id = t.category_id
+     ${where}
+     ORDER BY t.date DESC, t.id DESC
      LIMIT ?`,
     params,
   );
