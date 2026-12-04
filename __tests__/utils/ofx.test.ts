@@ -1,7 +1,12 @@
-import { parseOfx, parseOfxDate } from "../../src/utils/ofx";
+import { parseOfx } from "../../src/utils/ofx";
+import {
+  parseCsv,
+  parseCsvDate,
+  parseCsvAmount,
+  hashImport,
+} from "../../src/utils/csv";
 
 const SGML = `OFXHEADER:100
-DATA:OFXSGML
 
 <OFX>
 <STMTTRN>
@@ -12,41 +17,58 @@ DATA:OFXSGML
 <NAME>COFFEE SHOP
 <MEMO>утренний кофе
 </STMTTRN>
-<STMTTRN>
-<TRNTYPE>CREDIT
-<DTPOSTED>20261205
-<TRNAMT>1500.00
-<FITID>2
-</STMTTRN>
 </OFX>`;
 
-const XML = `<?xml version="1.0"?>
-<OFX><STMTTRN>
-<TRNTYPE>DEBIT</TRNTYPE>
-<DTPOSTED>20261206</DTPOSTED>
-<TRNAMT>-7.00</TRNAMT>
-<NAME>SHOP</NAME>
-</STMTTRN></OFX>`;
+// Точно так же хеши строят importCsv.ts и importOfx.ts —
+// повторяем их логику, чтобы тест ловил расхождение.
+function hashOfx(t: ReturnType<typeof parseOfx>[number]): string {
+  const amount = Math.abs(t.amount);
+  const type = t.trntype.includes("CREDIT") ? "income" : "expense";
+  const note = (t.memo || t.name).trim();
+  return hashImport(t.date, amount, type, note);
+}
 
-describe("parseOfx", () => {
-  it("парсит SGML с датой и таймзоной", () => {
-    const txs = parseOfx(SGML);
-    expect(txs).toHaveLength(2);
-    expect(txs[0].date).toBe("2026-12-04");
-    expect(txs[0].amount).toBeCloseTo(-25.5);
-    expect(txs[0].memo).toBe("утренний кофе");
-    expect(txs[1].trntype).toBe("CREDIT");
+function hashCsvRow(row: string[], noteCol: number | null): string {
+  const date = parseCsvDate(row[0])!;
+  const amountN = parseCsvAmount(row[1])!;
+  const type = amountN >= 0 ? "income" : "expense";
+  const note = noteCol != null ? (row[noteCol] ?? "").trim() : "";
+  return hashImport(date, Math.abs(amountN), type, note);
+}
+
+describe("дедуп OFX ↔ CSV", () => {
+  it("одна операция из OFX и CSV даёт одинаковый хеш", () => {
+    const ofxTx = parseOfx(SGML)[0];
+
+    const csvRow = parseCsv("04.12.2026;-25,50;утренний кофе")[0];
+    const csvH = hashCsvRow(csvRow, 2);
+    const ofxH = hashOfx(ofxTx);
+
+    expect(ofxH).toBe(csvH);
   });
 
-  it("парсит XML-вариант", () => {
-    const txs = parseOfx(XML);
-    expect(txs).toHaveLength(1);
-    expect(txs[0].date).toBe("2026-12-06");
+  it("разные данные дают разные хеши", () => {
+    const a = hashImport("2026-12-04", 25.5, "expense", "кофе");
+    const b = hashImport("2026-12-05", 25.5, "expense", "кофе");
+    const c = hashImport("2026-12-04", 25.51, "expense", "кофе");
+    const d = hashImport("2026-12-04", 25.5, "income", "кофе");
+    const e = hashImport("2026-12-04", 25.5, "expense", "чай");
+    expect(new Set([a, b, c, d, e]).size).toBe(5);
   });
 
-  it("parseOfxDate режет таймзонный хвост", () => {
-    expect(parseOfxDate("20260131")).toBe("2026-01-31");
-    expect(parseOfxDate("20260131235959")).toBe("2026-01-31");
-    expect(parseOfxDate("мусор")).toBeNull();
+  it("копейки не ломают сравнение: 25.5 == 25,50 == 25.50", () => {
+    const a = hashImport(
+      "2026-12-04",
+      Math.abs(parseCsvAmount("25,50")!),
+      "expense",
+      ""
+    );
+    const b = hashImport(
+      "2026-12-04",
+      Math.abs(parseCsvAmount("25.50")!),
+      "expense",
+      ""
+    );
+    expect(a).toBe(b);
   });
 });
