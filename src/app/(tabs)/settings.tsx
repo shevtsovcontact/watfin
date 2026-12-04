@@ -23,16 +23,20 @@ import {
   type ThemeMode,
 } from "../../theme/theme";
 import { type as typeStyles } from "../../theme/fonts";
-import { exportBackup, importBackup, type BackupPayload } from "../../db/backup";
+import {
+  exportBackup,
+  importBackup,
+  type BackupPayload,
+} from "../../db/backup";
 import { getAppStats, type AppStats } from "../../db/stats";
 import { resetAllData } from "../../db/reset";
 import ConfirmDialog from "../../components/ConfirmDialog";
 import { useToast, humanError } from "../../components/Toast";
 
 const CURRENCY_NAMES: Record<string, string> = {
-  "Б": "Белорусский рубль",
+  Б: "Белорусский рубль",
   "₽": "Российский рубль",
-  "$": "Доллар США",
+  $: "Доллар США",
   "€": "Евро",
   "₸": "Тенге",
   "₴": "Гривна",
@@ -67,64 +71,66 @@ export default function SettingsScreen() {
   const [resetting, setResetting] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
 
-
   useFocusEffect(
     useCallback(() => {
       getAppStats()
         .then(setStats)
         .catch((e) => console.error("Ошибка статистики:", e));
-    }, []),
+    }, [])
   );
 
-const handleExport = async () => {
-  // 1. Защита от повторного вызова, если предыдущий шаринг ещё "висит"
-  if (isSharing) return;
+  const handleExport = async () => {
+    // 1. Защита от повторного вызова, если предыдущий шаринг ещё "висит"
+    if (isSharing) return;
 
-  try {
-    const payload = await exportBackup();
-    const json = JSON.stringify(payload, null, 2);
-    const stamp = new Date().toISOString().slice(0, 10);
-    const path = `${FileSystem.cacheDirectory}watfin-backup-${stamp}.json`;
-    await FileSystem.writeAsStringAsync(path, json, {
-      encoding: FileSystem.EncodingType.UTF8,
-    });
+    try {
+      const payload = await exportBackup();
+      const json = JSON.stringify(payload, null, 2);
+      const stamp = new Date().toISOString().slice(0, 10);
+      const path = `${FileSystem.cacheDirectory}watfin-backup-${stamp}.json`;
+      await FileSystem.writeAsStringAsync(path, json, {
+        encoding: FileSystem.EncodingType.UTF8,
+      });
 
-    if (await Sharing.isAvailableAsync()) {
-      setIsSharing(true); // Блокируем повторные вызовы
+      if (await Sharing.isAvailableAsync()) {
+        setIsSharing(true); // Блокируем повторные вызовы
 
-      // 2. Устанавливаем таймаут-предохранитель на случай, если промис "зависнет" (баг Android)
-      const timeoutPromise = new Promise((_, reject) =>
-        setTimeout(() => reject(new Error('Share timeout')), 30000) // 30 секунд
-      );
+        // 2. Устанавливаем таймаут-предохранитель на случай, если промис "зависнет" (баг Android)
+        const timeoutPromise = new Promise(
+          (_, reject) =>
+            setTimeout(() => reject(new Error("Share timeout")), 30000) // 30 секунд
+        );
 
-      try {
-        await Promise.race([
-          Sharing.shareAsync(path, {
-            mimeType: "application/json",
-            dialogTitle: "Сохранить бэкап watfin",
-          }),
-          timeoutPromise,
-        ]);
-        // Сюда попадаем, если шаринг завершился (успех или отмена) в течение 30 сек.
-        // API не различает успех и отмену, поэтому показываем нейтральное сообщение.
-        toast.show("Диалог экспорта закрыт", "info"); 
-      } catch (shareError) {
-        // Сюда попадаем, если сработал таймаут или произошла другая ошибка шаринга
-        console.warn("Sharing finished with error/timeout:", shareError);
-        toast.show("Не удалось завершить экспорт. Попробуйте ещё раз.", "error");
-      } finally {
-        setIsSharing(false); // В любом случае снимаем блокировку
+        try {
+          await Promise.race([
+            Sharing.shareAsync(path, {
+              mimeType: "application/json",
+              dialogTitle: "Сохранить бэкап watfin",
+            }),
+            timeoutPromise,
+          ]);
+          // Сюда попадаем, если шаринг завершился (успех или отмена) в течение 30 сек.
+          // API не различает успех и отмену, поэтому показываем нейтральное сообщение.
+          toast.show("Диалог экспорта закрыт", "info");
+        } catch (shareError) {
+          // Сюда попадаем, если сработал таймаут или произошла другая ошибка шаринга
+          console.warn("Sharing finished with error/timeout:", shareError);
+          toast.show(
+            "Не удалось завершить экспорт. Попробуйте ещё раз.",
+            "error"
+          );
+        } finally {
+          setIsSharing(false); // В любом случае снимаем блокировку
+        }
+      } else {
+        toast.show(`Файл сохранён: ${path}`, "info");
       }
-
-    } else {
-      toast.show(`Файл сохранён: ${path}`, "info");
+    } catch (e) {
+      console.error("Ошибка экспорта:", e);
+      toast.show(humanError(e, "Ошибка экспорта"), "error");
+      // Если ошибка произошла до вызова shareAsync, isSharing остаётся false
     }
-  } catch (e) {
-    console.error("Ошибка экспорта:", e);
-    toast.show(humanError(e, "Ошибка экспорта"), "error");
-    // Если ошибка произошла до вызова shareAsync, isSharing остаётся false
-  }
-};
+  };
 
   const handleImportPick = async () => {
     try {
@@ -158,7 +164,7 @@ const handleExport = async () => {
       setPendingImport(null);
       toast.show(
         `Импортировано: ${result.transactions} операций, ${result.categories} категорий`,
-        "success",
+        "success"
       );
     } catch (e) {
       console.error("Ошибка импорта:", e);
@@ -207,7 +213,7 @@ const handleExport = async () => {
     },
   ];
 
-    const dataRows = [
+  const dataRows = [
     {
       icon: "download-outline" as const,
       label: "Экспорт",
@@ -222,6 +228,11 @@ const handleExport = async () => {
       icon: "cloud-upload-outline" as const,
       label: "Импорт CSV",
       onPress: () => router.push("/settings/import-csv"),
+    },
+    {
+      icon: "cloud-download-outline" as const,
+      label: "Импорт OFX",
+      onPress: () => router.push("/settings/import-ofx"),
     },
   ];
 
@@ -281,11 +292,7 @@ const handleExport = async () => {
           <Text style={styles.rowValue} numberOfLines={1}>
             {currency} · {CURRENCY_NAMES[currency] ?? "—"}
           </Text>
-          <Ionicons
-            name="chevron-forward"
-            size={18}
-            color={colors.textMuted}
-          />
+          <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
         </TouchableOpacity>
       </View>
 
@@ -294,15 +301,14 @@ const handleExport = async () => {
         {managementRows.map((item, i) => (
           <TouchableOpacity
             key={item.label}
-            style={[styles.row, i < managementRows.length - 1 && styles.rowBorder]}
+            style={[
+              styles.row,
+              i < managementRows.length - 1 && styles.rowBorder,
+            ]}
             onPress={item.onPress}
             activeOpacity={0.6}
           >
-            <Ionicons
-              name={item.icon}
-              size={20}
-              color={colors.textSecondary}
-            />
+            <Ionicons name={item.icon} size={20} color={colors.textSecondary} />
             <Text style={styles.rowLabel}>{item.label}</Text>
             <Ionicons
               name="chevron-forward"
@@ -323,11 +329,7 @@ const handleExport = async () => {
             activeOpacity={0.6}
             disabled={importing && item.label === "Импорт JSON"}
           >
-            <Ionicons
-              name={item.icon}
-              size={20}
-              color={colors.textSecondary}
-            />
+            <Ionicons name={item.icon} size={20} color={colors.textSecondary} />
             <Text style={styles.rowLabel}>{item.label}</Text>
             <Ionicons
               name="chevron-forward"
@@ -338,9 +340,10 @@ const handleExport = async () => {
         ))}
       </View>
       <Text style={styles.hint}>
-  Экспорт создаёт JSON со всеми данными. Импорт JSON заменит текущие данные
-  содержимым файла. Импорт CSV добавляет операции из банковской выписки.
-</Text>
+        Экспорт создаёт JSON со всеми данными. Импорт JSON заменит текущие
+        данные содержимым файла. Импорт CSV добавляет операции из банковской
+        выписки.
+      </Text>
 
       <Text style={styles.sectionLabel}>О приложении</Text>
       <View style={styles.card}>
