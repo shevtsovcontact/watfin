@@ -26,6 +26,8 @@ import {
   type TransactionWithCategory,
 } from "../../db/transactions";
 import { getAccounts, getDefaultAccount } from "../../db/accounts";
+import { getBalanceSummary, getMonthTotalsConverted } from "../../db/balance"; // v11
+import { symbolFor } from "../../utils/currencies"; // v11
 
 type ScrollViewInstance = ComponentRef<typeof ScrollView>;
 
@@ -33,8 +35,10 @@ type Page = {
   key: string;
   accountId: number | null;
   label: string;
+  currency: string; // v11: код валюты, в которой показываются суммы страницы
   totals: { income: number; expense: number; balance: number };
   recent: TransactionWithCategory[];
+  incomplete: number; // v11: счетов без курса (только для сводной страницы)
 };
 
 const fmt = (n: number) =>
@@ -43,7 +47,7 @@ const fmt = (n: number) =>
 const RECENT_LIMIT = 7;
 
 export default function HomeScreen() {
-  const { colors, currency } = useTheme();
+  const { colors, currencyCode } = useTheme(); // v11: символ теперь из symbolFor()
   const router = useRouter();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { width: SCREEN_W } = useWindowDimensions();
@@ -64,43 +68,51 @@ export default function HomeScreen() {
       const now = new Date();
       const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 
-      const pageDefs =
-        accs.length > 1
-          ? [
-              {
-                key: "all",
-                accountId: null as number | null,
-                label: "Все счёта",
-              },
-              ...accs.map((a) => ({
-                key: `acc-${a.id}`,
-                accountId: a.id as number | null,
-                label: a.name,
-              })),
-            ]
-          : accs.map((a) => ({
-              key: `acc-${a.id}`,
-              accountId: a.id as number | null,
-              label: a.name,
-            }));
-
-      const built = await Promise.all(
-        pageDefs.map(async (def) => {
-          const base = await getMonthlyTotals(month, def.accountId);
-          const balance = await getAccountBalance(def.accountId);
+      // Страницы отдельных счетов — суммы в валюте самого счёта
+      const built: Page[] = await Promise.all(
+        accs.map(async (a) => {
+          const base = await getMonthlyTotals(month, a.id);
+          const balance = await getAccountBalance(a.id);
           return {
-            ...def,
+            key: `acc-${a.id}`,
+            accountId: a.id,
+            label: a.name,
+            currency: a.currency,
             totals: { ...base, balance },
-            recent: await getRecentTransactions(RECENT_LIMIT, def.accountId),
+            recent: await getRecentTransactions(RECENT_LIMIT, a.id),
+            incomplete: 0,
           };
         })
       );
+
+      // Сводная страница — всё в валюте отображения
+      if (accs.length > 1) {
+        const [summary, totals, recent] = await Promise.all([
+          getBalanceSummary(currencyCode),
+          getMonthTotalsConverted(month, currencyCode),
+          getRecentTransactions(RECENT_LIMIT, null),
+        ]);
+        built.unshift({
+          key: "all",
+          accountId: null,
+          label: "Все счёта",
+          currency: currencyCode,
+          totals: {
+            income: totals.income,
+            expense: totals.expense,
+            balance: summary.total,
+          },
+          recent,
+          incomplete: summary.incomplete,
+        });
+      }
+
       setPages(built);
       setPageIndex((prev) => Math.min(prev, Math.max(0, built.length - 1)));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [currencyCode]);
 
   useFocusEffect(
     useCallback(() => {
@@ -193,23 +205,44 @@ export default function HomeScreen() {
                       {showPager ? `Баланс · ${page.label}` : "Баланс"}
                     </Text>
                     <Text style={styles.balance}>
-                      {fmt(page.totals.balance)} {currency}
+                      {fmt(page.totals.balance)} {symbolFor(page.currency)}
                     </Text>
                     <View style={styles.balanceRow}>
                       <View style={styles.balanceCol}>
                         <Text style={styles.income}>
-                          +{fmt(page.totals.income)} {currency}
+                          +{fmt(page.totals.income)} {symbolFor(page.currency)}
                         </Text>
                         <Text style={styles.balanceSub}>доходы · месяц</Text>
                       </View>
                       <View style={styles.balanceCol}>
                         <Text style={styles.expense}>
-                          −{fmt(page.totals.expense)} {currency}
+                          −{fmt(page.totals.expense)} {symbolFor(page.currency)}
                         </Text>
                         <Text style={styles.balanceSub}>расходы · месяц</Text>
                       </View>
                     </View>
                   </View>
+
+                  {page.incomplete > 0 && (
+                    <TouchableOpacity
+                      style={styles.incompleteWrap}
+                      onPress={() => router.push("/settings")}
+                      activeOpacity={0.7}
+                      accessibilityRole="button"
+                      accessibilityLabel="Обновить курсы в настройках"
+                    >
+                      <Ionicons
+                        name="alert-circle-outline"
+                        size={16}
+                        color={colors.gold}
+                      />
+                      <Text style={styles.incompleteHint}>
+                        Нет курса для {page.incomplete}{" "}
+                        {page.incomplete === 1 ? "счёта" : "счетов"} — свод
+                        неполный. Обновить курсы
+                      </Text>
+                    </TouchableOpacity>
+                  )}
 
                   <View style={styles.sectionHeader}>
                     <Text style={styles.sectionTitle}>Последние операции</Text>
@@ -259,7 +292,8 @@ export default function HomeScreen() {
                       ]}
                     >
                       {isIncome ? "+" : "−"}
-                      {fmt(item.amount)} {currency}
+                      {fmt(item.amount)}{" "}
+                      {symbolFor(item.currency ?? page.currency)}
                     </Text>
                   </View>
                 );
@@ -340,6 +374,22 @@ const makeStyles = (colors: ThemeColors) =>
     balanceRow: { flexDirection: "row", gap: 24, marginTop: 12 },
     income: { ...type.amount, color: colors.income },
     expense: { ...type.amount, color: colors.expense },
+
+    incompleteWrap: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+      marginTop: -12,
+      marginBottom: 20,
+      paddingHorizontal: 12,
+    },
+    incompleteHint: {
+      ...type.caption,
+      color: colors.gold,
+      textAlign: "center",
+      flexShrink: 1,
+    },
 
     sectionHeader: {
       flexDirection: "row",

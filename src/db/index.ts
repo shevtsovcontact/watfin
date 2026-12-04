@@ -12,10 +12,10 @@ export function getDb(): Promise<SQLite.SQLiteDatabase> {
   return dbPromise;
 }
 
-async function initDb() {
-  const db = await SQLite.openDatabaseAsync("finance.db");
-
-  // 1) Колонки v11 — безусловно при каждом запуске, идемпотентно.
+// Гарантированное добавление колонок — безусловно при каждом запуске,
+// идемпотентно (есть колонка → ALTER бросит ошибку, молча пропускаем).
+// Страховка от «проглоченных» user_version: не зависит от версии вообще.
+async function ensureCurrencyColumns(db: SQLite.SQLiteDatabase) {
   const ensureCol = async (table: string, ddl: string) => {
     try {
       await db.execAsync(`ALTER TABLE ${table} ADD COLUMN ${ddl};`);
@@ -27,18 +27,15 @@ async function initDb() {
   await ensureCol("accounts", "currency TEXT NOT NULL DEFAULT 'BYN'");
   await ensureCol("transactions", "currency TEXT");
   await ensureCol("transfers", "to_amount REAL");
+}
 
-  // 2) Диагностика (временно, уберём после стабилизации)
-  const { user_version } = (await db.getFirstAsync<{ user_version: number }>(
-    "PRAGMA user_version"
-  )) ?? { user_version: 0 };
-  console.log("[db] user_version =", user_version);
+async function initDb() {
+  try {
+    const db = await SQLite.openDatabaseAsync("finance.db");
 
-  if (user_version < DB_VERSION) {
-    await migrate(db, user_version);
-  }
-
-  await db.execAsync(`
+    // 1) Схема — первой. На свежей базе создаёт все таблицы,
+    //    на живой — no-op (IF NOT EXISTS).
+    await db.execAsync(`
     PRAGMA journal_mode = WAL;
     CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT);
     CREATE TABLE IF NOT EXISTS categories (
@@ -60,7 +57,7 @@ async function initDb() {
       currency TEXT NOT NULL DEFAULT 'BYN',
       created_at TEXT DEFAULT (datetime('now'))
     );
-    CREATE TABLE IF NOT EXISTS transactions (
+        CREATE TABLE IF NOT EXISTS transactions (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       amount REAL NOT NULL,
       type TEXT NOT NULL CHECK (type IN ('income', 'expense')),
@@ -73,6 +70,7 @@ async function initDb() {
       import_hash TEXT,
       created_at TEXT DEFAULT (datetime('now'))
     );
+
     CREATE TABLE IF NOT EXISTS transfers (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       amount REAL NOT NULL CHECK (amount > 0),
@@ -116,53 +114,105 @@ async function initDb() {
       sort_order INTEGER NOT NULL DEFAULT 0,
       created_at TEXT DEFAULT (datetime('now'))
     );
-  `);
-  await seedDefaultCategories(db);
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_tx_import_hash
+      ON transactions(import_hash) WHERE import_hash IS NOT NULL;
 
-  // 3) Перенос данных v11 — один раз по маркеру (user_version уже 12, гейт не сработает)
-  const done = await db
-    .getFirstAsync<{
-      value: string;
-    }>("SELECT value FROM app_meta WHERE key = 'currency_migration_v11_done'")
-    .catch(() => null);
-  if (!done?.value) {
-    const meta = await db
+  `);
+    console.log("[db] шаг 1 (CREATE) — ок");
+    const tables = await db.getAllAsync<{ name: string }>(
+      "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"
+    );
+    console.log(
+      "[db] таблицы после CREATE:",
+      tables.map((t) => t.name).join(", ")
+    );
+
+    // 2) Колонки v11 — для баз, созданных старой схемой (на свежей уже есть).
+    await ensureCurrencyColumns(db);
+    console.log("[db] шаг 2 (ensureCol) — ок");
+
+    // 3) Версионные миграции — теперь таблицы гарантированно существуют.
+    const { user_version } = (await db.getFirstAsync<{ user_version: number }>(
+      "PRAGMA user_version"
+    )) ?? { user_version: 0 };
+    console.log("[db] шаг 3: user_version =", user_version);
+
+    if (user_version === 0) {
+      // Свежая база: схема уже создана CREATE-блоком выше, миграции не нужны.
+      // Фиксируем версию, чтобы migrate больше не запускался с нуля.
+      await db.execAsync(`PRAGMA user_version = ${DB_VERSION}`);
+    } else if (user_version < DB_VERSION) {
+      try {
+        await migrate(db, user_version);
+      } catch (e) {
+        console.error(
+          "[db] migrate упал на версии",
+          user_version,
+          (e as Error)?.stack ?? e
+        );
+        throw e;
+      }
+    }
+
+    if (user_version < DB_VERSION) {
+      await migrate(db, user_version);
+    }
+    console.log("[db] шаг 3 (migrate) — ок");
+
+    await db.getFirstAsync("SELECT COUNT(*) AS n FROM transactions");
+    console.log("[db] шаг 3.5: таблица transactions доступна");
+
+    await seedDefaultCategories(db);
+    console.log("[db] шаг 4 (категории) — ок");
+
+    // 4) Перенос данных v11 — по маркеру, без изменений.
+    const done = await db
       .getFirstAsync<{
-        value: string | null;
-      }>("SELECT value FROM app_meta WHERE key = 'currency'")
+        value: string;
+      }>("SELECT value FROM app_meta WHERE key = 'currency_migration_v11_done'")
       .catch(() => null);
-    const SYMBOL_TO_CODE: Record<string, string> = {
-      Б: "BYN",
-      "₽": "RUB",
-      $: "USD",
-      "€": "EUR",
-      "₸": "KZT",
-      "₴": "UAH",
-      "£": "GBP",
-      "¥": "JPY",
-    };
-    const code = (meta?.value && SYMBOL_TO_CODE[meta.value.trim()]) || "BYN";
-    await db.runAsync("UPDATE accounts SET currency = ?", [code]);
-    await db.runAsync(
-      `UPDATE transactions
+    if (!done?.value) {
+      const meta = await db
+        .getFirstAsync<{
+          value: string | null;
+        }>("SELECT value FROM app_meta WHERE key = 'currency'")
+        .catch(() => null);
+      const SYMBOL_TO_CODE: Record<string, string> = {
+        Б: "BYN",
+        "₽": "RUB",
+        $: "USD",
+        "€": "EUR",
+        "₸": "KZT",
+        "₴": "UAH",
+        "£": "GBP",
+        "¥": "JPY",
+      };
+      const code = (meta?.value && SYMBOL_TO_CODE[meta.value.trim()]) || "BYN";
+      await db.runAsync("UPDATE accounts SET currency = ?", [code]);
+      await db.runAsync(
+        `UPDATE transactions
        SET currency = COALESCE(
          (SELECT currency FROM accounts WHERE accounts.id = transactions.account_id),
          ?)`,
-      [code]
-    );
-    await db.runAsync(
-      `INSERT INTO app_meta (key, value) VALUES ('display_currency', ?)
+        [code]
+      );
+      await db.runAsync(
+        `INSERT INTO app_meta (key, value) VALUES ('display_currency', ?)
        ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-      [code]
-    );
-    await db.runAsync(
-      `INSERT INTO app_meta (key, value) VALUES ('currency_migration_v11_done', '1')
+        [code]
+      );
+      await db.runAsync(
+        `INSERT INTO app_meta (key, value) VALUES ('currency_migration_v11_done', '1')
        ON CONFLICT(key) DO UPDATE SET value = excluded.value`
-    );
-    console.log(`[db] перенос валют выполнен, база -> ${code}`);
-  }
+      );
+      console.log(`[db] перенос валют выполнен, база -> ${code}`);
+    }
 
-  return db;
+    return db;
+  } catch (e) {
+    console.error("[db] initDb упал:", e);
+    throw e;
+  }
 }
 
 // Пошаговые миграции: от старой user_version до DB_VERSION.
