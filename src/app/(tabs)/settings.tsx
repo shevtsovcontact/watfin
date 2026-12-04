@@ -1,6 +1,12 @@
-import { useMemo, useState } from "react";
-import { useRouter } from "expo-router";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useMemo, useState, useCallback } from "react";
+import { useRouter, useFocusEffect } from "expo-router";
+import {
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import CategorySettings from "../../components/settings/CategorySettings";
 import TagSettings from "../../components/settings/TagSettings";
@@ -21,6 +27,9 @@ import {
   type BackupPayload,
 } from "../../db/backup";
 import { useToast, humanError } from "../../components/Toast";
+import Constants from "expo-constants";
+import { resetAllData } from "../../db/reset";
+import { getAppStats, type AppStats } from "../../db/stats";
 
 type SettingsTab = "categories" | "tags" | "general";
 
@@ -35,7 +44,22 @@ export default function SettingsScreen() {
     payload: BackupPayload;
     fileName: string;
   } | null>(null);
+
   const [importing, setImporting] = useState(false);
+  const [stats, setStats] = useState<AppStats | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [resetting, setResetting] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (activeTab !== "general") return;
+      getAppStats()
+        .then(setStats)
+        .catch((e) => {
+          console.error("Ошибка статистики:", e);
+        });
+    }, [activeTab]),
+  );
 
   const handleExport = async () => {
     try {
@@ -109,6 +133,23 @@ export default function SettingsScreen() {
     }
   };
 
+  const doReset = async () => {
+    if (resetting) return;
+    setResetting(true);
+    try {
+      await resetAllData();
+      setConfirmReset(false);
+      const next = await getAppStats();
+      setStats(next);
+      toast.show("Данные сброшены", "success");
+    } catch (e) {
+      console.error("Ошибка сброса:", e);
+      toast.show(humanError(e, "Не удалось сбросить"), "error");
+    } finally {
+      setResetting(false);
+    }
+  };
+
   return (
     <View style={styles.container}>
       <Text style={styles.title}>Настройки</Text>
@@ -156,7 +197,11 @@ export default function SettingsScreen() {
       {activeTab === "categories" && <CategorySettings />}
       {activeTab === "tags" && <TagSettings />}
       {activeTab === "general" && (
-        <View style={styles.general}>
+        <ScrollView
+          style={styles.generalScroll}
+          contentContainerStyle={styles.general}
+          keyboardShouldPersistTaps="handled"
+        >
           <Text style={styles.sectionLabel}>Тема</Text>
 
           <View style={styles.themeSegment}>
@@ -256,7 +301,53 @@ export default function SettingsScreen() {
             Экспорт создаёт JSON со всеми категориями и операциями. Импорт
             заменит текущие данные содержимым файла.
           </Text>
-        </View>
+          <Text style={styles.sectionLabel}>О приложении</Text>
+          <View style={styles.row}>
+            <View style={styles.rowLeft}>
+              <Ionicons
+                name="information-circle-outline"
+                size={20}
+                color={colors.textSecondary}
+              />
+              <Text style={styles.rowLabel}>Версия</Text>
+            </View>
+            <Text style={styles.rowValue}>
+              {Constants.expoConfig?.version ?? "—"}
+            </Text>
+          </View>
+
+          {stats && (
+            <View style={styles.row}>
+              <View style={styles.rowLeft}>
+                <Ionicons
+                  name="server-outline"
+                  size={20}
+                  color={colors.textSecondary}
+                />
+                <Text style={styles.rowLabel}>Статистика</Text>
+              </View>
+              <Text style={styles.rowValue} numberOfLines={2}>
+                {stats.transactions} операций · {stats.categories} категорий
+                {"\n"}
+                {(stats.dbBytes / 1024).toFixed(0)} КБ в БД
+              </Text>
+            </View>
+          )}
+
+          <TouchableOpacity
+            style={styles.dangerRow}
+            onPress={() => setConfirmReset(true)}
+            disabled={resetting}
+            activeOpacity={0.7}
+          >
+            <View style={styles.rowLeft}>
+              <Ionicons name="trash-outline" size={20} color={colors.expense} />
+              <Text style={[styles.rowLabel, { color: colors.expense }]}>
+                Сбросить все данные
+              </Text>
+            </View>
+          </TouchableOpacity>
+        </ScrollView>
       )}
       <ConfirmDialog
         visible={pendingImport !== null}
@@ -266,6 +357,15 @@ export default function SettingsScreen() {
         destructive
         onConfirm={confirmImport}
         onCancel={() => setPendingImport(null)}
+      />
+      <ConfirmDialog
+        visible={confirmReset}
+        title="Сбросить все данные?"
+        message="Все операции, бюджеты, регулярные правила, шаблоны и пользовательские категории будут удалены. Тема и валюта сохранятся. Отменить это действие будет нельзя."
+        confirmText="Сбросить"
+        destructive
+        onConfirm={doReset}
+        onCancel={() => setConfirmReset(false)}
       />
     </View>
   );
@@ -333,8 +433,8 @@ const makeStyles = (colors: ThemeColors) =>
       fontWeight: "600",
     },
     tabTextActive: { color: colors.onAccent },
-
-    general: { paddingHorizontal: 16 },
+    generalScroll: { flex: 1 },
+    general: { paddingHorizontal: 16, paddingBottom: 96 },
     row: {
       flexDirection: "row",
       alignItems: "center",
@@ -427,4 +527,25 @@ const makeStyles = (colors: ThemeColors) =>
       fontWeight: "600",
     },
     currencyTextActive: { color: colors.onAccent, fontWeight: "700" },
+    rowValue: {
+      ...typeStyles.caption,
+      color: colors.textMuted,
+      textAlign: "right",
+      flexShrink: 1,
+      marginLeft: 12,
+      fontVariant: ["tabular-nums"],
+    },
+    dangerRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      backgroundColor: colors.surface,
+      borderRadius: radius.l,
+      paddingVertical: 14,
+      paddingHorizontal: 16,
+      marginBottom: 8,
+      marginTop: 8,
+      borderWidth: 1,
+      borderColor: colors.expense,
+    },
   });
