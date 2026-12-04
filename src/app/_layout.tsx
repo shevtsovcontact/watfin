@@ -16,15 +16,19 @@ import * as SplashScreen from "expo-splash-screen";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColorScheme } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+
 import {
   ThemeContext,
   colors,
   lightColors,
   DEFAULT_CURRENCY,
+  DEFAULT_CURRENCY_CODE,
   type ThemeMode,
   type ResolvedMode,
 } from "../theme/theme";
+import { codeForSymbol, symbolFor } from "../utils/currencies";
 import { getSetting, setSetting } from "../db/settings";
+import { refreshRatesIfStale } from "../db/rates";
 import { ToastProvider } from "../components/Toast";
 import { processRecurringRules } from "../db/recurring";
 import Onboarding from "../components/Onboarding";
@@ -47,6 +51,9 @@ export default function RootLayout() {
   const systemScheme = useColorScheme();
   const [mode, setModeState] = useState<ThemeMode>("system");
   const [currency, setCurrencyState] = useState<string>(DEFAULT_CURRENCY);
+  const [currencyCode, setCurrencyCodeState] = useState<string>(
+    DEFAULT_CURRENCY_CODE
+  );
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
 
@@ -64,13 +71,27 @@ export default function RootLayout() {
   }, [settingsLoaded]);
 
   useEffect(() => {
+    if (!settingsLoaded) return;
+    refreshRatesIfStale().catch(() => {
+      // нет сети — молча, кнопка в настройках остаётся ручным резервом
+    });
+  }, [settingsLoaded]);
+
+  useEffect(() => {
     Promise.all([
       getSetting("theme_mode"),
       getSetting("currency"),
+      getSetting("display_currency"),
       getSetting("onboarded_v1"),
-    ]).then(([tm, cur, onb]) => {
+    ]).then(([tm, cur, dc, onb]) => {
       if (tm === "light" || tm === "dark" || tm === "system") setModeState(tm);
       if (cur) setCurrencyState(cur);
+      // display_currency — новый ключ с кодом; если нет — переносим старый символ
+      if (dc) setCurrencyCodeState(dc);
+      else if (cur) {
+        const c = codeForSymbol(cur);
+        if (c) setCurrencyCodeState(c);
+      }
       if (onb !== "1") setNeedsOnboarding(true);
       setSettingsLoaded(true);
     });
@@ -89,6 +110,14 @@ export default function RootLayout() {
     setSetting("currency", c);
   }, []);
 
+  const setCurrencyCode = useCallback((c: string) => {
+    setCurrencyCodeState(c);
+    const sym = symbolFor(c);
+    setCurrencyState(sym); // символ в памяти — экраны обновятся сразу
+    setSetting("display_currency", c);
+    setSetting("currency", sym);
+  }, []);
+
   const finishOnboarding = useCallback(async () => {
     setNeedsOnboarding(false);
     await setSetting("onboarded_v1", "1");
@@ -102,8 +131,18 @@ export default function RootLayout() {
       setMode,
       currency,
       setCurrency,
+      currencyCode,
+      setCurrencyCode,
     }),
-    [mode, resolvedMode, setMode, currency, setCurrency],
+    [
+      mode,
+      resolvedMode,
+      setMode,
+      currency,
+      setCurrency,
+      currencyCode,
+      setCurrencyCode,
+    ]
   );
 
   useEffect(() => {
@@ -118,31 +157,40 @@ export default function RootLayout() {
         <ToastProvider>
           <StatusBar style={resolvedMode === "dark" ? "light" : "dark"} />
           <BiometricGate>
-          <Stack
-            screenOptions={{
-              headerShown: false,
-              contentStyle: {
-                backgroundColor: themeValue.colors.background,
-                paddingTop: insets.top + 16,
-              },
-              headerTintColor: themeValue.colors.textPrimary,
-              headerShadowVisible: false,
-            }}
-          >
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen
-              name="edit/[id]"
-              options={{ presentation: "modal", headerShown: false }}
-            />
-            <Stack.Screen name="recurring" options={{ headerShown: false }} />
-            <Stack.Screen
-              name="transfer"
-              options={{ presentation: "modal", headerShown: false }}
-            />
-            <Stack.Screen name="settings/categories" options={{ headerShown: false }} />
-          <Stack.Screen name="settings/accounts" options={{ headerShown: false }} />
-          <Stack.Screen name="settings/tags" options={{ headerShown: false }} />
-          </Stack>
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                contentStyle: {
+                  backgroundColor: themeValue.colors.background,
+                  paddingTop: insets.top + 16,
+                },
+                headerTintColor: themeValue.colors.textPrimary,
+                headerShadowVisible: false,
+              }}
+            >
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen
+                name="edit/[id]"
+                options={{ presentation: "modal", headerShown: false }}
+              />
+              <Stack.Screen name="recurring" options={{ headerShown: false }} />
+              <Stack.Screen
+                name="transfer"
+                options={{ presentation: "modal", headerShown: false }}
+              />
+              <Stack.Screen
+                name="settings/categories"
+                options={{ headerShown: false }}
+              />
+              <Stack.Screen
+                name="settings/accounts"
+                options={{ headerShown: false }}
+              />
+              <Stack.Screen
+                name="settings/tags"
+                options={{ headerShown: false }}
+              />
+            </Stack>
           </BiometricGate>
           {needsOnboarding && <Onboarding onDone={finishOnboarding} />}
         </ToastProvider>

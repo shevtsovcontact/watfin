@@ -45,18 +45,21 @@ export const lightColors: ThemeColors = {
 export const spacing = { xs: 4, s: 8, m: 16, l: 24, xl: 32 } as const;
 export const radius = { s: 8, m: 14, l: 22, pill: 999 } as const;
 export const DEFAULT_CURRENCY = "Б";
+export const DEFAULT_CURRENCY_CODE = "BYN";
 export const CURRENCY_OPTIONS = ["Б", "₽", "$", "€", "₸", "₴", "£", "¥"];
 
 export type ThemeMode = "dark" | "light" | "system";
 export type ResolvedMode = "dark" | "light";
 
 export const ThemeContext = createContext<{
-  mode: ThemeMode; // что выбрал пользователь
-  resolvedMode: ResolvedMode; // что фактически применилось
+  mode: ThemeMode;
+  resolvedMode: ResolvedMode;
   colors: ThemeColors;
   setMode: (m: ThemeMode) => void;
-  currency: string;
+  currency: string; // символ для отображения (легаси-поле, работает как раньше)
   setCurrency: (c: string) => void;
+  currencyCode: string; // v11: код ISO (BYN, USD...) — для конвертаций
+  setCurrencyCode: (c: string) => void;
 }>({
   mode: "system",
   resolvedMode: "dark",
@@ -64,6 +67,8 @@ export const ThemeContext = createContext<{
   setMode: () => {},
   currency: DEFAULT_CURRENCY,
   setCurrency: () => {},
+  currencyCode: DEFAULT_CURRENCY_CODE,
+  setCurrencyCode: () => {},
 });
 
 export const useTheme = () => useContext(ThemeContext);

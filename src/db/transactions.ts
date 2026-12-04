@@ -14,6 +14,7 @@ export interface Transaction {
   note: string | null;
   date: string;
   receiptUri?: string | null;
+  currency?: string | null; // v11
 }
 
 export async function addTransaction(tx: Omit<Transaction, "id">) {

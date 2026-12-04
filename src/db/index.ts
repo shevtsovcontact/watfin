@@ -3,7 +3,7 @@ import { seedDefaultCategories } from "./categories";
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
-export const DB_VERSION = 10;
+export const DB_VERSION = 12;
 
 export function getDb(): Promise<SQLite.SQLiteDatabase> {
   if (!dbPromise) {
@@ -15,9 +15,24 @@ export function getDb(): Promise<SQLite.SQLiteDatabase> {
 async function initDb() {
   const db = await SQLite.openDatabaseAsync("finance.db");
 
+  // 1) Колонки v11 — безусловно при каждом запуске, идемпотентно.
+  const ensureCol = async (table: string, ddl: string) => {
+    try {
+      await db.execAsync(`ALTER TABLE ${table} ADD COLUMN ${ddl};`);
+      console.log(`[db] добавлена колонка: ${table} ${ddl}`);
+    } catch {
+      // колонка уже существует — нормальный путь
+    }
+  };
+  await ensureCol("accounts", "currency TEXT NOT NULL DEFAULT 'BYN'");
+  await ensureCol("transactions", "currency TEXT");
+  await ensureCol("transfers", "to_amount REAL");
+
+  // 2) Диагностика (временно, уберём после стабилизации)
   const { user_version } = (await db.getFirstAsync<{ user_version: number }>(
-    "PRAGMA user_version",
+    "PRAGMA user_version"
   )) ?? { user_version: 0 };
+  console.log("[db] user_version =", user_version);
 
   if (user_version < DB_VERSION) {
     await migrate(db, user_version);
@@ -42,6 +57,7 @@ async function initDb() {
       color TEXT,
       initial_balance REAL NOT NULL DEFAULT 0,
       is_default INTEGER NOT NULL DEFAULT 0,
+      currency TEXT NOT NULL DEFAULT 'BYN',
       created_at TEXT DEFAULT (datetime('now'))
     );
     CREATE TABLE IF NOT EXISTS transactions (
@@ -52,6 +68,9 @@ async function initDb() {
       account_id INTEGER REFERENCES accounts(id),
       note TEXT,
       date TEXT NOT NULL,
+      currency TEXT,
+      receipt_uri TEXT,
+      import_hash TEXT,
       created_at TEXT DEFAULT (datetime('now'))
     );
     CREATE TABLE IF NOT EXISTS transfers (
@@ -59,6 +78,7 @@ async function initDb() {
       amount REAL NOT NULL CHECK (amount > 0),
       from_account_id INTEGER NOT NULL REFERENCES accounts(id),
       to_account_id INTEGER NOT NULL REFERENCES accounts(id),
+      to_amount REAL,
       note TEXT,
       date TEXT NOT NULL,
       created_at TEXT DEFAULT (datetime('now')),
@@ -97,7 +117,51 @@ async function initDb() {
       created_at TEXT DEFAULT (datetime('now'))
     );
   `);
-  await seedDefaultCategories(db); // передаём уже открытую базу
+  await seedDefaultCategories(db);
+
+  // 3) Перенос данных v11 — один раз по маркеру (user_version уже 12, гейт не сработает)
+  const done = await db
+    .getFirstAsync<{
+      value: string;
+    }>("SELECT value FROM app_meta WHERE key = 'currency_migration_v11_done'")
+    .catch(() => null);
+  if (!done?.value) {
+    const meta = await db
+      .getFirstAsync<{
+        value: string | null;
+      }>("SELECT value FROM app_meta WHERE key = 'currency'")
+      .catch(() => null);
+    const SYMBOL_TO_CODE: Record<string, string> = {
+      Б: "BYN",
+      "₽": "RUB",
+      $: "USD",
+      "€": "EUR",
+      "₸": "KZT",
+      "₴": "UAH",
+      "£": "GBP",
+      "¥": "JPY",
+    };
+    const code = (meta?.value && SYMBOL_TO_CODE[meta.value.trim()]) || "BYN";
+    await db.runAsync("UPDATE accounts SET currency = ?", [code]);
+    await db.runAsync(
+      `UPDATE transactions
+       SET currency = COALESCE(
+         (SELECT currency FROM accounts WHERE accounts.id = transactions.account_id),
+         ?)`,
+      [code]
+    );
+    await db.runAsync(
+      `INSERT INTO app_meta (key, value) VALUES ('display_currency', ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+      [code]
+    );
+    await db.runAsync(
+      `INSERT INTO app_meta (key, value) VALUES ('currency_migration_v11_done', '1')
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value`
+    );
+    console.log(`[db] перенос валют выполнен, база -> ${code}`);
+  }
+
   return db;
 }
 
@@ -107,7 +171,7 @@ async function migrate(db: SQLite.SQLiteDatabase, fromVersion: number) {
   if (fromVersion < 2) {
     // v1 → v2: старое поведение — пересоздание таблиц
     await db.execAsync(
-      "DROP TABLE IF EXISTS transactions; DROP TABLE IF EXISTS categories;",
+      "DROP TABLE IF EXISTS transactions; DROP TABLE IF EXISTS categories;"
     );
   }
   if (fromVersion < 3) {
@@ -171,12 +235,12 @@ async function migrate(db: SQLite.SQLiteDatabase, fromVersion: number) {
 
     // Заводим дефолтный счёт, если его нет
     const existing = await db.getFirstAsync<{ id: number }>(
-      "SELECT id FROM accounts WHERE is_default = 1 LIMIT 1",
+      "SELECT id FROM accounts WHERE is_default = 1 LIMIT 1"
     );
     let defaultId = existing?.id;
     if (!defaultId) {
       const r = await db.runAsync(
-        "INSERT INTO accounts (name, icon, color, initial_balance, is_default) VALUES ('Основной', 'wallet', '#D39F3B', 0, 1)",
+        "INSERT INTO accounts (name, icon, color, initial_balance, is_default) VALUES ('Основной', 'wallet', '#D39F3B', 0, 1)"
       );
       defaultId = r.lastInsertRowId;
     }
@@ -184,10 +248,10 @@ async function migrate(db: SQLite.SQLiteDatabase, fromVersion: number) {
     const addColumnIfMissing = async (
       table: string,
       column: string,
-      ddl: string,
+      ddl: string
     ) => {
       const cols = await db.getAllAsync<{ name: string }>(
-        `PRAGMA table_info(${table})`,
+        `PRAGMA table_info(${table})`
       );
       if (cols.length === 0) return false; // таблицы нет — создастся в CREATE-блоке
       if (cols.some((c) => c.name === column)) return false;
@@ -198,24 +262,24 @@ async function migrate(db: SQLite.SQLiteDatabase, fromVersion: number) {
     const txAdded = await addColumnIfMissing(
       "transactions",
       "account_id",
-      "ALTER TABLE transactions ADD COLUMN account_id INTEGER REFERENCES accounts(id)",
+      "ALTER TABLE transactions ADD COLUMN account_id INTEGER REFERENCES accounts(id)"
     );
     if (txAdded) {
       await db.runAsync(
         "UPDATE transactions SET account_id = ? WHERE account_id IS NULL",
-        [defaultId],
+        [defaultId]
       );
     }
 
     await addColumnIfMissing(
       "recurring_rules",
       "account_id",
-      "ALTER TABLE recurring_rules ADD COLUMN account_id INTEGER REFERENCES accounts(id)",
+      "ALTER TABLE recurring_rules ADD COLUMN account_id INTEGER REFERENCES accounts(id)"
     );
     await addColumnIfMissing(
       "templates",
       "account_id",
-      "ALTER TABLE templates ADD COLUMN account_id INTEGER REFERENCES accounts(id)",
+      "ALTER TABLE templates ADD COLUMN account_id INTEGER REFERENCES accounts(id)"
     );
   }
   if (fromVersion < 7) {
@@ -235,21 +299,71 @@ async function migrate(db: SQLite.SQLiteDatabase, fromVersion: number) {
   }
 
   if (fromVersion < 9) {
-     const cols = await db.getAllAsync<{ name: string }>(
-       "PRAGMA table_info(transactions)",
-     );
-     if (!cols.some((c) => c.name === "receipt_uri")) {
-       await db.execAsync("ALTER TABLE transactions ADD COLUMN receipt_uri TEXT");
-     }
-   }
+    const cols = await db.getAllAsync<{ name: string }>(
+      "PRAGMA table_info(transactions)"
+    );
+    if (!cols.some((c) => c.name === "receipt_uri")) {
+      await db.execAsync(
+        "ALTER TABLE transactions ADD COLUMN receipt_uri TEXT"
+      );
+    }
+  }
 
-   if (fromVersion < 10) {
-  await db.execAsync("ALTER TABLE transactions ADD COLUMN import_hash TEXT");
-  await db.execAsync(
-    "CREATE UNIQUE INDEX IF NOT EXISTS idx_tx_import_hash " +
-    "ON transactions(import_hash) WHERE import_hash IS NOT NULL"
-  );
-}
+  if (fromVersion < 10) {
+    await db.execAsync("ALTER TABLE transactions ADD COLUMN import_hash TEXT");
+    await db.execAsync(
+      "CREATE UNIQUE INDEX IF NOT EXISTS idx_tx_import_hash " +
+        "ON transactions(import_hash) WHERE import_hash IS NOT NULL"
+    );
+  }
+
+  if (fromVersion < 12) {
+    // v10 → v11: мультивалютность.
+    // Хелпер нужен потому, что на свежей установке таблиц ещё нет —
+    // колонки прийдут из CREATE TABLE, а на живой базе отработает ALTER.
+    const addCol = async (table: string, ddl: string) => {
+      try {
+        await db.execAsync(`ALTER TABLE ${table} ADD COLUMN ${ddl};`);
+      } catch (e) {
+        // колонка уже существует или таблицы нет — нормальный путь
+        console.warn(`[migrate] addCol пропущен: ${table}.${ddl}`, e);
+      }
+    };
+
+    await addCol("accounts", "currency TEXT NOT NULL DEFAULT 'BYN'");
+    await addCol("transactions", "currency TEXT");
+    await addCol("transfers", "to_amount REAL");
+
+    // Переносим старую глобальную валюту (хранится символом, "Б"/"₽"/...) в коды ISO.
+    const meta = await db.getFirstAsync<{ value: string | null }>(
+      "SELECT value FROM app_meta WHERE key = 'currency'"
+    );
+    const SYMBOL_TO_CODE: Record<string, string> = {
+      Б: "BYN",
+      "₽": "RUB",
+      $: "USD",
+      "€": "EUR",
+      "₸": "KZT",
+      "₴": "UAH",
+      "£": "GBP",
+      "¥": "JPY",
+    };
+    const code = (meta?.value && SYMBOL_TO_CODE[meta.value.trim()]) || "BYN";
+
+    await db.runAsync("UPDATE accounts SET currency = ?", [code]);
+    await db.runAsync(
+      `UPDATE transactions
+       SET currency = COALESCE(
+         (SELECT currency FROM accounts WHERE accounts.id = transactions.account_id),
+         ?)`,
+      [code]
+    );
+    await db.runAsync(
+      `INSERT INTO app_meta (key, value) VALUES ('display_currency', ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+      [code]
+    );
+  }
 
   await db.execAsync(`PRAGMA user_version = ${DB_VERSION}`);
 }

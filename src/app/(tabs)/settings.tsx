@@ -14,11 +14,12 @@ import Constants from "expo-constants";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import * as DocumentPicker from "expo-document-picker";
+import { CURRENCIES } from "../../utils/currencies";
+import { getRates, refreshRates, type RatesInfo } from "../../db/rates";
 
 import {
   radius,
   useTheme,
-  CURRENCY_OPTIONS,
   type ThemeColors,
   type ThemeMode,
 } from "../../theme/theme";
@@ -33,17 +34,6 @@ import { resetAllData } from "../../db/reset";
 import ConfirmDialog from "../../components/ConfirmDialog";
 import { useToast, humanError } from "../../components/Toast";
 
-const CURRENCY_NAMES: Record<string, string> = {
-  Б: "Белорусский рубль",
-  "₽": "Российский рубль",
-  $: "Доллар США",
-  "€": "Евро",
-  "₸": "Тенге",
-  "₴": "Гривна",
-  "£": "Фунт стерлингов",
-  "¥": "Иена",
-};
-
 const THEME_OPTIONS: {
   value: ThemeMode;
   label: string;
@@ -55,7 +45,15 @@ const THEME_OPTIONS: {
 ];
 
 export default function SettingsScreen() {
-  const { colors, mode, setMode, currency, setCurrency } = useTheme();
+  const {
+    colors,
+    mode,
+    setMode,
+    currency,
+    setCurrency,
+    currencyCode,
+    setCurrencyCode,
+  } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const toast = useToast();
   const router = useRouter();
@@ -70,14 +68,40 @@ export default function SettingsScreen() {
   const [confirmReset, setConfirmReset] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
+  const [rates, setRates] = useState<RatesInfo>(null);
+  const [refreshingRates, setRefreshingRates] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
       getAppStats()
         .then(setStats)
         .catch((e) => console.error("Ошибка статистики:", e));
+      getRates()
+        .then(setRates)
+        .catch(() => {});
     }, [])
   );
+
+  const handleRefreshRates = async () => {
+    setRefreshingRates(true);
+    try {
+      const r = await refreshRates();
+      if (r) {
+        setRates(r);
+        toast.show(`Курсы обновлены: ${r.date}`, "success");
+      } else {
+        toast.show(
+          humanError(
+            new Error("offline"),
+            "Не удалось получить курсы. Проверь сеть"
+          ),
+          "error"
+        );
+      }
+    } finally {
+      setRefreshingRates(false);
+    }
+  };
 
   const handleExport = async () => {
     // 1. Защита от повторного вызова, если предыдущий шаринг ещё "висит"
@@ -290,9 +314,38 @@ export default function SettingsScreen() {
           />
           <Text style={styles.rowLabel}>Валюта</Text>
           <Text style={styles.rowValue} numberOfLines={1}>
-            {currency} · {CURRENCY_NAMES[currency] ?? "—"}
+            {(() => {
+              const curMeta = CURRENCIES.find((c) => c.code === currencyCode);
+              return `${curMeta?.symbol ?? currency} · ${curMeta?.label ?? "—"}`;
+            })()}
           </Text>
           <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.card}>
+        <TouchableOpacity
+          style={styles.row}
+          onPress={handleRefreshRates}
+          disabled={refreshingRates}
+          activeOpacity={0.6}
+        >
+          <Ionicons
+            name="trending-up-outline"
+            size={20}
+            color={colors.textSecondary}
+          />
+          <Text style={styles.rowLabel}>
+            {refreshingRates ? "Обновляю…" : "Обновить курсы"}
+          </Text>
+          <Text style={styles.rowValue} numberOfLines={1}>
+            {rates ? `от ${rates.date}` : "не загружались"}
+          </Text>
+          <Ionicons
+            name="refresh-outline"
+            size={18}
+            color={refreshingRates ? colors.textMuted : colors.gold}
+          />
         </TouchableOpacity>
       </View>
 
@@ -395,29 +448,29 @@ export default function SettingsScreen() {
           <View style={styles.sheet}>
             <View style={styles.handle} />
             <Text style={styles.sheetTitle}>Валюта</Text>
-            {CURRENCY_OPTIONS.map((c) => {
-              const active = currency === c;
+            {CURRENCIES.map((c) => {
+              const active = currencyCode === c.code;
               return (
                 <TouchableOpacity
-                  key={c}
+                  key={c.code}
                   style={[
                     styles.currencyItem,
                     active && styles.currencyItemActive,
                   ]}
                   onPress={() => {
-                    setCurrency(c);
+                    setCurrencyCode(c.code);
                     setCurrencyPickerOpen(false);
                   }}
                   activeOpacity={0.7}
                 >
-                  <Text style={styles.currencySymbol}>{c}</Text>
+                  <Text style={styles.currencySymbol}>{c.symbol}</Text>
                   <Text
                     style={[
                       styles.currencyName,
                       active && styles.currencyNameActive,
                     ]}
                   >
-                    {CURRENCY_NAMES[c] ?? c}
+                    {c.label}
                   </Text>
                   {active && (
                     <Ionicons name="checkmark" size={20} color={colors.gold} />
