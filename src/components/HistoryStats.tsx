@@ -41,7 +41,13 @@ type BudgetEditorState = {
   categoryEmoji: string | null;
 } | null;
 
-export default function HistoryStats({ month }: { month: string }) {
+export default function HistoryStats({
+  month,
+  accountId,
+}: {
+  month: string;
+  accountId?: number | null;
+}) {
   const { colors, currency } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const toast = useToast();
@@ -58,10 +64,10 @@ export default function HistoryStats({ month }: { month: string }) {
   const load = useCallback(() => {
     let alive = true;
     Promise.all([
-      getCategoryStats(month, type),
-      getMonthlyTotals(month),
+      getCategoryStats(month, type, accountId),
+      getMonthlyTotals(month, accountId),
       getBudgetsForMonth(month),
-      getMonthlyTotalsRange(12),
+      getMonthlyTotalsRange(12, undefined, accountId),
     ]).then(([s, t, b, r]) => {
       if (!alive) return;
       setStats(s);
@@ -72,7 +78,7 @@ export default function HistoryStats({ month }: { month: string }) {
     return () => {
       alive = false;
     };
-  }, [month, type]);
+  }, [month, type, accountId]);
 
   useFocusEffect(load);
 

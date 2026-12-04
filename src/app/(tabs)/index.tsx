@@ -1,7 +1,15 @@
 import { useCallback, useMemo, useState } from "react";
-import { FlatList, StyleSheet, Text, View } from "react-native";
+import {
+  FlatList,
+  StyleSheet,
+  ScrollView,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import Skeleton from "../../components/Skeleton";
+import { getAccounts, type Account } from "../../db/accounts";
 
 import { radius, useTheme, type ThemeColors } from "../../theme/theme";
 import { type } from "../../theme/fonts";
@@ -21,22 +29,25 @@ export default function HomeScreen() {
   const [totals, setTotals] = useState({ income: 0, expense: 0, balance: 0 });
   const [recent, setRecent] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [accountFilter, setAccountFilter] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const now = new Date();
       const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-      setTotals(await getMonthlyTotals(month));
-      setRecent(await getRecentTransactions(10));
+      setTotals(await getMonthlyTotals(month, accountFilter));
+      setRecent(await getRecentTransactions(10, accountFilter));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [accountFilter]);
 
   useFocusEffect(
     useCallback(() => {
       load();
+      getAccounts().then(setAccounts);
     }, [load]),
   );
 
@@ -72,6 +83,52 @@ export default function HomeScreen() {
           )}
         </View>
       </View>
+
+      {accounts.length > 1 && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.accountRow}
+        >
+          <TouchableOpacity
+            style={[
+              styles.accountChip,
+              accountFilter === null && styles.accountChipActive,
+            ]}
+            onPress={() => setAccountFilter(null)}
+            activeOpacity={0.7}
+          >
+            <Text
+              style={[
+                styles.accountChipText,
+                accountFilter === null && styles.accountChipTextActive,
+              ]}
+            >
+              Все счёта
+            </Text>
+          </TouchableOpacity>
+          {accounts.map((a) => {
+            const active = accountFilter === a.id;
+            return (
+              <TouchableOpacity
+                key={a.id}
+                style={[styles.accountChip, active && styles.accountChipActive]}
+                onPress={() => setAccountFilter(a.id)}
+                activeOpacity={0.7}
+              >
+                <Text
+                  style={[
+                    styles.accountChipText,
+                    active && styles.accountChipTextActive,
+                  ]}
+                >
+                  {a.name}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      )}
 
       <QuickTemplates onAdded={load} />
 
@@ -178,4 +235,27 @@ const makeStyles = (colors: ThemeColors) =>
       borderRadius: radius.m,
       padding: 16,
     },
+    accountRow: {
+      gap: 6,
+      paddingRight: 16,
+      marginBottom: 16,
+    },
+    accountChip: {
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    accountChipActive: {
+      backgroundColor: colors.goldBright,
+      borderColor: colors.goldBright,
+    },
+    accountChipText: {
+      ...type.caption,
+      color: colors.textSecondary,
+      fontWeight: "600",
+    },
+    accountChipTextActive: { color: colors.onAccent, fontWeight: "700" },
   });

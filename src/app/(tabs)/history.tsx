@@ -21,6 +21,7 @@ import {
   type TransactionWithCategory,
   type TxType,
 } from "../../db/transactions";
+import { getAccounts, type Account } from "../../db/accounts";
 import TransactionItem from "../../components/TransactionItem";
 import ConfirmDialog from "../../components/ConfirmDialog";
 import HistoryStats from "../../components/HistoryStats";
@@ -69,6 +70,8 @@ export default function HistoryScreen() {
   const [filter, setFilter] = useState<TxFilter>("all");
   const [categoryFilter, setCategoryFilter] = useState<number | null>(null);
   const [tagFilter, setTagFilter] = useState<string | null>(null);
+  const [accountFilter, setAccountFilter] = useState<number | null>(null);
+  const [accounts, setAccounts] = useState<Account[]>([]);
   const [categoryPickerOpen, setCategoryPickerOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [month, setMonth] = useState(monthKey(new Date()));
@@ -87,15 +90,16 @@ export default function HistoryScreen() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setTxs(await getTransactionsByMonth(month));
+      setTxs(await getTransactionsByMonth(month, accountFilter));
     } finally {
       setLoading(false);
     }
-  }, [month]);
+  }, [month, accountFilter]);
 
   useFocusEffect(
     useCallback(() => {
       load();
+      getAccounts().then(setAccounts);
       setSelectedIds(new Set()); // сброс выбора при возврате на экран
     }, [load]),
   );
@@ -387,6 +391,61 @@ export default function HistoryScreen() {
                 />
               </View>
 
+              {accounts.length > 1 && (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.filterRow}
+                >
+                  <TouchableOpacity
+                    style={[
+                      styles.filterChip,
+                      accountFilter === null && {
+                        backgroundColor: colors.goldBright,
+                        borderColor: colors.goldBright,
+                      },
+                    ]}
+                    onPress={() => setAccountFilter(null)}
+                    activeOpacity={0.7}
+                  >
+                    <Text
+                      style={[
+                        styles.filterText,
+                        accountFilter === null && styles.filterTextActive,
+                      ]}
+                    >
+                      Все счёта
+                    </Text>
+                  </TouchableOpacity>
+                  {accounts.map((a) => {
+                    const active = accountFilter === a.id;
+                    return (
+                      <TouchableOpacity
+                        key={a.id}
+                        style={[
+                          styles.filterChip,
+                          active && {
+                            backgroundColor: colors.iceDeep,
+                            borderColor: colors.ice,
+                          },
+                        ]}
+                        onPress={() => setAccountFilter(a.id)}
+                        activeOpacity={0.7}
+                      >
+                        <Text
+                          style={[
+                            styles.filterText,
+                            active && styles.filterTextActive,
+                          ]}
+                        >
+                          {a.name}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+              )}
+
               <SavedFilters
                 current={{
                   type: filter,
@@ -526,7 +585,7 @@ export default function HistoryScreen() {
           />
         )
       ) : (
-        <HistoryStats month={month} />
+        <HistoryStats month={month} accountId={accountFilter} />
       )}
 
       {/* Модалка выбора категории */}
