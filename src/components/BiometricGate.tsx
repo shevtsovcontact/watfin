@@ -6,7 +6,11 @@ import { AppLifecycle } from "react-native-applifecycle";
 import { radius, useTheme, type ThemeColors } from "../theme/theme";
 import { type as typeStyles } from "../theme/fonts";
 
-export default function BiometricGate({ children }: { children: React.ReactNode }) {
+export default function BiometricGate({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
   const [locked, setLocked] = useState(false);
@@ -57,7 +61,11 @@ export default function BiometricGate({ children }: { children: React.ReactNode 
       </View>
       <Text style={styles.title}>watfin заблокирован</Text>
       <Text style={styles.hint}>Подтверди личность, чтобы продолжить</Text>
-      <TouchableOpacity style={styles.btn} onPress={tryUnlock} activeOpacity={0.8}>
+      <TouchableOpacity
+        style={styles.btn}
+        onPress={tryUnlock}
+        activeOpacity={0.8}
+      >
         <Ionicons name="finger-print" size={20} color={colors.onAccent} />
         <Text style={styles.btnText}>Разблокировать</Text>
       </TouchableOpacity>
