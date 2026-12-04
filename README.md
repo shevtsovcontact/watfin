@@ -36,6 +36,8 @@
 - ⚙️ CI — GitHub Actions: `lint` + `tsc --noEmit` + `test` на push/PR
 - 💱 Настраиваемая валюта (Б ₽ $ € ₸ ₴ £ ¥), хардкод «Б» вычищен
 - 👆 Свайп-удаление операций в истории (`ReanimatedSwipeable`)
+- 🏦 Мультисчётность: несколько кошельков (наличные, карта, вклад), счёт по умолчанию, перенос операций при удалении
+- 🎠 Главный экран: свайп между счетами с точками-индикаторами, фильтр по счёту в истории и статистике
 - 💾 Всё локально — без сети, без аккаунтов
 
 ## Запуск
@@ -91,8 +93,10 @@ src/
     EmptyState.tsx           # пустое состояние с иконкой, текстом и CTA
     Skeleton.tsx             # пульсирующий плейсхолдер загрузки
     Toast.tsx                # ToastProvider + useToast
+    Onboarding.tsx           # 3 слайда при первом запуске
     settings/CategorySettings.tsx
     settings/TagSettings.tsx # список/переименование/удаление тегов
+    settings/AccountSettings.tsx # список/создание/редактирование/дефолт/удаление счетов
   db/
     index.ts                 # открытие БД, схема, миграции, DB_VERSION
     transactions.ts          # CRUD операций, агрегаты, массовое удаление
@@ -104,6 +108,9 @@ src/
     templates.ts             # шаблоны быстрых операций
     tags.ts                  # агрегация тегов, renameTag / deleteTag
     savedFilters.ts          # сохранённые фильтры в app_meta (JSON)
+    accounts.ts              # CRUD счетов, getDefaultAccount, deleteAccount с переносом
+    stats.ts                 # getAppStats для экрана «О приложении»
+    reset.ts                 # resetAllData с пересозданием дефолтного счёта и категорий
   theme/
     theme.ts                 # палитры (dark/light), spacing, radius, ThemeContext, useTheme
     fonts.ts                 # шрифты и типографика
@@ -125,12 +132,16 @@ __tests__/
 
 ```sql
 categories    (id, name, type, icon, color, emoji, is_default)
-transactions  (id, amount, type, category_id → categories.id, note, date, created_at)
+accounts      (id, name, icon, color, initial_balance, is_default, created_at)
+transactions  (id, amount, type, category_id → categories.id,
+               account_id → accounts.id, note, date, created_at)
 app_meta      (key, value)   -- служебные: seeded, theme_mode
 budgets         (id, category_id → categories.id, month, limit_amount, UNIQUE(category_id, month))
 recurring_rules (id, amount, type, category_id → categories.id, note,
-                 frequency, interval, start_date, next_date, end_date, is_active, created_at)
-templates       (id, amount, type, category_id → categories.id, note, sort_order, created_at)
+                 account_id → accounts.id, frequency, interval, start_date, next_date,
+                 end_date, is_active, created_at)
+templates       (id, amount, type, category_id → categories.id,
+                 account_id → accounts.id, note, sort_order, created_at)
 ```
 
 - `transactions.category_id` — `NULL`, если категория удалена (`deleteCategory` обнуляет ссылки вручную в транзакции).
@@ -160,11 +171,15 @@ templates       (id, amount, type, category_id → categories.id, note, sort_ord
 - **Импорт JSON** — `DocumentPicker.getDocumentAsync({ copyToCacheDirectory: false })` + ручное копирование `content://` через `FileSystem.copyAsync` в `documentDirectory`. Это обходит ограничение Expo Go на чтение `file://` из кэша пикера.
 - **Регулярные операции** (`src/db/recurring.ts`). Таблица `recurring_rules` с полями `frequency` (daily/weekly/monthly/yearly), `interval`, `start_date`, `next_date`, `end_date`, `is_active`. `processRecurringRules()` вызывается в `_layout.tsx` после загрузки настроек: для каждого активного правила генерирует транзакции от `next_date` до сегодня и сдвигает `next_date` через `advanceDate()`. `advanceDate` корректно обрабатывает короткие месяцы (31-е → 28/29 февраля). Защита от бесконечного цикла — `safety < 365`. Если `next_date > end_date` — правило деактивируется (`is_active = 0`). **Не запускать `processRecurringRules` в `useFocusEffect`** — только при старте приложения, иначе дубли.
 - **Бюджеты** (`src/db/budgets.ts`). Таблица `budgets` с `UNIQUE (category_id, month)`, поле `limit_amount`. Бюджет задаётся в модалке редактирования категории и привязан к текущему календарному месяцу. `HistoryStats` показывает строку «Бюджет: X / Y» и красный «Превышен» при `s.total > limit`. Пороги 80%/100% для прогресс-бара.
-- **Миграции БД** (`src/db/index.ts`). Пошаговые, через `migrate(db, fromVersion)` с `if (fromVersion < N)`. **Не использовать DROP при `DB_VERSION++`** — только `ALTER TABLE` / `CREATE TABLE IF NOT EXISTS` в шагах миграции. Текущая версия — `DB_VERSION = 5`.
+- **Миграции БД** (`src/db/index.ts`). Пошаговые, через `migrate(db, fromVersion)` с `if (fromVersion < N)`. **Не использовать DROP при `DB_VERSION++`** — только `ALTER TABLE` / `CREATE TABLE IF NOT EXISTS` в шагах миграции. - Текущая версия — `DB_VERSION = 6`.
+- `transactions.account_id` — `NULL` допустим (старые данные), но `addTransaction` всегда резолвит `getDefaultAccount()`. `deleteAccount` переносит операции/правила/шаблоны на счёт по умолчанию — единственный счёт удалить нельзя, счёт по умолчанию удалить нельзя без смены дефолта.
+- `accounts.initial_balance` — в БД есть, в UI и расчётах **пока не используется** (задел на будущее).
 - **`advanceDate(ymd, frequency, interval, anchorDay?)`** (`src/utils/dates.ts`). Для `monthly`/`yearly` `anchorDay` сохраняет исходное число месяца из `start_date`. `processRecurringRules` передаёт `parseLocalDate(rule.startDate).getDate()`. Без `anchorDay` 31-е «залипает» на 28/29/30 после первого короткого месяца — реальный баг, поймали тестом (`__tests__/utils/dates.test.ts`). `advanceDate` реэкспортируется из `recurring.ts` для совместимости.
 - **Тесты и CI.** `jest-expo` через `preset: "jest-expo"` в `package.json`, тесты только для чистых `utils/*` — RN-компоненты не импортируются (иначе нужны `transformIgnorePatterns`). `tsconfig.json` требует `"types": ["expo/types", "jest"]` — иначе `describe`/`expect` не типизируются (наследие `expo/tsconfig.base`). CI: `npm ci → lint → tsc --noEmit → test --ci --runInBand`.
 - **Валюта через `useTheme()`.** `const { colors, currency } = useTheme()`. Значение хранится в `app_meta`, ключ `currency`, читается/пишется в `_layout.tsx` вместе с `theme_mode` (`Promise.all`). Дефолт — `DEFAULT_CURRENCY = "Б"`. Константа `currency` больше **не** экспортируется из `theme.ts` — не импортировать её напрямую. `CURRENCY_OPTIONS` — единый список для пикера в настройках.
 - **Свайп-удаление — `ReanimatedSwipeable`, а не `Swipeable`.** В `react-native-gesture-handler` v3 корневой `Swipeable` удалён; используем `import ReanimatedSwipeable from "react-native-gesture-handler/ReanimatedSwipeable"`. Требует `GestureHandlerRootView` в корне (`_layout.tsx`) и `react-native-worklets/plugin` последним в `babel.config.js` (Reanimated 4). После правок Babel — только `npx expo start -c`. `TransactionItem` не оборачивается в `Swipeable`, если `selectable` включён (режим массового выбора) или `onDelete` не передан (главный экран).
+- **Счета через `useTheme()`.** `const { currency } = useTheme()` для форматирования, а `accountId` — обычный параметр функций `db/*` (не контекст). `getDefaultAccount()` лениво создаёт «Основной», если его нет — это защита для свежих установок и после `resetAllData`. В `addTransaction`/`createRecurringRule`/`processRecurringRules` `accountId == null` → резолвится в дефолтный.
+- **Главный экран — pager на `ScrollView`.** `horizontal` + `pagingEnabled` + `contentOffset` + `key={pages.length}`. При 1 счёте pager отключён (`scrollEnabled: false`), точек нет. `pageIndex` клампится внутри `load()`, **не** в `useEffect` — иначе `react-hooks/set-state-in-effect` (React Compiler). `ref` на `ScrollView` — `useRef<ComponentRef<typeof ScrollView>>` (RN 0.88: `ScrollView` — функция, класс-тип не подходит).
 
 ## Roadmap
 
@@ -194,7 +209,7 @@ templates       (id, amount, type, category_id → categories.id, note, sort_ord
 
 ### 🚀 v1.3 — Расширенные сценарии
 
-- [ ] **Несколько кошельков/счетов** — наличные, карта, вклад; `accounts`, `transactions.account_id`
+- [x] **Несколько кошельков/счетов** — наличные, карта, вклад; `accounts`, `transactions.account_id`
 - [ ] **Переводы между счетами** — тип операции `transfer`
 - [ ] **Мультивалютность** — `currencies`, курс на дату, конвертация в базовую для статистики
 - [ ] **Фото чеков** — `expo-image-picker`, `FileSystem`, превью в операции
@@ -234,6 +249,8 @@ templates       (id, amount, type, category_id → categories.id, note, sort_ord
 - **`useFocusEffect` из `expo-router`** — единственный способ обновления данных на фокусируемых экранах. **Не использовать `useIsFocused`** из `@react-navigation/native` (крашится с `Couldn't find a navigation object` в SDK 58). **Не использовать `useEffect` для загрузки данных** на экранах с фокусом — только `useFocusEffect`.
 - **Anchor day из `start_date`, а не из UI.** Если создать правило «31-го» в феврале, `start_date` будет `2026-02-28` → anchor = 28, и правило «застрянет» на 28-м. В форме создания (`src/app/recurring.tsx`) нет отдельного поля «число месяца» — `start_date` выбирается как календарная дата. Фикс: добавить в форму поле «день месяца» и передавать `startDate` + `anchorDay` раздельно. Не баг `advanceDate`.
 - **`Swipeable` удалён в gesture-handler v3.** Если в проекте где-то остался `import { Swipeable } from "react-native-gesture-handler"` — падает с `has no exported member 'Swipeable'`. Правильно — `ReanimatedSwipeable` (см. выше). На RN Web свайп не работает; там остаётся long-press → «Удалить».
+- **Бюджеты не фильтруются по счёту.** `getBudgetsForMonth(month)` возвращает лимиты на категорию за месяц независимо от счёта. Если пользователь на главном выбрал «Карта», а в `HistoryStats` смотрит бюджеты — прогресс-бар покажет сумму **по всем счетам**, а `spent` в `HistoryStats` (из `getCategoryStats(month, type, accountId)`) — только по карте. Рассогласование осознанное: бюджет — на категорию. Если нужны бюджеты на счёт — миграция и UI, вне B4.
+- **`accounts.initial_balance` не участвует в балансе.** Поле есть, но `getMonthlyTotals` его не учитывает. Баланс = доходы − расходы за месяц, без стартового остатка. Кандидат на v1.3 (баланс счёта = initial + Σ операций).
 
 ## Лицензия
 
