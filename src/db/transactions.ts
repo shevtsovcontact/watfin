@@ -58,7 +58,7 @@ export async function getRecentTransactions(
   const params = accountId != null ? [accountId, limit] : [limit];
   return db.getAllAsync<TransactionWithCategory>(
     `SELECT t.id, t.amount, t.type, t.category_id AS categoryId,
-            t.account_id AS accountId, t.note, t.date,
+            t.account_id AS accountId, t.note, t.date, t.receipt_uri AS receiptUri,
             c.name  AS categoryName,
             c.emoji AS categoryEmoji,
             c.color AS categoryColor
@@ -86,7 +86,7 @@ export async function getTransactionsByMonth(
   const params = accountId != null ? [month, accountId] : [month];
   return db.getAllAsync<TransactionWithCategory>(
     `SELECT t.id, t.amount, t.type, t.category_id AS categoryId,
-            t.account_id AS accountId, t.note, t.date,
+            t.account_id AS accountId, t.note, t.date, t.receipt_uri AS receiptUri,
             c.name  AS categoryName,
             c.emoji AS categoryEmoji,
             c.color AS categoryColor
@@ -105,7 +105,7 @@ export async function getTransactionById(
   const db = await getDb();
   return db.getFirstAsync<TransactionWithCategory>(
     `SELECT t.id, t.amount, t.type, t.category_id AS categoryId,
-            t.account_id AS accountId, t.note, t.date,
+            t.account_id AS accountId, t.note, t.date, t.receipt_uri AS receiptUri,
             c.name  AS categoryName,
             c.emoji AS categoryEmoji,
             c.color AS categoryColor

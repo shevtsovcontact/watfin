@@ -1,6 +1,14 @@
-import { useMemo } from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useMemo, useState } from "react";
+import {
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { Image } from "expo-image";
 import { radius, useTheme, type ThemeColors } from "../theme/theme";
 import { type as typeStyles } from "../theme/fonts";
 import type { TransactionWithCategory } from "../db/transactions";
@@ -29,6 +37,8 @@ export default function TransactionItem({
   const { colors, currency } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const isIncome = tx.type === "income";
+  const [receiptOpen, setReceiptOpen] = useState(false);
+  const hasReceipt = !!tx.receiptUri;
 
   const row = (
     <TouchableOpacity
@@ -52,6 +62,16 @@ export default function TransactionItem({
         ]}
       >
         <Text style={styles.emoji}>{tx.categoryEmoji || "•"}</Text>
+        {hasReceipt && !selectable && (
+          <TouchableOpacity
+            style={styles.receiptBadge}
+            onPress={() => setReceiptOpen(true)}
+            hitSlop={8}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="receipt-outline" size={10} color={colors.onAccent} />
+          </TouchableOpacity>
+        )}
       </View>
       <View style={styles.textBlock}>
         <Text style={styles.category} numberOfLines={1}>
@@ -75,25 +95,62 @@ export default function TransactionItem({
     </TouchableOpacity>
   );
 
-  if (!onDelete || selectable) return row;
+  const receiptModal = hasReceipt ? (
+    <Modal
+      visible={receiptOpen}
+      transparent
+      animationType="fade"
+      onRequestClose={() => setReceiptOpen(false)}
+    >
+      <View style={styles.modalBackdrop}>
+        <TouchableOpacity
+          style={StyleSheet.absoluteFill}
+          activeOpacity={1}
+          onPress={() => setReceiptOpen(false)}
+        />
+        <Image
+          source={{ uri: tx.receiptUri ?? undefined }}
+          style={styles.modalImage}
+          contentFit="contain"
+        />
+        <TouchableOpacity
+          style={styles.modalClose}
+          onPress={() => setReceiptOpen(false)}
+          hitSlop={12}
+        >
+          <Ionicons name="close" size={22} color={colors.onAccent} />
+        </TouchableOpacity>
+      </View>
+    </Modal>
+  ) : null;
+
+  const content =
+    !onDelete || selectable ? (
+      row
+    ) : (
+      <ReanimatedSwipeable
+        renderRightActions={() => (
+          <TouchableOpacity
+            style={styles.deleteAction}
+            onPress={onDelete}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="trash-outline" size={22} color={colors.onAccent} />
+          </TouchableOpacity>
+        )}
+        rightThreshold={40}
+        overshootRight={false}
+        friction={2}
+      >
+        {row}
+      </ReanimatedSwipeable>
+    );
 
   return (
-    <ReanimatedSwipeable
-      renderRightActions={() => (
-        <TouchableOpacity
-          style={styles.deleteAction}
-          onPress={onDelete}
-          activeOpacity={0.8}
-        >
-          <Ionicons name="trash-outline" size={22} color={colors.onAccent} />
-        </TouchableOpacity>
-      )}
-      rightThreshold={40}
-      overshootRight={false}
-      friction={2}
-    >
-      {row}
-    </ReanimatedSwipeable>
+    <>
+      {content}
+      {receiptModal}
+    </>
   );
 }
 
@@ -135,6 +192,19 @@ const makeStyles = (colors: ThemeColors) =>
       marginRight: 12,
     },
     emoji: { fontSize: 20 },
+    receiptBadge: {
+      position: "absolute",
+      top: -4,
+      right: -4,
+      width: 16,
+      height: 16,
+      borderRadius: 8,
+      backgroundColor: colors.ice,
+      alignItems: "center",
+      justifyContent: "center",
+      borderWidth: 1,
+      borderColor: colors.surface,
+    },
     textBlock: { flex: 1, marginRight: 8 },
     category: {
       ...typeStyles.body,
@@ -156,6 +226,28 @@ const makeStyles = (colors: ThemeColors) =>
       marginBottom: 8,
       borderRadius: radius.m,
       backgroundColor: colors.expense,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    modalBackdrop: {
+      flex: 1,
+      backgroundColor: "rgba(0,0,0,0.92)",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    modalImage: {
+      width: "92%",
+      height: "82%",
+      borderRadius: radius.m,
+    },
+    modalClose: {
+      position: "absolute",
+      top: 56,
+      right: 24,
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      backgroundColor: "rgba(255,255,255,0.15)",
       alignItems: "center",
       justifyContent: "center",
     },

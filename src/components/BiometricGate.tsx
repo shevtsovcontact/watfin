@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { AppState, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import * as LocalAuthentication from "expo-local-authentication";
 import { Ionicons } from "@expo/vector-icons";
+import { AppLifecycle } from "react-native-applifecycle";
 import { radius, useTheme, type ThemeColors } from "../theme/theme";
 import { type as typeStyles } from "../theme/fonts";
 
@@ -32,12 +33,15 @@ export default function BiometricGate({ children }: { children: React.ReactNode 
         tryUnlock();
       }
     })();
-    const sub = AppState.addEventListener("change", (s) => {
+
+    // AppLifecycle.addEventListener — drop-in замена AppState.addEventListener
+    const sub = AppLifecycle.addEventListener("change", (s) => {
       if (s === "active" && supported) {
         setLocked(true);
         tryUnlock();
       }
     });
+
     return () => {
       alive = false;
       sub.remove();
