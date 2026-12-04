@@ -27,6 +27,7 @@ import {
 import { getSetting, setSetting } from "../db/settings";
 import { ToastProvider } from "../components/Toast";
 import { processRecurringRules } from "../db/recurring";
+import Onboarding from "../components/Onboarding";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -46,6 +47,7 @@ export default function RootLayout() {
   const [mode, setModeState] = useState<ThemeMode>("system");
   const [currency, setCurrencyState] = useState<string>(DEFAULT_CURRENCY);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const [needsOnboarding, setNeedsOnboarding] = useState(false);
 
   useEffect(() => {
     if (!settingsLoaded) return;
@@ -61,14 +63,16 @@ export default function RootLayout() {
   }, [settingsLoaded]);
 
   useEffect(() => {
-    Promise.all([getSetting("theme_mode"), getSetting("currency")]).then(
-      ([tm, cur]) => {
-        if (tm === "light" || tm === "dark" || tm === "system")
-          setModeState(tm);
-        if (cur) setCurrencyState(cur);
-        setSettingsLoaded(true);
-      },
-    );
+    Promise.all([
+      getSetting("theme_mode"),
+      getSetting("currency"),
+      getSetting("onboarded_v1"),
+    ]).then(([tm, cur, onb]) => {
+      if (tm === "light" || tm === "dark" || tm === "system") setModeState(tm);
+      if (cur) setCurrencyState(cur);
+      if (onb !== "1") setNeedsOnboarding(true);
+      setSettingsLoaded(true);
+    });
   }, []);
 
   const resolvedMode: ResolvedMode =
@@ -82,6 +86,11 @@ export default function RootLayout() {
   const setCurrency = useCallback((c: string) => {
     setCurrencyState(c);
     setSetting("currency", c);
+  }, []);
+
+  const finishOnboarding = useCallback(async () => {
+    setNeedsOnboarding(false);
+    await setSetting("onboarded_v1", "1");
   }, []);
 
   const themeValue = useMemo(
@@ -125,6 +134,7 @@ export default function RootLayout() {
             />
             <Stack.Screen name="recurring" options={{ headerShown: false }} />
           </Stack>
+          {needsOnboarding && <Onboarding onDone={finishOnboarding} />}
         </ToastProvider>
       </ThemeContext.Provider>
     </GestureHandlerRootView>
