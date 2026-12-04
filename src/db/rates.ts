@@ -1,4 +1,4 @@
-import { getDb } from "./index";
+import { getDb } from "./connection";
 
 // currency-api: без ключа, без лимитов, обновление раз в сутки.
 // Официально просится фолбэк: jsdelivr → currency-api.pages.dev.

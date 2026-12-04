@@ -1,4 +1,4 @@
-import { getDb } from "./index";
+import { getDb } from "./connection";
 import { seedDefaultCategories } from "./categories";
 
 /**
@@ -19,7 +19,7 @@ export async function resetAllData(): Promise<void> {
       DELETE FROM app_meta WHERE key = 'seeded';
     `);
     await db.runAsync(
-      "INSERT INTO accounts (name, icon, color, initial_balance, is_default) VALUES ('Основной', 'wallet', '#D39F3B', 0, 1)",
+      "INSERT INTO accounts (name, icon, color, initial_balance, is_default) VALUES ('Основной', 'wallet', '#D39F3B', 0, 1)"
     );
     await seedDefaultCategories(db);
   });

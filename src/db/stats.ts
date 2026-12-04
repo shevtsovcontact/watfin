@@ -1,4 +1,4 @@
-import { getDb } from "./index";
+import { getDb } from "./connection";
 
 export interface AppStats {
   transactions: number;
@@ -18,11 +18,11 @@ export async function getAppStats(): Promise<AppStats> {
     db.getFirstAsync<{ n: number }>("SELECT COUNT(*) AS n FROM categories"),
     db.getFirstAsync<{ n: number }>("SELECT COUNT(*) AS n FROM budgets"),
     db.getFirstAsync<{ n: number }>(
-      "SELECT COUNT(*) AS n FROM recurring_rules",
+      "SELECT COUNT(*) AS n FROM recurring_rules"
     ),
     db.getFirstAsync<{ n: number }>("SELECT COUNT(*) AS n FROM templates"),
     db.getFirstAsync<{ n: number }>(
-      "SELECT page_count * page_size AS n FROM pragma_page_count(), pragma_page_size()",
+      "SELECT page_count * page_size AS n FROM pragma_page_count(), pragma_page_size()"
     ),
   ]);
   return {

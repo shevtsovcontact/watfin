@@ -1,4 +1,4 @@
-import { getDb } from "./index";
+import { getDb } from "./connection";
 import {
   advanceDate,
   todayYmd,
@@ -36,7 +36,7 @@ export async function getRecurringRules(): Promise<RecurringRule[]> {
             frequency, interval, start_date AS startDate, next_date AS nextDate,
             end_date AS endDate, is_active AS isActive
      FROM recurring_rules
-     ORDER BY is_active DESC, next_date ASC`,
+     ORDER BY is_active DESC, next_date ASC`
   );
 }
 
@@ -67,7 +67,7 @@ export async function createRecurringRule(input: {
       input.startDate,
       input.startDate,
       input.endDate,
-    ],
+    ]
   );
   return result.lastInsertRowId;
 }
@@ -84,7 +84,7 @@ export async function updateRecurringRule(
     interval: number;
     endDate: string | null;
     isActive: number;
-  },
+  }
 ): Promise<void> {
   const db = await getDb();
   await db.runAsync(
@@ -103,7 +103,7 @@ export async function updateRecurringRule(
       patch.endDate,
       patch.isActive,
       id,
-    ],
+    ]
   );
 }
 
@@ -114,7 +114,7 @@ export async function deleteRecurringRule(id: number): Promise<void> {
 
 export async function toggleRecurringRule(
   id: number,
-  isActive: boolean,
+  isActive: boolean
 ): Promise<void> {
   const db = await getDb();
   await db.runAsync("UPDATE recurring_rules SET is_active = ? WHERE id = ?", [
@@ -133,7 +133,7 @@ export async function processRecurringRules(): Promise<number> {
   const today = todayYmd();
 
   const defaultAcc = await db.getFirstAsync<{ id: number }>(
-    "SELECT id FROM accounts WHERE is_default = 1 LIMIT 1",
+    "SELECT id FROM accounts WHERE is_default = 1 LIMIT 1"
   );
   const fallbackAccountId = defaultAcc?.id ?? null;
   const rules = await db.getAllAsync<RuleRow>(
@@ -143,7 +143,7 @@ export async function processRecurringRules(): Promise<number> {
             end_date AS endDate, is_active AS isActive
      FROM recurring_rules
      WHERE is_active = 1 AND next_date <= ?`,
-    [today],
+    [today]
   );
 
   if (rules.length === 0) return 0;
@@ -170,7 +170,7 @@ export async function processRecurringRules(): Promise<number> {
             rule.note,
             next,
             rule.accountId ?? fallbackAccountId,
-          ],
+          ]
         );
         created += 1;
         next = advanceDate(next, rule.frequency, rule.interval, anchorDay);
@@ -182,7 +182,7 @@ export async function processRecurringRules(): Promise<number> {
 
       await db.runAsync(
         `UPDATE recurring_rules SET next_date = ?, is_active = ? WHERE id = ?`,
-        [next, deactivate ? 0 : 1, rule.id],
+        [next, deactivate ? 0 : 1, rule.id]
       );
     }
   });

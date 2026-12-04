@@ -1,4 +1,4 @@
-import { getDb } from "./index";
+import { getDb } from "./connection";
 import { getDefaultAccount } from "./accounts";
 import { hashImport } from "../utils/csv";
 import type { OfxTransaction } from "../utils/ofx";

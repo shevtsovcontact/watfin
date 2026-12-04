@@ -1,4 +1,4 @@
-import { getDb } from "./index";
+import { getDb } from "./connection";
 import { getDefaultAccount } from "./accounts";
 import { parseCsvAmount, parseCsvDate, hashImport } from "../utils/csv";
 
@@ -19,19 +19,24 @@ export type ImportResult = { added: number; skipped: number; errors: number };
 export async function importCsvRows(
   rows: string[][],
   mapping: ImportMapping,
-  accountId?: number | null,
+  accountId?: number | null
 ): Promise<ImportResult> {
   const db = await getDb();
   let acc = accountId;
   if (acc == null) acc = (await getDefaultAccount()).id;
 
-  let added = 0, skipped = 0, errors = 0;
+  let added = 0,
+    skipped = 0,
+    errors = 0;
 
   await db.withTransactionAsync(async () => {
     for (const row of rows) {
       const date = parseCsvDate(row[mapping.dateCol] ?? "");
       const amountN = parseCsvAmount(row[mapping.amountCol] ?? "");
-      if (!date || amountN == null) { errors++; continue; }
+      if (!date || amountN == null) {
+        errors++;
+        continue;
+      }
 
       let type: "income" | "expense" = "expense";
       let amount = Math.abs(amountN);
@@ -49,24 +54,30 @@ export async function importCsvRows(
         case "column": {
           const raw = (row[mapping.typeCol ?? -1] ?? "").toLowerCase();
           type =
-            raw.includes("доход") || raw.includes("income") || raw === "+" || raw === "credit"
+            raw.includes("доход") ||
+            raw.includes("income") ||
+            raw === "+" ||
+            raw === "credit"
               ? "income"
               : "expense";
           break;
         }
       }
 
-      const note = mapping.noteCol != null ? (row[mapping.noteCol] ?? "").trim() : "";
+      const note =
+        mapping.noteCol != null ? (row[mapping.noteCol] ?? "").trim() : "";
       const h = hashImport(date, amount, type, note);
       const categoryId =
-       type === "income" ? mapping.incomeCategoryId : mapping.expenseCategoryId;
+        type === "income"
+          ? mapping.incomeCategoryId
+          : mapping.expenseCategoryId;
 
-  const res = await db.runAsync(
-  `INSERT OR IGNORE INTO transactions
+      const res = await db.runAsync(
+        `INSERT OR IGNORE INTO transactions
      (amount, type, category_id, note, date, account_id, receipt_uri, import_hash)
    VALUES (?, ?, ?, ?, ?, ?, NULL, ?)`,
-  [amount, type, categoryId, note || null, date, acc, h],
-);
+        [amount, type, categoryId, note || null, date, acc, h]
+      );
       if (res.changes > 0) added++;
       else skipped++;
     }

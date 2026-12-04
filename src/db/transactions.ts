@@ -1,4 +1,4 @@
-import { getDb } from "./index";
+import { getDb } from "./connection";
 import { buildMonthRange } from "../utils/dateRange";
 import { getDefaultAccount } from "./accounts";
 import type { SQLiteBindValue } from "expo-sqlite";
@@ -24,8 +24,13 @@ export async function addTransaction(tx: Omit<Transaction, "id">) {
     const acc = await getDefaultAccount();
     accountId = acc.id;
   }
+  // Валюта операции = валюта счёта, на котором она создаётся.
+  const accRow = await db.getFirstAsync<{ currency: string }>(
+    "SELECT currency FROM accounts WHERE id = ?",
+    [accountId]
+  );
   const result = await db.runAsync(
-    "INSERT INTO transactions (amount, type, category_id, note, date, account_id, receipt_uri) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    "INSERT INTO transactions (amount, type, category_id, note, date, account_id, receipt_uri, currency) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     [
       tx.amount,
       tx.type,
@@ -34,6 +39,7 @@ export async function addTransaction(tx: Omit<Transaction, "id">) {
       tx.date,
       accountId,
       tx.receiptUri ?? null,
+      accRow?.currency ?? null,
     ]
   );
   return result.lastInsertRowId;
@@ -136,9 +142,13 @@ export async function updateTransaction(
   );
   const accountId =
     tx.accountId !== undefined ? tx.accountId : (cur?.account_id ?? null);
+  const accRow = await db.getFirstAsync<{ currency: string }>(
+    "SELECT currency FROM accounts WHERE id = ?",
+    [accountId]
+  );
   await db.runAsync(
     `UPDATE transactions
-     SET amount = ?, type = ?, category_id = ?, note = ?, date = ?, account_id = ?, receipt_uri = ?
+     SET amount = ?, type = ?, category_id = ?, note = ?, date = ?, account_id = ?, receipt_uri = ?, currency = ?
      WHERE id = ?`,
     [
       tx.amount,
@@ -148,6 +158,7 @@ export async function updateTransaction(
       tx.date,
       accountId,
       tx.receiptUri ?? null,
+      accRow?.currency ?? null,
       id,
     ]
   );
@@ -275,8 +286,10 @@ export async function getAccountBalance(
   const trRow =
     accountId != null
       ? await db.getFirstAsync<{ d: number }>(
-          `SELECT COALESCE(SUM(CASE WHEN to_account_id = ? THEN amount ELSE -amount END), 0) AS d
-         FROM transfers WHERE from_account_id = ? OR to_account_id = ?`,
+          `SELECT COALESCE(SUM(
+             CASE WHEN to_account_id = ? THEN COALESCE(to_amount, amount)
+                  ELSE -amount END), 0) AS d
+           FROM transfers WHERE from_account_id = ? OR to_account_id = ?`,
           [accountId, accountId, accountId]
         )
       : { d: 0 };

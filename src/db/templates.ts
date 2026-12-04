@@ -1,4 +1,4 @@
-import { getDb } from "./index";
+import { getDb } from "./connection";
 import type { TxType } from "./transactions";
 
 export interface Template {
@@ -18,12 +18,12 @@ export async function getTemplates(): Promise<Template[]> {
             account_id AS accountId, note,
             sort_order AS sortOrder
      FROM templates
-     ORDER BY sort_order ASC, id ASC`,
+     ORDER BY sort_order ASC, id ASC`
   );
 }
 
 export async function createTemplate(
-  input: Omit<Template, "id" | "sortOrder">,
+  input: Omit<Template, "id" | "sortOrder">
 ): Promise<number> {
   const db = await getDb();
   const result = await db.runAsync(
@@ -35,7 +35,7 @@ export async function createTemplate(
       input.categoryId,
       input.note,
       input.accountId ?? null,
-    ],
+    ]
   );
   return result.lastInsertRowId;
 }

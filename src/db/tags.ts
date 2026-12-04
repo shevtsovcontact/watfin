@@ -1,4 +1,4 @@
-import { getDb } from "./index";
+import { getDb } from "./connection";
 import {
   extractTags,
   hasTag,
@@ -18,7 +18,7 @@ export interface TagWithCount {
 export async function getAllTagsWithCount(): Promise<TagWithCount[]> {
   const db = await getDb();
   const rows = await db.getAllAsync<{ id: number; note: string | null }>(
-    "SELECT id, note FROM transactions WHERE note LIKE '%#%'",
+    "SELECT id, note FROM transactions WHERE note LIKE '%#%'"
   );
   const map = new Map<string, { tag: string; count: number }>();
   for (const r of rows) {
@@ -30,7 +30,7 @@ export async function getAllTagsWithCount(): Promise<TagWithCount[]> {
     }
   }
   return [...map.values()].sort(
-    (a, b) => b.count - a.count || a.tag.localeCompare(b.tag, "ru"),
+    (a, b) => b.count - a.count || a.tag.localeCompare(b.tag, "ru")
   );
 }
 
@@ -41,7 +41,7 @@ export async function renameTag(from: string, to: string): Promise<number> {
 
   const db = await getDb();
   const rows = await db.getAllAsync<{ id: number; note: string | null }>(
-    "SELECT id, note FROM transactions WHERE note LIKE '%#%'",
+    "SELECT id, note FROM transactions WHERE note LIKE '%#%'"
   );
 
   const updates: { id: number; note: string }[] = [];
@@ -67,7 +67,7 @@ export async function renameTag(from: string, to: string): Promise<number> {
 export async function deleteTag(tag: string): Promise<number> {
   const db = await getDb();
   const rows = await db.getAllAsync<{ id: number; note: string | null }>(
-    "SELECT id, note FROM transactions WHERE note LIKE '%#%'",
+    "SELECT id, note FROM transactions WHERE note LIKE '%#%'"
   );
 
   const updates: { id: number; note: string | null }[] = [];

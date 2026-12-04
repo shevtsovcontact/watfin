@@ -29,6 +29,7 @@ import { CURRENCIES, symbolFor } from "../../utils/currencies";
 import ConfirmDialog from "../ConfirmDialog";
 import EmptyState from "../EmptyState";
 import { useToast, humanError } from "../Toast";
+import TransferModal from "../TransferModal";
 
 const ACCOUNT_ICONS: (keyof typeof Ionicons.glyphMap)[] = [
   "wallet",
@@ -68,6 +69,7 @@ export default function AccountSettings() {
   const toast = useToast();
 
   const [accounts, setAccounts] = useState<Account[]>([]);
+  const [transferOpen, setTransferOpen] = useState(false);
   const [editor, setEditor] = useState<Editor>(null);
   const [saving, setSaving] = useState(false);
   const [toDelete, setToDelete] = useState<Account | null>(null);
@@ -200,6 +202,15 @@ export default function AccountSettings() {
         >
           <Ionicons name="add" size={20} color={colors.gold} />
           <Text style={styles.actionText}>Добавить счёт</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.actionButton}
+          onPress={() => setTransferOpen(true)}
+          activeOpacity={0.7}
+        >
+          <Ionicons name="swap-horizontal" size={20} color={colors.gold} />
+          <Text style={styles.actionText}>Перевод между счетами</Text>
         </TouchableOpacity>
 
         {accounts.map((a) => (
@@ -435,6 +446,11 @@ export default function AccountSettings() {
         destructive
         onConfirm={confirmDelete}
         onCancel={() => setToDelete(null)}
+      />
+      <TransferModal
+        visible={transferOpen}
+        onClose={() => setTransferOpen(false)}
+        onSaved={load}
       />
     </View>
   );

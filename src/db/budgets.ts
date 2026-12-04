@@ -1,4 +1,4 @@
-import { getDb } from "./index";
+import { getDb } from "./connection";
 
 export interface Budget {
   id: number;
@@ -18,13 +18,13 @@ export interface BudgetWithCategory extends Budget {
 export async function setBudget(
   categoryId: number,
   month: string,
-  limitAmount: number,
+  limitAmount: number
 ): Promise<void> {
   const db = await getDb();
   await db.runAsync(
     `INSERT INTO budgets (category_id, month, limit_amount) VALUES (?, ?, ?)
      ON CONFLICT (category_id, month) DO UPDATE SET limit_amount = excluded.limit_amount`,
-    [categoryId, month, limitAmount],
+    [categoryId, month, limitAmount]
   );
 }
 
@@ -36,7 +36,7 @@ export async function deleteBudget(id: number): Promise<void> {
 /** Прогресс одного бюджета: null, если бюджет не задан */
 export async function getBudgetProgress(
   categoryId: number,
-  month: string,
+  month: string
 ): Promise<{ limitAmount: number; spent: number } | null> {
   const db = await getDb();
   const row = await db.getFirstAsync<{
@@ -49,7 +49,7 @@ export async function getBudgetProgress(
                 AND t.date LIKE b.month || '%') AS spent
      FROM budgets b
      WHERE b.category_id = ? AND b.month = ?`,
-    [categoryId, month],
+    [categoryId, month]
   );
   if (!row) return null;
   return { limitAmount: row.limitAmount, spent: row.spent ?? 0 };
@@ -57,7 +57,7 @@ export async function getBudgetProgress(
 
 /** Все бюджеты месяца с потраченными суммами по категориям */
 export async function getBudgetsForMonth(
-  month: string,
+  month: string
 ): Promise<BudgetWithCategory[]> {
   const db = await getDb();
   return db.getAllAsync<BudgetWithCategory>(
@@ -74,6 +74,6 @@ export async function getBudgetsForMonth(
      LEFT JOIN categories c ON c.id = b.category_id
      WHERE b.month = ?
      ORDER BY b.limit_amount DESC`,
-    [month],
+    [month]
   );
 }

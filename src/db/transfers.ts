@@ -1,4 +1,6 @@
-import { getDb } from "./index";
+import { getDb } from "./connection";
+import { getRates } from "./rates";
+import { convert } from "../utils/currencies";
 
 export interface Transfer {
   id: number;
@@ -12,17 +14,55 @@ export interface Transfer {
 export interface TransferWithAccounts extends Transfer {
   fromAccountName: string | null;
   toAccountName: string | null;
+  toAmount: number | null; // сумма зачисления в валюте получателя (новые переводы)
+  fromCurrency: string | null;
+  toCurrency: string | null;
 }
 
 const SELECT_WITH_ACC = `
-  SELECT t.id, t.amount, t.from_account_id AS fromAccountId,
+  SELECT t.id, t.amount,
+         t.to_amount AS toAmount,
+         t.from_account_id AS fromAccountId,
          t.to_account_id AS toAccountId, t.note, t.date,
+         a1.currency AS fromCurrency,
+         a2.currency AS toCurrency,
          a1.name AS fromAccountName,
          a2.name AS toAccountName
   FROM transfers t
   LEFT JOIN accounts a1 ON a1.id = t.from_account_id
   LEFT JOIN accounts a2 ON a2.id = t.to_account_id
 `;
+
+/** Возвращает сумму зачисления в валюте счёта-получателя. */
+async function computeToAmount(
+  amount: number,
+  fromCurrency: string,
+  toCurrency: string
+): Promise<number> {
+  if (fromCurrency === toCurrency) return amount;
+  const rates = await getRates();
+  if (!rates) {
+    throw new Error(
+      "Курсы валют не загружены. Обновите курсы в настройках и повторите."
+    );
+  }
+  return convert(amount, fromCurrency, toCurrency, rates.rates);
+}
+
+async function getAccountCurrencies(
+  fromId: number,
+  toId: number
+): Promise<{ from: string; to: string }> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{ id: number; currency: string }>(
+    "SELECT id, currency FROM accounts WHERE id IN (?, ?)",
+    [fromId, toId]
+  );
+  const from = rows.find((r) => r.id === fromId);
+  const to = rows.find((r) => r.id === toId);
+  if (!from || !to) throw new Error("Счёт не найден");
+  return { from: from.currency, to: to.currency };
+}
 
 export async function addTransfer(input: {
   amount: number;
@@ -38,16 +78,28 @@ export async function addTransfer(input: {
     throw new Error("Сумма должна быть больше нуля");
   }
   const db = await getDb();
+
+  // ВАЛЮТЫ обоих счетов: узнаём из базы
+  const { from, to } = await getAccountCurrencies(
+    input.fromAccountId,
+    input.toAccountId
+  );
+
+  // СУММА ЗАЧИСЛЕНИЯ в валюте получателя:
+  // 10 $ в BYN-счёт → ~30.3; в счёт той же валюты → просто amount
+  const toAmount = await computeToAmount(input.amount, from, to);
+
   const r = await db.runAsync(
-    `INSERT INTO transfers (amount, from_account_id, to_account_id, note, date)
-     VALUES (?, ?, ?, ?, ?)`,
+    `INSERT INTO transfers (amount, from_account_id, to_account_id, note, date, to_amount)
+     VALUES (?, ?, ?, ?, ?, ?)`,
     [
-      input.amount,
+      input.amount, // сумма в валюте отправителя (10)
       input.fromAccountId,
       input.toAccountId,
       input.note,
       input.date,
-    ],
+      toAmount, // сумма в валюте получателя (30.3)
+    ]
   );
   return r.lastInsertRowId;
 }
@@ -60,15 +112,24 @@ export async function updateTransfer(
     toAccountId: number;
     note: string | null;
     date: string;
-  },
+  }
 ): Promise<void> {
   if (input.fromAccountId === input.toAccountId) {
     throw new Error("Нельзя перевести на тот же счёт");
   }
   const db = await getDb();
+  // ВАЛЮТЫ обоих счетов: узнаём из базы
+  const { from, to } = await getAccountCurrencies(
+    input.fromAccountId,
+    input.toAccountId
+  );
+
+  // СУММА ЗАЧИСЛЕНИЯ в валюте получателя:
+  // 10 $ в BYN-счёт → ~30.3; в счёт той же валюты → просто amount
+  const toAmount = await computeToAmount(input.amount, from, to);
   await db.runAsync(
     `UPDATE transfers
-     SET amount = ?, from_account_id = ?, to_account_id = ?, note = ?, date = ?
+     SET amount = ?, from_account_id = ?, to_account_id = ?, note = ?, date = ?, to_amount = ?
      WHERE id = ?`,
     [
       input.amount,
@@ -77,7 +138,7 @@ export async function updateTransfer(
       input.note,
       input.date,
       id,
-    ],
+    ]
   );
 }
 
@@ -87,12 +148,12 @@ export async function deleteTransfer(id: number): Promise<void> {
 }
 
 export async function getTransferById(
-  id: number,
+  id: number
 ): Promise<TransferWithAccounts | null> {
   const db = await getDb();
   return db.getFirstAsync<TransferWithAccounts>(
     `${SELECT_WITH_ACC} WHERE t.id = ?`,
-    [id],
+    [id]
   );
 }
 
@@ -102,7 +163,7 @@ export async function getTransferById(
  */
 export async function getTransfersByMonth(
   month: string,
-  accountId?: number | null,
+  accountId?: number | null
 ): Promise<TransferWithAccounts[]> {
   const db = await getDb();
   if (accountId != null) {
@@ -111,21 +172,21 @@ export async function getTransfersByMonth(
        WHERE t.date LIKE ? || '%'
          AND (t.from_account_id = ? OR t.to_account_id = ?)
        ORDER BY t.date DESC, t.id DESC`,
-      [month, accountId, accountId],
+      [month, accountId, accountId]
     );
   }
   return db.getAllAsync<TransferWithAccounts>(
     `${SELECT_WITH_ACC}
      WHERE t.date LIKE ? || '%'
      ORDER BY t.date DESC, t.id DESC`,
-    [month],
+    [month]
   );
 }
 
 /** Последние N переводов (для главного, если нужно показывать их в списке). */
 export async function getRecentTransfers(
   limit = 10,
-  accountId?: number | null,
+  accountId?: number | null
 ): Promise<TransferWithAccounts[]> {
   const db = await getDb();
   if (accountId != null) {
@@ -134,14 +195,14 @@ export async function getRecentTransfers(
        WHERE t.from_account_id = ? OR t.to_account_id = ?
        ORDER BY t.date DESC, t.id DESC
        LIMIT ?`,
-      [accountId, accountId, limit],
+      [accountId, accountId, limit]
     );
   }
   return db.getAllAsync<TransferWithAccounts>(
     `${SELECT_WITH_ACC}
      ORDER BY t.date DESC, t.id DESC
      LIMIT ?`,
-    [limit],
+    [limit]
   );
 }
 
@@ -152,23 +213,51 @@ export async function getRecentTransfers(
  */
 export async function getTransferDelta(
   month: string,
-  accountId?: number | null,
+  accountId?: number | null
 ): Promise<number> {
   if (accountId == null) return 0;
   const db = await getDb();
-  const row = await db.getFirstAsync<{ delta: number | null }>(
-    `SELECT COALESCE(SUM(
-              CASE
-                WHEN to_account_id = ? THEN amount
-                WHEN from_account_id = ? THEN -amount
-                ELSE 0
-              END
-            ), 0) AS delta
-     FROM transfers
-     WHERE date LIKE ? || '%'`,
-    [accountId, accountId, month],
+  const acc = await db.getFirstAsync<{ currency: string }>(
+    "SELECT currency FROM accounts WHERE id = ?",
+    [accountId]
   );
-  return row?.delta ?? 0;
+  if (!acc) return 0;
+
+  const rows = await db.getAllAsync<{
+    amount: number;
+    to_amount: number | null;
+    dir: "in" | "out";
+    fromCurrency: string;
+    toCurrency: string;
+  }>(
+    `SELECT t.amount, t.to_amount,
+            CASE WHEN t.to_account_id = ? THEN 'in' ELSE 'out' END AS dir,
+            a1.currency AS fromCurrency,
+            a2.currency AS toCurrency
+     FROM transfers t
+     LEFT JOIN accounts a1 ON a1.id = t.from_account_id
+     LEFT JOIN accounts a2 ON a2.id = t.to_account_id
+     WHERE t.date LIKE ? || '%'
+       AND (t.from_account_id = ? OR t.to_account_id = ?)`,
+    [accountId, month, accountId, accountId]
+  );
+
+  const rates = (await getRates())?.rates ?? null;
+  let delta = 0;
+  for (const r of rows) {
+    const raw = r.dir === "in" ? (r.to_amount ?? r.amount) : -r.amount;
+    const cur = r.dir === "in" ? r.toCurrency : r.fromCurrency;
+    if (cur === acc.currency || cur == null) {
+      delta += raw;
+    } else if (rates) {
+      delta +=
+        convert(Math.abs(raw), cur, acc.currency, rates) * (raw < 0 ? -1 : 1);
+    } else {
+      // курсы недоступны — не искажаем сумму, считаем как есть
+      delta += raw;
+    }
+  }
+  return delta;
 }
 
 /** Все переводы (для экспорта). */
@@ -178,7 +267,7 @@ export async function getAllTransfers(): Promise<Transfer[]> {
     `SELECT id, amount, from_account_id AS fromAccountId,
             to_account_id AS toAccountId, note, date
      FROM transfers
-     ORDER BY id`,
+     ORDER BY id`
   );
 }
 
