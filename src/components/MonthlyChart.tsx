@@ -6,19 +6,15 @@ import { type as typeStyles } from "../theme/fonts";
 import type { MonthlyTotal } from "../db/transactions";
 
 const MONTHS_SHORT = [
-  "янв",
-  "фев",
-  "мар",
-  "апр",
-  "май",
-  "июн",
-  "июл",
-  "авг",
-  "сен",
-  "окт",
-  "ноя",
-  "дек",
+  "янв", "фев", "мар", "апр", "май", "июн",
+  "июл", "авг", "сен", "окт", "ноя", "дек",
 ];
+
+const fmtShort = (n: number) => {
+  if (n === 0) return "0";
+  if (n >= 1000) return `${(n / 1000).toFixed(1)}к`;
+  return n.toLocaleString("ru-RU", { maximumFractionDigits: 0 });
+};
 
 export default function MonthlyChart({ data }: { data: MonthlyTotal[] }) {
   const { colors } = useTheme();
@@ -32,6 +28,9 @@ export default function MonthlyChart({ data }: { data: MonthlyTotal[] }) {
   );
   const hasData = visible.some((d) => d.income > 0 || d.expense > 0);
   const lastIdx = visible.length - 1;
+
+  const totalIncome = visible.reduce((acc, d) => acc + d.income, 0);
+  const totalExpense = visible.reduce((acc, d) => acc + d.expense, 0);
 
   return (
     <View style={styles.card}>
@@ -51,7 +50,7 @@ export default function MonthlyChart({ data }: { data: MonthlyTotal[] }) {
                   range === r && styles.toggleTextActive,
                 ]}
               >
-                {r} мес.
+                {r} мес
               </Text>
             </TouchableOpacity>
           ))}
@@ -60,64 +59,75 @@ export default function MonthlyChart({ data }: { data: MonthlyTotal[] }) {
 
       <View style={styles.legend}>
         <View style={styles.legendItem}>
-          <View
-            style={[styles.legendDot, { backgroundColor: colors.income }]}
-          />
+          <View style={[styles.legendDot, { backgroundColor: colors.income }]} />
           <Text style={styles.legendText}>Доход</Text>
+          <Text style={[styles.legendValue, { color: colors.income }]}>
+            +{fmtShort(totalIncome)}
+          </Text>
         </View>
         <View style={styles.legendItem}>
           <View
             style={[styles.legendDot, { backgroundColor: colors.expense }]}
           />
           <Text style={styles.legendText}>Расход</Text>
+          <Text style={[styles.legendValue, { color: colors.expense }]}>
+            −{fmtShort(totalExpense)}
+          </Text>
         </View>
       </View>
 
-      {hasData ? (
-        <View style={styles.chart}>
-          {visible.map((d, idx) => {
-            const [, m] = d.month.split("-").map(Number);
-            const incomePct =
-              d.income > 0 ? Math.max(2, (d.income / max) * 100) : 0;
-            const expensePct =
-              d.expense > 0 ? Math.max(2, (d.expense / max) * 100) : 0;
-            return (
-              <View key={d.month} style={styles.col}>
-                <View style={styles.barArea}>
-                  <View
-                    style={[
-                      styles.bar,
-                      {
-                        height: `${incomePct}%`,
-                        backgroundColor: colors.income,
-                      },
-                    ]}
-                  />
-                  <View
-                    style={[
-                      styles.bar,
-                      {
-                        height: `${expensePct}%`,
-                        backgroundColor: colors.expense,
-                      },
-                    ]}
-                  />
-                </View>
-                <Text
+      <View style={styles.chart}>
+        {visible.map((d, idx) => {
+          const [, m] = d.month.split("-").map(Number);
+          const incomePct =
+            d.income > 0 ? Math.max(3, (d.income / max) * 100) : 0;
+          const expensePct =
+            d.expense > 0 ? Math.max(3, (d.expense / max) * 100) : 0;
+          const isCurrent = idx === lastIdx;
+          return (
+            <View key={d.month} style={styles.col}>
+              <View style={styles.barArea}>
+                <View
                   style={[
-                    styles.monthLabel,
-                    idx === lastIdx && styles.monthLabelCurrent,
+                    styles.bar,
+                    {
+                      height: hasData ? `${incomePct}%` : "30%",
+                      backgroundColor: hasData
+                        ? colors.income
+                        : colors.surfaceLight,
+                    },
                   ]}
-                  numberOfLines={1}
-                >
-                  {MONTHS_SHORT[m - 1] ?? "?"}
-                </Text>
+                />
+                <View
+                  style={[
+                    styles.bar,
+                    {
+                      height: hasData ? `${expensePct}%` : "50%",
+                      backgroundColor: hasData
+                        ? colors.expense
+                        : colors.surfaceLight,
+                    },
+                  ]}
+                />
               </View>
-            );
-          })}
-        </View>
-      ) : (
-        <Text style={styles.empty}>За последние {range} мес. данных нет</Text>
+              <Text
+                style={[
+                  styles.monthLabel,
+                  isCurrent && styles.monthLabelCurrent,
+                ]}
+                numberOfLines={1}
+              >
+                {MONTHS_SHORT[m - 1] ?? "?"}
+              </Text>
+            </View>
+          );
+        })}
+      </View>
+
+      {!hasData && (
+        <Text style={styles.emptyHint}>
+          Добавь операции — здесь появится динамика
+        </Text>
       )}
     </View>
   );
@@ -155,10 +165,17 @@ const makeStyles = (colors: ThemeColors) =>
       fontWeight: "600",
     },
     toggleTextActive: { color: colors.onAccent },
+
     legend: { flexDirection: "row", gap: 16 },
     legendItem: { flexDirection: "row", alignItems: "center", gap: 6 },
-    legendDot: { width: 10, height: 10, borderRadius: 5 },
+    legendDot: { width: 8, height: 8, borderRadius: 4 },
     legendText: { ...typeStyles.caption, color: colors.textSecondary },
+    legendValue: {
+      ...typeStyles.caption,
+      fontWeight: "700",
+      fontVariant: ["tabular-nums"],
+    },
+
     chart: {
       flexDirection: "row",
       alignItems: "flex-end",
@@ -185,10 +202,10 @@ const makeStyles = (colors: ThemeColors) =>
       color: colors.textPrimary,
       fontWeight: "700",
     },
-    empty: {
-      ...typeStyles.body,
+    emptyHint: {
+      ...typeStyles.caption,
       color: colors.textMuted,
       textAlign: "center",
-      paddingVertical: 32,
+      paddingTop: 4,
     },
   });

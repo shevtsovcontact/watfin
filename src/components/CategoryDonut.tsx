@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
+import { Ionicons } from "@expo/vector-icons";
 
 import { radius, useTheme, type ThemeColors } from "../theme/theme";
 import { type as typeStyles } from "../theme/fonts";
@@ -73,11 +74,25 @@ export default function CategoryDonut({
     });
   }, [stats, total, colors.textMuted]);
 
-  if (total <= 0) {
+    if (total <= 0) {
     return (
       <View style={styles.card}>
         <Text style={styles.title}>По категориям</Text>
-        <Text style={styles.empty}>Нет данных за этот месяц</Text>
+        <View style={styles.emptyWrap}>
+          <View style={styles.emptyIcon}>
+            <Ionicons
+              name="pie-chart-outline"
+              size={32}
+              color={colors.textMuted}
+            />
+          </View>
+          <Text style={styles.emptyTitle}>
+            {type === "expense" ? "Расходов нет" : "Доходов нет"}
+          </Text>
+          <Text style={styles.emptyHint}>
+            Добавь операции, чтобы увидеть распределение по категориям
+          </Text>
+        </View>
       </View>
     );
   }
@@ -184,10 +199,29 @@ const makeStyles = (colors: ThemeColors) =>
       color: colors.textMuted,
       fontVariant: ["tabular-nums"],
     },
-    empty: {
+    emptyWrap: {
+      alignItems: "center",
+      paddingVertical: 20,
+      gap: 6,
+    },
+    emptyIcon: {
+      width: 64,
+      height: 64,
+      borderRadius: 32,
+      backgroundColor: colors.background,
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: 6,
+    },
+    emptyTitle: {
       ...typeStyles.body,
-      color: colors.textMuted,
+      color: colors.textPrimary,
+      fontWeight: "600",
+    },
+    emptyHint: {
+      ...typeStyles.caption,
+     color: colors.textMuted,
       textAlign: "center",
-      paddingVertical: 32,
+      paddingHorizontal: 16,
     },
   });

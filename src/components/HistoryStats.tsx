@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { useFocusEffect } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
 
 import { radius, useTheme, type ThemeColors } from "../theme/theme";
 import { type as typeStyles } from "../theme/fonts";
@@ -34,8 +35,22 @@ import CategoryDonut from "./CategoryDonut";
 const fmt = (n: number) =>
   n.toLocaleString("ru-RU", { maximumFractionDigits: 2 });
 
+const monthLabel = (key: string) => {
+  const [y, m] = key.split("-").map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString("ru-RU", {
+    month: "long",
+    year: "numeric",
+  });
+};
+
+const prevMonthKey = (key: string) => {
+  const [y, m] = key.split("-").map(Number);
+  const d = new Date(y, m - 2, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+};
+
 type BudgetEditorState = {
-  budgetId: number | null; // null → создаём новый
+  budgetId: number | null;
   categoryId: number;
   categoryName: string;
   categoryEmoji: string | null;
@@ -55,6 +70,11 @@ export default function HistoryStats({
   const [type, setType] = useState<TxType>("expense");
   const [stats, setStats] = useState<CategoryStat[]>([]);
   const [totals, setTotals] = useState({ income: 0, expense: 0, balance: 0 });
+  const [prevTotals, setPrevTotals] = useState({
+    income: 0,
+    expense: 0,
+    balance: 0,
+  });
   const [budgets, setBudgets] = useState<BudgetWithCategory[]>([]);
   const [range, setRange] = useState<MonthlyTotal[]>([]);
 
@@ -63,15 +83,18 @@ export default function HistoryStats({
 
   const load = useCallback(() => {
     let alive = true;
+    const prev = prevMonthKey(month);
     Promise.all([
       getCategoryStats(month, type, accountId),
       getMonthlyTotals(month, accountId),
+      getMonthlyTotals(prev, accountId),
       getBudgetsForMonth(month),
       getMonthlyTotalsRange(12, undefined, accountId),
-    ]).then(([s, t, b, r]) => {
+    ]).then(([s, t, p, b, r]) => {
       if (!alive) return;
       setStats(s);
       setTotals(t);
+      setPrevTotals(p);
       setBudgets(b);
       setRange(r);
     });
@@ -84,6 +107,8 @@ export default function HistoryStats({
 
   const sum = stats.reduce((acc, s) => acc + s.total, 0);
   const accent = type === "income" ? colors.income : colors.expense;
+  const balanceDelta = totals.balance - prevTotals.balance;
+  const hasDelta = prevTotals.income > 0 || prevTotals.expense > 0;
 
   const budgetByCategory = useMemo(
     () => new Map(budgets.map((b) => [b.categoryId, b])),
@@ -138,57 +163,268 @@ export default function HistoryStats({
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <View style={styles.summaryCard}>
-        <Text style={styles.summaryLabel}>Баланс за месяц</Text>
-        <Text style={styles.summaryBalance}>
+      {/* Баланс месяца */}
+      <View style={styles.balanceCard}>
+        <Text style={styles.balanceMonth}>{monthLabel(month)}</Text>
+        <Text style={styles.balanceValue}>
           {fmt(totals.balance)} {currency}
         </Text>
-        <View style={styles.summaryRow}>
-          <Text style={[styles.summaryAmount, { color: colors.income }]}>
-            +{fmt(totals.income)} {currency}
-          </Text>
-          <Text style={[styles.summaryAmount, { color: colors.expense }]}>
-            −{fmt(totals.expense)} {currency}
-          </Text>
+
+        {hasDelta && (
+          <View
+            style={[
+              styles.deltaChip,
+              {
+                backgroundColor:
+                  balanceDelta >= 0 ? colors.iceDeep + "22" : colors.expense + "22",
+              },
+            ]}
+          >
+            <Ionicons
+              name={balanceDelta >= 0 ? "trending-up" : "trending-down"}
+              size={14}
+              color={balanceDelta >= 0 ? colors.income : colors.expense}
+            />
+            <Text
+              style={[
+                styles.deltaText,
+                {
+                  color: balanceDelta >= 0 ? colors.income : colors.expense,
+                },
+              ]}
+            >
+              {balanceDelta >= 0 ? "+" : "−"}
+              {fmt(Math.abs(balanceDelta))} {currency} к прошлому месяцу
+            </Text>
+          </View>
+        )}
+
+        <View style={styles.balanceStatsRow}>
+          <View style={styles.balanceStatItem}>
+            <View
+              style={[styles.balanceStatDot, { backgroundColor: colors.income }]}
+            />
+            <View>
+              <Text style={styles.balanceStatLabel}>Доход</Text>
+              <Text style={[styles.balanceStatValue, { color: colors.income }]}>
+                +{fmt(totals.income)} {currency}
+              </Text>
+            </View>
+          </View>
+          <View style={styles.balanceStatItem}>
+            <View
+              style={[
+                styles.balanceStatDot,
+                { backgroundColor: colors.expense },
+              ]}
+            />
+            <View>
+              <Text style={styles.balanceStatLabel}>Расход</Text>
+              <Text
+                style={[styles.balanceStatValue, { color: colors.expense }]}
+              >
+                −{fmt(totals.expense)} {currency}
+              </Text>
+            </View>
+          </View>
         </View>
       </View>
 
+      {/* Динамика */}
       <MonthlyChart data={range} />
 
+      {/* Сегмент */}
       <View style={styles.segment}>
-        <Text
-          onPress={() => setType("expense")}
+        <TouchableOpacity
           style={[
             styles.segmentBtn,
             type === "expense" && {
               backgroundColor: colors.expense,
-              color: colors.onAccent,
             },
           ]}
+          onPress={() => setType("expense")}
+          activeOpacity={0.7}
         >
-          Расходы
-        </Text>
-        <Text
-          onPress={() => setType("income")}
+          <Ionicons
+            name="arrow-down"
+            size={14}
+            color={type === "expense" ? colors.onAccent : colors.textSecondary}
+          />
+          <Text
+            style={[
+              styles.segmentText,
+              type === "expense" && {
+                color: colors.onAccent,
+                fontWeight: "700",
+              },
+            ]}
+          >
+            Расходы
+          </Text>
+          <Text
+            style={[
+              styles.segmentAmount,
+              type === "expense" && { color: colors.onAccent },
+            ]}
+            numberOfLines={1}
+          >
+            {fmt(totals.expense)}
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
           style={[
             styles.segmentBtn,
             type === "income" && {
-              backgroundColor: colors.ice,
-              color: colors.onAccent,
+              backgroundColor: colors.income,
             },
           ]}
+          onPress={() => setType("income")}
+          activeOpacity={0.7}
         >
-          Доходы
-        </Text>
+          <Ionicons
+            name="arrow-up"
+            size={14}
+            color={type === "income" ? colors.onAccent : colors.textSecondary}
+          />
+          <Text
+            style={[
+              styles.segmentText,
+              type === "income" && {
+                color: colors.onAccent,
+                fontWeight: "700",
+              },
+            ]}
+          >
+            Доходы
+          </Text>
+          <Text
+            style={[
+              styles.segmentAmount,
+              type === "income" && { color: colors.onAccent },
+            ]}
+            numberOfLines={1}
+          >
+            {fmt(totals.income)}
+          </Text>
+        </TouchableOpacity>
       </View>
 
+      {/* Круговая диаграмма */}
+      <CategoryDonut stats={stats} type={type} />
+
+      {/* Список категорий */}
+      {stats.length === 0 ? (
+        <View style={styles.emptyCard}>
+          <View style={styles.emptyIcon}>
+            <Ionicons
+              name="pie-chart-outline"
+              size={28}
+              color={colors.textMuted}
+            />
+          </View>
+          <Text style={styles.emptyTitle}>
+            {type === "expense" ? "Расходов нет" : "Доходов нет"}
+          </Text>
+          <Text style={styles.emptyHint}>
+            За {monthLabel(month).toLowerCase()} не было{" "}
+            {type === "expense" ? "расходов" : "доходов"}
+          </Text>
+        </View>
+      ) : (
+        <View style={styles.categoriesSection}>
+          <Text style={styles.sectionLabel}>По категориям</Text>
+          {stats.map((s) => {
+            const pct = sum > 0 ? (s.total / sum) * 100 : 0;
+            const budget =
+              s.categoryId !== null
+                ? budgetByCategory.get(s.categoryId)
+                : undefined;
+            const remaining = budget
+              ? budget.limitAmount - budget.spent
+              : null;
+            return (
+              <View key={String(s.categoryId)} style={styles.categoryRow}>
+                <View style={styles.rowHeader}>
+                  <View style={styles.nameBlock}>
+                    <Text style={styles.emoji}>
+                      {s.categoryEmoji || "•"}
+                    </Text>
+                    <Text style={styles.name} numberOfLines={1}>
+                      {s.categoryName ?? "Без категории"}
+                    </Text>
+                  </View>
+                  {type === "expense" && s.categoryId !== null && (
+                    <TouchableOpacity
+                      onPress={() =>
+                        openEditor(
+                          s.categoryId as number,
+                          s.categoryName ?? "Без категории",
+                          s.categoryEmoji,
+                          budget,
+                        )
+                      }
+                      hitSlop={8}
+                    >
+                      <Text style={styles.limitBtn}>
+                        {budget ? "🎯" : "+ Лимит"}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                  <Text style={[styles.amount, { color: accent }]}>
+                    {fmt(s.total)} {currency}
+                  </Text>
+                </View>
+                <View style={styles.barBg}>
+                  <View
+                    style={[
+                      styles.barFill,
+                      {
+                        width: `${pct}%`,
+                        backgroundColor: s.categoryColor ?? accent,
+                      },
+                    ]}
+                  />
+                </View>
+                {budget && remaining !== null && (
+                  <Text
+                    style={[
+                      styles.budgetLine,
+                      remaining < 0 && { color: colors.expense },
+                    ]}
+                  >
+                    {remaining >= 0
+                      ? `Осталось ${fmt(remaining)} ${currency} из лимита`
+                      : `Лимит превышен на ${fmt(-remaining)} ${currency}`}
+                  </Text>
+                )}
+                <View style={styles.pctRow}>
+                  <Text style={styles.pct}>{pct.toFixed(1)}%</Text>
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      )}
+
+      {/* Бюджеты */}
       {type === "expense" && (
-        <View style={styles.budgetBlock}>
-          <Text style={styles.budgetTitle}>Бюджеты на месяц</Text>
+        <View style={styles.budgetsSection}>
+          <Text style={styles.sectionLabel}>Бюджеты</Text>
           {budgets.length === 0 ? (
-            <Text style={styles.budgetHint}>
-              Лимитов пока нет — задай их тапом по «Лимит» в списке категорий
-            </Text>
+            <View style={styles.budgetEmpty}>
+              <Ionicons
+                name="flag-outline"
+                size={20}
+                color={colors.textMuted}
+              />
+              <Text style={styles.budgetEmptyText}>
+                Лимиты не заданы. Установи их тапом{" "}
+                <Text style={{ color: colors.gold, fontWeight: "700" }}>
+                  «+ Лимит»
+                </Text>{" "}
+                в списке категорий выше
+              </Text>
+            </View>
           ) : (
             budgets.map((b) => {
               const pct =
@@ -215,7 +451,9 @@ export default function HistoryStats({
                 >
                   <View style={styles.rowHeader}>
                     <View style={styles.nameBlock}>
-                      <Text style={styles.emoji}>{b.categoryEmoji || "•"}</Text>
+                      <Text style={styles.emoji}>
+                        {b.categoryEmoji || "•"}
+                      </Text>
                       <Text style={styles.name} numberOfLines={1}>
                         {b.categoryName ?? "Без категории"}
                       </Text>
@@ -252,81 +490,6 @@ export default function HistoryStats({
             })
           )}
         </View>
-      )}
-
-      <CategoryDonut stats={stats} type={type} />
-
-      <Text style={styles.totalLine}>
-        {type === "expense" ? "Потрачено" : "Получено"}: {fmt(sum)} {currency}
-      </Text>
-
-      {stats.length === 0 ? (
-        <Text style={styles.empty}>За этот месяц данных нет</Text>
-      ) : (
-        stats.map((s) => {
-          const pct = sum > 0 ? (s.total / sum) * 100 : 0;
-          const budget =
-            s.categoryId !== null
-              ? budgetByCategory.get(s.categoryId)
-              : undefined;
-          const remaining = budget ? budget.limitAmount - budget.spent : null;
-          return (
-            <View key={String(s.categoryId)} style={styles.categoryRow}>
-              <View style={styles.rowHeader}>
-                <View style={styles.nameBlock}>
-                  <Text style={styles.emoji}>{s.categoryEmoji || "•"}</Text>
-                  <Text style={styles.name} numberOfLines={1}>
-                    {s.categoryName ?? "Без категории"}
-                  </Text>
-                </View>
-                {type === "expense" && s.categoryId !== null && (
-                  <TouchableOpacity
-                    onPress={() =>
-                      openEditor(
-                        s.categoryId as number,
-                        s.categoryName ?? "Без категории",
-                        s.categoryEmoji,
-                        budget,
-                      )
-                    }
-                    hitSlop={8}
-                  >
-                    <Text style={styles.limitBtn}>
-                      {budget ? "🎯" : "+ Лимит"}
-                    </Text>
-                  </TouchableOpacity>
-                )}
-                <Text style={[styles.amount, { color: accent }]}>
-                  {fmt(s.total)} {currency}
-                </Text>
-              </View>
-              <View style={styles.barBg}>
-                <View
-                  style={[
-                    styles.barFill,
-                    {
-                      width: `${pct}%`,
-                      backgroundColor: s.categoryColor ?? accent,
-                    },
-                  ]}
-                />
-              </View>
-              {budget && remaining !== null && (
-                <Text
-                  style={[
-                    styles.budgetLine,
-                    remaining < 0 && { color: colors.expense },
-                  ]}
-                >
-                  {remaining >= 0
-                    ? `Осталось ${fmt(remaining)} ${currency} из лимита`
-                    : `Лимит превышен на ${fmt(-remaining)} ${currency}`}
-                </Text>
-              )}
-              <Text style={styles.pct}>{pct.toFixed(1)}%</Text>
-            </View>
-          );
-        })
       )}
 
       {/* Модалка редактирования бюджета */}
@@ -387,60 +550,109 @@ export default function HistoryStats({
 const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     content: { paddingHorizontal: 16, paddingBottom: 96, gap: 12 },
-    summaryCard: {
+
+    // Balance card
+    balanceCard: {
       backgroundColor: colors.surface,
       borderRadius: radius.l,
       padding: 20,
-      alignItems: "center",
-      marginBottom: 8,
+      gap: 12,
     },
-    summaryLabel: {
+    balanceMonth: {
       ...typeStyles.caption,
       color: colors.textSecondary,
-      marginBottom: 8,
+      textTransform: "capitalize",
+      textAlign: "center",
     },
-    summaryBalance: { ...typeStyles.balance, color: colors.goldBright },
-    summaryRow: { flexDirection: "row", gap: 24, marginTop: 12 },
-    summaryAmount: { ...typeStyles.amount },
+    balanceValue: {
+      ...typeStyles.balance,
+      color: colors.goldBright,
+      textAlign: "center",
+    },
+    deltaChip: {
+      alignSelf: "center",
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: radius.pill,
+    },
+    deltaText: {
+      ...typeStyles.caption,
+      fontWeight: "600",
+    },
+    balanceStatsRow: {
+      flexDirection: "row",
+      justifyContent: "space-around",
+      marginTop: 8,
+      paddingTop: 12,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+    },
+    balanceStatItem: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+    },
+    balanceStatDot: { width: 8, height: 8, borderRadius: 4 },
+    balanceStatLabel: {
+      ...typeStyles.caption,
+      color: colors.textMuted,
+      fontSize: 11,
+    },
+    balanceStatValue: {
+      ...typeStyles.amount,
+      fontSize: 14,
+      fontWeight: "700",
+    },
 
+    // Segment
     segment: {
       flexDirection: "row",
       backgroundColor: colors.surface,
       borderRadius: radius.pill,
       padding: 4,
-      marginBottom: 4,
+      gap: 4,
     },
     segmentBtn: {
       flex: 1,
-      textAlign: "center",
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
       paddingVertical: 10,
+      paddingHorizontal: 8,
       borderRadius: radius.pill,
-      overflow: "hidden",
-      ...typeStyles.body,
+    },
+    segmentText: {
+      ...typeStyles.caption,
       color: colors.textSecondary,
       fontWeight: "600",
     },
-    totalLine: {
+    segmentAmount: {
       ...typeStyles.caption,
-      color: colors.textSecondary,
-      marginBottom: 4,
+      color: colors.textMuted,
+      fontVariant: ["tabular-nums"],
+      fontSize: 12,
     },
 
-    budgetBlock: { gap: 8 },
-    budgetTitle: {
+    // Categories section
+    categoriesSection: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.l,
+      padding: 16,
+      gap: 12,
+    },
+    sectionLabel: {
       ...typeStyles.caption,
       color: colors.textSecondary,
       fontWeight: "700",
       textTransform: "uppercase",
       letterSpacing: 0.5,
     },
-    budgetHint: {
-      ...typeStyles.caption,
-      color: colors.textMuted,
-    },
-
     categoryRow: {
-      backgroundColor: colors.surface,
+      backgroundColor: colors.background,
       borderRadius: radius.m,
       padding: 12,
       gap: 8,
@@ -470,7 +682,6 @@ const makeStyles = (colors: ThemeColors) =>
       ...typeStyles.caption,
       color: colors.textSecondary,
     },
-
     barBg: {
       height: 6,
       borderRadius: 3,
@@ -478,18 +689,58 @@ const makeStyles = (colors: ThemeColors) =>
       overflow: "hidden",
     },
     barFill: { height: "100%", borderRadius: 3 },
+    pctRow: { alignItems: "flex-end" },
     pct: {
       ...typeStyles.caption,
       color: colors.textMuted,
       textAlign: "right",
     },
-    empty: {
-      ...typeStyles.body,
+
+    // Budgets section
+    budgetsSection: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.l,
+      padding: 16,
+      gap: 12,
+    },
+    budgetEmpty: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: 10,
+      paddingVertical: 8,
+    },
+    budgetEmptyText: {
+      ...typeStyles.caption,
       color: colors.textMuted,
-      textAlign: "center",
-      marginTop: 32,
+      flex: 1,
+      lineHeight: 18,
     },
 
+    // Empty card
+    emptyCard: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.l,
+      padding: 32,
+      alignItems: "center",
+      gap: 8,
+    },
+    emptyIcon: {
+      width: 56,
+      height: 56,
+      borderRadius: 28,
+      backgroundColor: colors.background,
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: 4,
+    },
+    emptyTitle: { ...typeStyles.h2, color: colors.textPrimary },
+    emptyHint: {
+      ...typeStyles.caption,
+      color: colors.textMuted,
+      textAlign: "center",
+    },
+
+    // Modal
     pickerOverlay: {
       flex: 1,
       justifyContent: "center",
