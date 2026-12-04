@@ -2,6 +2,36 @@
 
 Трекер личных финансов: учёт доходов и расходов, категории с эмодзи и цветами, история по месяцам с поиском, фильтрами и массовым удалением, статистика по категориям. Тёмная и светлая тема (с авто-режимом), локальное хранение в SQLite, экспорт/импорт JSON.
 
+## 🚦 Текущее состояние (handoff)
+
+**Версия схемы БД:** `DB_VERSION = 9` (`src/db/index.ts`).
+
+**Готово (сессия 2026-12-04):**
+- 🧠 Биометрия — `src/components/BiometricGate.tsx`, обёртка в `_layout.tsx`, `expo-local-authentication`. Блокирует при холодном старте и возврате из фона. Онбординг поверх.
+- 📸 Фото чеков — `transactions.receipt_uri` (миграция v8→v9, `ALTER TABLE`), `expo-image-picker` + `expo-image`, кнопка «Прикрепить фото» в `TransactionForm`. В списках **не отображается** (задел).
+- ⚙️ Настройки переделаны в **menu-style**: единый скролл, секции «Внешний вид / Управление / Данные / О приложении / Сброс». Подэкраны `src/app/settings/{categories,accounts,tags}.tsx`. Валюта — bottom sheet со списком (`CURRENCY_NAMES`).
+- 📊 Статистика — dashboard: карточка баланса с дельтой к прошлому месяцу, график с «призрачными» барами и суммами в легенде, сегмент Расходы/Доходы с суммами внутри, донат, «По категориям», «Бюджеты».
+- 🏠 Главная — balance-first: крупный счёт, «+» у «Последних операций», шаблоны компактными pills внизу.
+- ➕ Форма операции — сумма по центру, `CategoryPicker` (bottom sheet с поиском) вместо сетки, дата с иконкой, заметка многострочная.
+- 💱 Валюта — `useTheme().currency`, не из `theme.ts` (там только `DEFAULT_CURRENCY` и `CURRENCY_OPTIONS`).
+
+**Известные шероховатости:**
+- Metro предупреждает `Require cycle: db/index.ts ↔ db/categories.ts` — безопасно, не фикс.
+- Если `DB_VERSION` поднят **после** успешного запуска — блок миграции не выполнится (`user_version` уже равен новой). Лечится повторным `+1` и переименованием `if (fromVersion < N)`. Сейчас поэтому `9`, а не `8`.
+- `receipt_uri` сохраняется, но нигде в истории/главном не показывается — только превью в форме.
+
+**Следующее (roadmap v1.3):**
+- `[ ]` CSV/OFX импорт (маппинг колонок, дедуп по хешу)
+- `[ ]` Геолокация в операции (`expo-location`, опционально)
+- `[ ]` Показ чека в `TransactionItem` (иконка-индикатор + тап → full-screen)
+- `[ ]` Мультивалютность с курсами (требует решения: ручной ввод или API)
+- `[ ]` E2E Maestro, Sentry, i18n — инфраструктура.
+
+**Перед стартом новой сессии:**
+- `npm install` (patch-package для emoji-selector)
+- `npx expo start -c` (после правок навигации/миграций)
+- `npx tsc --noEmit && npm run lint && npm test`
+
 ## Стек
 
 - **Expo SDK 58** · **React Native 0.88** · **React 19**
@@ -41,6 +71,8 @@
 - 🎠 Главный экран: свайп между счетами с точками-индикаторами, фильтр по счёту в истории и статистике
 - ⇄ Переводы между счетами: экран `/transfer`, учёт в балансе счёта, объединённая история с операциями, свайп-удаление и редактирование
 - 🎨 Визуал: главный «баланс-первый» (крупный счёт, шаблоны — компактные pills внизу), сетка категорий в форме, единые фильтры в истории, вкладки настроек 2×2
+- 🔐 Биометрическая защита при старте и возврате из фона
+- 📸 Фото чеков в операциях (превью в форме)
 - 💾 Всё локально — без сети, без аккаунтов
 
 ## Запуск
@@ -81,6 +113,10 @@ src/
     edit/[id].tsx            # Редактирование операции (modal)
     recurring.tsx            # управление регулярными операциями (modal-стек)
     transfer.tsx             # создание/редактирование перевода (modal)
+    settings/
+      categories.tsx         # подэкран «Категории»
+      accounts.tsx           # подэкран «Счета»
+      tags.tsx               # подэкран «Теги»
   components/
     TransactionForm.tsx      # общая форма add/edit
     TransactionItem.tsx      # строка операции, с чекбоксом в режиме выбора
@@ -99,6 +135,8 @@ src/
     Skeleton.tsx             # пульсирующий плейсхолдер загрузки
     Toast.tsx                # ToastProvider + useToast
     Onboarding.tsx           # 3 слайда при первом запуске
+    BiometricGate.tsx        # блокировка при старте/возврате
+    CategoryPicker.tsx       # bottom sheet выбора категории с поиском
     settings/CategorySettings.tsx
     settings/TagSettings.tsx # список/переименование/удаление тегов
     settings/AccountSettings.tsx # список/создание/редактирование/дефолт/удаление счетов
@@ -180,7 +218,7 @@ templates       (id, amount, type, category_id → categories.id,
 - **Импорт JSON** — `DocumentPicker.getDocumentAsync({ copyToCacheDirectory: false })` + ручное копирование `content://` через `FileSystem.copyAsync` в `documentDirectory`. Это обходит ограничение Expo Go на чтение `file://` из кэша пикера.
 - **Регулярные операции** (`src/db/recurring.ts`). Таблица `recurring_rules` с полями `frequency` (daily/weekly/monthly/yearly), `interval`, `start_date`, `next_date`, `end_date`, `is_active`. `processRecurringRules()` вызывается в `_layout.tsx` после загрузки настроек: для каждого активного правила генерирует транзакции от `next_date` до сегодня и сдвигает `next_date` через `advanceDate()`. `advanceDate` корректно обрабатывает короткие месяцы (31-е → 28/29 февраля). Защита от бесконечного цикла — `safety < 365`. Если `next_date > end_date` — правило деактивируется (`is_active = 0`). **Не запускать `processRecurringRules` в `useFocusEffect`** — только при старте приложения, иначе дубли.
 - **Бюджеты** (`src/db/budgets.ts`). Таблица `budgets` с `UNIQUE (category_id, month)`, поле `limit_amount`. Бюджет задаётся в модалке редактирования категории и привязан к текущему календарному месяцу. `HistoryStats` показывает строку «Бюджет: X / Y» и красный «Превышен» при `s.total > limit`. Пороги 80%/100% для прогресс-бара.
-- **Миграции БД** (`src/db/index.ts`). Пошаговые, через `migrate(db, fromVersion)` с `if (fromVersion < N)`. **Не использовать DROP при `DB_VERSION++`** — только `ALTER TABLE` / `CREATE TABLE IF NOT EXISTS` в шагах миграции. - Текущая версия — `DB_VERSION = 7`.
+- **Миграции БД** (`src/db/index.ts`). Пошаговые, через `migrate(db, fromVersion)` с `if (fromVersion < N)`. **Не использовать DROP при `DB_VERSION++`** — только `ALTER TABLE` / `CREATE TABLE IF NOT EXISTS` в шагах миграции. - Текущая версия — `DB_VERSION = 9`.
 - `transfers` — **отдельная таблица**, не `transactions.type = 'transfer'`. Причины: не ломает CHECK в `transactions`, не попадает в доходы/расходы/статистику/бюджеты, не ломает recurring/templates. «Все счёта» → дельта от переводов = 0.
 - `transfers.amount > 0`, `from_account_id != to_account_id` — CHECK в схеме. Валидация дублируется в `addTransfer`/`updateTransfer`.
 - `deleteAccount(id)` удаляет переводы, где счёт участвует (`DELETE WHERE from_account_id = id OR to_account_id = id`) — переносить некуда, from и to разные.
@@ -194,6 +232,7 @@ templates       (id, amount, type, category_id → categories.id,
 - **Главный экран — pager на `ScrollView`.** `horizontal` + `pagingEnabled` + `contentOffset` + `key={pages.length}`. При 1 счёте pager отключён (`scrollEnabled: false`), точек нет. `pageIndex` клампится внутри `load()`, **не** в `useEffect` — иначе `react-hooks/set-state-in-effect` (React Compiler). `ref` на `ScrollView` — `useRef<ComponentRef<typeof ScrollView>>` (RN 0.88: `ScrollView` — функция, класс-тип не подходит).
 - **Переводы — отдельная таблица.** `src/db/transfers.ts` — CRUD + `getTransferDelta(month, accountId)` (возвращает +/− дельту для счёта, 0 для «все счёта»). На главном баланс страницы = `getMonthlyTotals().balance + getTransferDelta()`. В истории `transactions` и `transfers` сливаются в `HistoryItem[]` с discriminant `kind: "tx" | "transfer"`, ключи `tx-{id}` / `tr-{id}` для `selectedIds`. Перевод тапом открывает `/transfer?id=X` (edit), свайп — confirm-delete, long-press — режим массового выбора. Backup v7 экспортирует `transfers` и импортирует с валидацией ссылок на `accounts` (пропускает битые).
 - **Главный — «balance-first».** `FlatList` с `ListHeaderComponent` (карточка баланса + заголовок «Последние операции» с «+»). `QuickTemplates` — **внизу**, под `ScrollView`-pager, компактными pills (`pillEmoji` + сумма + категория), высота ~44px. `getRecentTransactions` теперь делает `LEFT JOIN categories` → строки показывают эмодзи, название категории и заметку. Точки-индикаторы — 5×5, активная — 14×5 (`goldBright`). Форма добавления: сумма по центру, категории — сетка `31.5%` × 3 колонки. История: фильтры «Все/Расходы/Доходы/Переводы» — 4 равных чипа через `flex: 1`, **без** `ScrollView` (иначе схлопывались/перекрывались). Вкладки настроек — 2×2 через `flexBasis: "48%"`.
+- `receipt_uri` — file:// URI фото чека. Миграция v8→v9 через `ALTER TABLE ... ADD COLUMN`. Пока только в форме, не в списках.
 
 ## Roadmap
 
@@ -226,9 +265,9 @@ templates       (id, amount, type, category_id → categories.id,
 - [x] **Несколько кошельков/счетов** — наличные, карта, вклад; `accounts`, `transactions.account_id`
 - [x] **Переводы между счетами** — отдельная таблица `transfers`, экран `/transfer`, объединённая история
 - [ ] **Мультивалютность** — `currencies`, курс на дату, конвертация в базовую для статистики
-- [ ] **Фото чеков** — `expo-image-picker`, `FileSystem`, превью в операции
+- [x] **Фото чеков** — `expo-image-picker`, `expo-image`, превью в форме (в списках — TODO)
 - [ ] **Импорт CSV/OFX** — маппинг колонок, дедупликация по хешу
-- [ ] **Биометрическая защита** — `expo-local-authentication` на старте
+- [x] **Биометрическая защита** — `expo-local-authentication`, блокировка при старте и резюме
 - [ ] **Геолокация в операции** (опционально) — `expo-location`
 
 ### 🌐 v2.0 — Синхронизация и масштаб
