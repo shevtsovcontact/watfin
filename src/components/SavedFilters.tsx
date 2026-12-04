@@ -36,7 +36,13 @@ type Props = {
 };
 
 const typeLabel = (t: SavedFilterType) =>
-  t === "expense" ? "Расходы" : t === "income" ? "Доходы" : "Все";
+  t === "expense"
+    ? "Расходы"
+    : t === "income"
+      ? "Доходы"
+      : t === "transfer"
+        ? "Переводы"
+        : "Все";
 
 export default function SavedFilters({
   current,
@@ -60,7 +66,7 @@ export default function SavedFilters({
   useFocusEffect(
     useCallback(() => {
       load();
-    }, [load]),
+    }, [load])
   );
 
   const hasActive =

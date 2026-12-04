@@ -526,17 +526,15 @@ export default function HistoryScreen() {
                 </ScrollView>
               )}
 
-              {filter !== "transfer" && (
-                <SavedFilters
-                  current={{
-                    type: filter,
-                    categoryId: categoryFilter,
-                    tag: tagFilter,
-                  }}
-                  categoryName={selectedCategory?.name ?? null}
-                  onApply={applySavedFilter}
-                />
-              )}
+              <SavedFilters
+                current={{
+                  type: filter,
+                  categoryId: categoryFilter,
+                  tag: tagFilter,
+                }}
+                categoryName={selectedCategory?.name ?? null}
+                onApply={applySavedFilter}
+              />
 
               {allTags.length > 0 && (
                 <ScrollView

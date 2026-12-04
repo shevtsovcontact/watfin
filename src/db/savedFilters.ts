@@ -1,7 +1,7 @@
 import { getSetting, setSetting } from "./settings";
 import type { TxType } from "./transactions";
 
-export type SavedFilterType = "all" | TxType;
+export type SavedFilterType = "all" | TxType | "transfer";
 
 export interface SavedFilter {
   id: string;
@@ -25,7 +25,10 @@ function parse(raw: string | null): SavedFilter[] {
       return (
         typeof f.id === "string" &&
         typeof f.name === "string" &&
-        (f.type === "all" || f.type === "expense" || f.type === "income") &&
+        (f.type === "all" ||
+          f.type === "expense" ||
+          f.type === "income" ||
+          f.type === "transfer") &&
         (f.categoryId === null || typeof f.categoryId === "number") &&
         (f.tag === null || typeof f.tag === "string")
       );
@@ -44,7 +47,7 @@ async function write(filters: SavedFilter[]): Promise<void> {
 }
 
 export async function addSavedFilter(
-  f: Omit<SavedFilter, "id">,
+  f: Omit<SavedFilter, "id">
 ): Promise<SavedFilter[]> {
   const list = await getSavedFilters();
   const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
