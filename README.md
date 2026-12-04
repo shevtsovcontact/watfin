@@ -10,6 +10,7 @@
 - **TypeScript**, шрифты **Unbounded** + **Manrope**
 - **@react-native-community/datetimepicker**, **react-native-emoji-selector** (через `patch-package`)
 - **expo-file-system** / **expo-sharing** / **expo-document-picker** — бэкап и восстановление
+- **expo-constants** — версия приложения на экране «О приложении»
 
 ## Возможности
 
@@ -38,6 +39,8 @@
 - 👆 Свайп-удаление операций в истории (`ReanimatedSwipeable`)
 - 🏦 Мультисчётность: несколько кошельков (наличные, карта, вклад), счёт по умолчанию, перенос операций при удалении
 - 🎠 Главный экран: свайп между счетами с точками-индикаторами, фильтр по счёту в истории и статистике
+- ⇄ Переводы между счетами: экран `/transfer`, учёт в балансе счёта, объединённая история с операциями, свайп-удаление и редактирование
+- 🎨 Визуал: главный «баланс-первый» (крупный счёт, шаблоны — компактные pills внизу), сетка категорий в форме, единые фильтры в истории, вкладки настроек 2×2
 - 💾 Всё локально — без сети, без аккаунтов
 
 ## Запуск
@@ -77,9 +80,11 @@ src/
       settings.tsx           # Настройки: тема, данные (экспорт/импорт), категории
     edit/[id].tsx            # Редактирование операции (modal)
     recurring.tsx            # управление регулярными операциями (modal-стек)
+    transfer.tsx             # создание/редактирование перевода (modal)
   components/
     TransactionForm.tsx      # общая форма add/edit
     TransactionItem.tsx      # строка операции, с чекбоксом в режиме выбора
+    TransferItem.tsx         # строка перевода (from → to), свайп-удаление
     HistoryStats.tsx         # статистика по категориям
     MonthlyChart.tsx         # столбчатый график доход/расход 6–12 мес.
     CategoryDonut.tsx        # круговая диаграмма (react-native-svg)
@@ -111,6 +116,7 @@ src/
     accounts.ts              # CRUD счетов, getDefaultAccount, deleteAccount с переносом
     stats.ts                 # getAppStats для экрана «О приложении»
     reset.ts                 # resetAllData с пересозданием дефолтного счёта и категорий
+    transfers.ts             # переводы: add/get/update/delete, getTransferDelta, getTransfersByMonth
   theme/
     theme.ts                 # палитры (dark/light), spacing, radius, ThemeContext, useTheme
     fonts.ts                 # шрифты и типографика
@@ -135,6 +141,9 @@ categories    (id, name, type, icon, color, emoji, is_default)
 accounts      (id, name, icon, color, initial_balance, is_default, created_at)
 transactions  (id, amount, type, category_id → categories.id,
                account_id → accounts.id, note, date, created_at)
+               transfers     (id, amount, from_account_id → accounts.id,
+               to_account_id → accounts.id, note, date, created_at,
+               CHECK (from_account_id != to_account_id))
 app_meta      (key, value)   -- служебные: seeded, theme_mode
 budgets         (id, category_id → categories.id, month, limit_amount, UNIQUE(category_id, month))
 recurring_rules (id, amount, type, category_id → categories.id, note,
@@ -171,7 +180,10 @@ templates       (id, amount, type, category_id → categories.id,
 - **Импорт JSON** — `DocumentPicker.getDocumentAsync({ copyToCacheDirectory: false })` + ручное копирование `content://` через `FileSystem.copyAsync` в `documentDirectory`. Это обходит ограничение Expo Go на чтение `file://` из кэша пикера.
 - **Регулярные операции** (`src/db/recurring.ts`). Таблица `recurring_rules` с полями `frequency` (daily/weekly/monthly/yearly), `interval`, `start_date`, `next_date`, `end_date`, `is_active`. `processRecurringRules()` вызывается в `_layout.tsx` после загрузки настроек: для каждого активного правила генерирует транзакции от `next_date` до сегодня и сдвигает `next_date` через `advanceDate()`. `advanceDate` корректно обрабатывает короткие месяцы (31-е → 28/29 февраля). Защита от бесконечного цикла — `safety < 365`. Если `next_date > end_date` — правило деактивируется (`is_active = 0`). **Не запускать `processRecurringRules` в `useFocusEffect`** — только при старте приложения, иначе дубли.
 - **Бюджеты** (`src/db/budgets.ts`). Таблица `budgets` с `UNIQUE (category_id, month)`, поле `limit_amount`. Бюджет задаётся в модалке редактирования категории и привязан к текущему календарному месяцу. `HistoryStats` показывает строку «Бюджет: X / Y» и красный «Превышен» при `s.total > limit`. Пороги 80%/100% для прогресс-бара.
-- **Миграции БД** (`src/db/index.ts`). Пошаговые, через `migrate(db, fromVersion)` с `if (fromVersion < N)`. **Не использовать DROP при `DB_VERSION++`** — только `ALTER TABLE` / `CREATE TABLE IF NOT EXISTS` в шагах миграции. - Текущая версия — `DB_VERSION = 6`.
+- **Миграции БД** (`src/db/index.ts`). Пошаговые, через `migrate(db, fromVersion)` с `if (fromVersion < N)`. **Не использовать DROP при `DB_VERSION++`** — только `ALTER TABLE` / `CREATE TABLE IF NOT EXISTS` в шагах миграции. - Текущая версия — `DB_VERSION = 7`.
+- `transfers` — **отдельная таблица**, не `transactions.type = 'transfer'`. Причины: не ломает CHECK в `transactions`, не попадает в доходы/расходы/статистику/бюджеты, не ломает recurring/templates. «Все счёта» → дельта от переводов = 0.
+- `transfers.amount > 0`, `from_account_id != to_account_id` — CHECK в схеме. Валидация дублируется в `addTransfer`/`updateTransfer`.
+- `deleteAccount(id)` удаляет переводы, где счёт участвует (`DELETE WHERE from_account_id = id OR to_account_id = id`) — переносить некуда, from и to разные.
 - `transactions.account_id` — `NULL` допустим (старые данные), но `addTransaction` всегда резолвит `getDefaultAccount()`. `deleteAccount` переносит операции/правила/шаблоны на счёт по умолчанию — единственный счёт удалить нельзя, счёт по умолчанию удалить нельзя без смены дефолта.
 - `accounts.initial_balance` — в БД есть, в UI и расчётах **пока не используется** (задел на будущее).
 - **`advanceDate(ymd, frequency, interval, anchorDay?)`** (`src/utils/dates.ts`). Для `monthly`/`yearly` `anchorDay` сохраняет исходное число месяца из `start_date`. `processRecurringRules` передаёт `parseLocalDate(rule.startDate).getDate()`. Без `anchorDay` 31-е «залипает» на 28/29/30 после первого короткого месяца — реальный баг, поймали тестом (`__tests__/utils/dates.test.ts`). `advanceDate` реэкспортируется из `recurring.ts` для совместимости.
@@ -180,6 +192,8 @@ templates       (id, amount, type, category_id → categories.id,
 - **Свайп-удаление — `ReanimatedSwipeable`, а не `Swipeable`.** В `react-native-gesture-handler` v3 корневой `Swipeable` удалён; используем `import ReanimatedSwipeable from "react-native-gesture-handler/ReanimatedSwipeable"`. Требует `GestureHandlerRootView` в корне (`_layout.tsx`) и `react-native-worklets/plugin` последним в `babel.config.js` (Reanimated 4). После правок Babel — только `npx expo start -c`. `TransactionItem` не оборачивается в `Swipeable`, если `selectable` включён (режим массового выбора) или `onDelete` не передан (главный экран).
 - **Счета через `useTheme()`.** `const { currency } = useTheme()` для форматирования, а `accountId` — обычный параметр функций `db/*` (не контекст). `getDefaultAccount()` лениво создаёт «Основной», если его нет — это защита для свежих установок и после `resetAllData`. В `addTransaction`/`createRecurringRule`/`processRecurringRules` `accountId == null` → резолвится в дефолтный.
 - **Главный экран — pager на `ScrollView`.** `horizontal` + `pagingEnabled` + `contentOffset` + `key={pages.length}`. При 1 счёте pager отключён (`scrollEnabled: false`), точек нет. `pageIndex` клампится внутри `load()`, **не** в `useEffect` — иначе `react-hooks/set-state-in-effect` (React Compiler). `ref` на `ScrollView` — `useRef<ComponentRef<typeof ScrollView>>` (RN 0.88: `ScrollView` — функция, класс-тип не подходит).
+- **Переводы — отдельная таблица.** `src/db/transfers.ts` — CRUD + `getTransferDelta(month, accountId)` (возвращает +/− дельту для счёта, 0 для «все счёта»). На главном баланс страницы = `getMonthlyTotals().balance + getTransferDelta()`. В истории `transactions` и `transfers` сливаются в `HistoryItem[]` с discriminant `kind: "tx" | "transfer"`, ключи `tx-{id}` / `tr-{id}` для `selectedIds`. Перевод тапом открывает `/transfer?id=X` (edit), свайп — confirm-delete, long-press — режим массового выбора. Backup v7 экспортирует `transfers` и импортирует с валидацией ссылок на `accounts` (пропускает битые).
+- **Главный — «balance-first».** `FlatList` с `ListHeaderComponent` (карточка баланса + заголовок «Последние операции» с «+»). `QuickTemplates` — **внизу**, под `ScrollView`-pager, компактными pills (`pillEmoji` + сумма + категория), высота ~44px. `getRecentTransactions` теперь делает `LEFT JOIN categories` → строки показывают эмодзи, название категории и заметку. Точки-индикаторы — 5×5, активная — 14×5 (`goldBright`). Форма добавления: сумма по центру, категории — сетка `31.5%` × 3 колонки. История: фильтры «Все/Расходы/Доходы/Переводы» — 4 равных чипа через `flex: 1`, **без** `ScrollView` (иначе схлопывались/перекрывались). Вкладки настроек — 2×2 через `flexBasis: "48%"`.
 
 ## Roadmap
 
@@ -210,7 +224,7 @@ templates       (id, amount, type, category_id → categories.id,
 ### 🚀 v1.3 — Расширенные сценарии
 
 - [x] **Несколько кошельков/счетов** — наличные, карта, вклад; `accounts`, `transactions.account_id`
-- [ ] **Переводы между счетами** — тип операции `transfer`
+- [x] **Переводы между счетами** — отдельная таблица `transfers`, экран `/transfer`, объединённая история
 - [ ] **Мультивалютность** — `currencies`, курс на дату, конвертация в базовую для статистики
 - [ ] **Фото чеков** — `expo-image-picker`, `FileSystem`, превью в операции
 - [ ] **Импорт CSV/OFX** — маппинг колонок, дедупликация по хешу
@@ -251,6 +265,8 @@ templates       (id, amount, type, category_id → categories.id,
 - **`Swipeable` удалён в gesture-handler v3.** Если в проекте где-то остался `import { Swipeable } from "react-native-gesture-handler"` — падает с `has no exported member 'Swipeable'`. Правильно — `ReanimatedSwipeable` (см. выше). На RN Web свайп не работает; там остаётся long-press → «Удалить».
 - **Бюджеты не фильтруются по счёту.** `getBudgetsForMonth(month)` возвращает лимиты на категорию за месяц независимо от счёта. Если пользователь на главном выбрал «Карта», а в `HistoryStats` смотрит бюджеты — прогресс-бар покажет сумму **по всем счетам**, а `spent` в `HistoryStats` (из `getCategoryStats(month, type, accountId)`) — только по карте. Рассогласование осознанное: бюджет — на категорию. Если нужны бюджеты на счёт — миграция и UI, вне B4.
 - **`accounts.initial_balance` не участвует в балансе.** Поле есть, но `getMonthlyTotals` его не учитывает. Баланс = доходы − расходы за месяц, без стартового остатка. Кандидат на v1.3 (баланс счёта = initial + Σ операций).
+- **Переводы не входят в статистику доход/расход.** `getMonthlyTotals`, `getCategoryStats`, `getMonthlyTotalsRange`, `getBudgetsForMonth` не учитывают `transfers` — осознанно: перевод не доход и не расход. Баланс счёта при этом учитывает (`getTransferDelta`). «Все счёта» → переводы взаимокомпенсируются, дельта 0.
+- **`SavedFilters` не умеет сохранять фильтр «Переводы».** `SavedFilterType = "all" | "expense" | "income"`. На вкладке «Переводы» блок сохранённых фильтров скрыт. Если понадобится — расширить тип + миграция JSON в `app_meta`, но пока это редкий сценарий.
 
 ## Лицензия
 
