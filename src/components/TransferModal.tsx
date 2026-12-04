@@ -43,6 +43,8 @@ export default function TransferModal({
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
+  const [rates, setRates] =
+    useState<Awaited<ReturnType<typeof getRates>>>(null);
 
   useEffect(() => {
     if (!visible) return;
@@ -60,9 +62,6 @@ export default function TransferModal({
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
-
-  const [rates, setRates] =
-    useState<Awaited<ReturnType<typeof getRates>>>(null);
 
   const from = accounts.find((a) => a.id === fromId) ?? null;
   const to = accounts.find((a) => a.id === toId) ?? null;
