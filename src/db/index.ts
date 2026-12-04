@@ -3,7 +3,7 @@ import { seedDefaultCategories } from "./categories";
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
-export const DB_VERSION = 8;
+export const DB_VERSION = 9;
 
 export function getDb(): Promise<SQLite.SQLiteDatabase> {
   if (!dbPromise) {
@@ -234,12 +234,14 @@ async function migrate(db: SQLite.SQLiteDatabase, fromVersion: number) {
     `);
   }
 
-    if (fromVersion < 8) {
-    const cols = await db.getAllAsync<{ name: string }>("PRAGMA table_info(transactions)");
-    if (!cols.some((c) => c.name === "receipt_uri")) {
-      await db.execAsync("ALTER TABLE transactions ADD COLUMN receipt_uri TEXT");
-    }
-  }
+  if (fromVersion < 9) {
+     const cols = await db.getAllAsync<{ name: string }>(
+       "PRAGMA table_info(transactions)",
+     );
+     if (!cols.some((c) => c.name === "receipt_uri")) {
+       await db.execAsync("ALTER TABLE transactions ADD COLUMN receipt_uri TEXT");
+     }
+   }
 
   await db.execAsync(`PRAGMA user_version = ${DB_VERSION}`);
 }

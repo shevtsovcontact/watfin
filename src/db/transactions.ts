@@ -13,7 +13,7 @@ export interface Transaction {
   accountId?: number | null;
   note: string | null;
   date: string;
-  receiptUri?: string | null;
+ receiptUri?: string | null;
 }
 
 export async function addTransaction(tx: Omit<Transaction, "id">) {
@@ -126,12 +126,21 @@ export async function updateTransaction(
     [id],
   );
   const accountId =
-    tx.accountId !== undefined ? tx.accountId : (cur?.account_id ?? null);
+    tx.accountId !== undefined ? tx.accountId : cur?.account_id ?? null;
   await db.runAsync(
     `UPDATE transactions
      SET amount = ?, type = ?, category_id = ?, note = ?, date = ?, account_id = ?, receipt_uri = ?
      WHERE id = ?`,
-    [tx.amount, tx.type, tx.categoryId, tx.note, tx.date, accountId, tx.receiptUri ?? null, id],
+    [
+      tx.amount,
+      tx.type,
+      tx.categoryId,
+      tx.note,
+      tx.date,
+      accountId,
+      tx.receiptUri ?? null,
+      id,
+    ],
   );
 }
 
