@@ -21,16 +21,23 @@ import {
   type TransactionWithCategory,
   type TxType,
 } from "../../db/transactions";
+import {
+  deleteTransfer,
+  deleteTransfers,
+  getTransfersByMonth,
+  type TransferWithAccounts,
+} from "../../db/transfers";
 import { getAccounts, type Account } from "../../db/accounts";
 import TransactionItem from "../../components/TransactionItem";
+import TransferItem from "../../components/TransferItem";
 import ConfirmDialog from "../../components/ConfirmDialog";
 import HistoryStats from "../../components/HistoryStats";
 import EmptyState from "../../components/EmptyState";
 import Skeleton from "../../components/Skeleton";
-import { useToast, humanError } from "../../components/Toast";
-import { extractTags, hasTag } from "../../utils/tags";
 import SavedFilters from "../../components/SavedFilters";
 import type { SavedFilter } from "../../db/savedFilters";
+import { useToast, humanError } from "../../components/Toast";
+import { extractTags, hasTag } from "../../utils/tags";
 
 const monthKey = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -58,7 +65,14 @@ const formatDateLabel = (ymd: string) => {
 };
 
 type HistoryTab = "operations" | "stats";
-type TxFilter = "all" | TxType;
+type TxFilter = "all" | TxType | "transfer";
+
+type HistoryItem =
+  | { kind: "tx"; data: TransactionWithCategory }
+  | { kind: "transfer"; data: TransferWithAccounts };
+
+const itemKey = (item: HistoryItem) =>
+  item.kind === "tx" ? `tx-${item.data.id}` : `tr-${item.data.id}`;
 
 export default function HistoryScreen() {
   const { colors } = useTheme();
@@ -76,12 +90,15 @@ export default function HistoryScreen() {
   const [query, setQuery] = useState("");
   const [month, setMonth] = useState(monthKey(new Date()));
   const [txs, setTxs] = useState<TransactionWithCategory[]>([]);
+  const [transfers, setTransfers] = useState<TransferWithAccounts[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // selection
-  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
-  const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{
+    kind: "tx" | "transfer";
+    id: number;
+  } | null>(null);
 
   const currentMonthKey = monthKey(new Date());
   const isCurrentMonth = month === currentMonthKey;
@@ -90,7 +107,12 @@ export default function HistoryScreen() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setTxs(await getTransactionsByMonth(month, accountFilter));
+      const [t, tr] = await Promise.all([
+        getTransactionsByMonth(month, accountFilter),
+        getTransfersByMonth(month, accountFilter),
+      ]);
+      setTxs(t);
+      setTransfers(tr);
     } finally {
       setLoading(false);
     }
@@ -100,11 +122,12 @@ export default function HistoryScreen() {
     useCallback(() => {
       load();
       getAccounts().then(setAccounts);
-      setSelectedIds(new Set()); // сброс выбора при возврате на экран
+      setSelectedIds(new Set());
     }, [load]),
   );
 
   const activeCategories = useMemo(() => {
+    if (filter === "transfer") return [];
     const map = new Map<
       number,
       { id: number; name: string; emoji: string | null }
@@ -127,7 +150,9 @@ export default function HistoryScreen() {
     () => activeCategories.find((c) => c.id === categoryFilter) ?? null,
     [activeCategories, categoryFilter],
   );
+
   const allTags = useMemo(() => {
+    if (filter === "transfer") return [];
     const seen = new Set<string>();
     const out: string[] = [];
     for (const t of txs) {
@@ -143,40 +168,56 @@ export default function HistoryScreen() {
     return out;
   }, [txs, filter]);
 
-  const filteredTxs = useMemo(() => {
+  const filteredItems = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return txs.filter((t) => {
-      if (filter !== "all" && t.type !== filter) return false;
-      if (categoryFilter !== null && t.categoryId !== categoryFilter)
-        return false;
-      if (tagFilter !== null && !hasTag(t.note, tagFilter)) return false;
-      if (!q) return true;
-      const inNote = t.note?.toLowerCase().includes(q) ?? false;
-      const inCategory = t.categoryName?.toLowerCase().includes(q) ?? false;
-      return inNote || inCategory;
-    });
-  }, [txs, filter, query, categoryFilter, tagFilter]);
+    const items: HistoryItem[] = [];
+
+    if (filter === "all" || filter === "transfer") {
+      for (const tr of transfers) {
+        if (q) {
+          const inNote = tr.note?.toLowerCase().includes(q) ?? false;
+          const inFrom = tr.fromAccountName?.toLowerCase().includes(q) ?? false;
+          const inTo = tr.toAccountName?.toLowerCase().includes(q) ?? false;
+          if (!inNote && !inFrom && !inTo) continue;
+        }
+        items.push({ kind: "transfer", data: tr });
+      }
+    }
+
+    if (filter !== "transfer") {
+      for (const t of txs) {
+        if (filter !== "all" && t.type !== filter) continue;
+        if (categoryFilter !== null && t.categoryId !== categoryFilter)
+          continue;
+        if (tagFilter !== null && !hasTag(t.note, tagFilter)) continue;
+        if (q) {
+          const inNote = t.note?.toLowerCase().includes(q) ?? false;
+          const inCategory = t.categoryName?.toLowerCase().includes(q) ?? false;
+          if (!inNote && !inCategory) continue;
+        }
+        items.push({ kind: "tx", data: t });
+      }
+    }
+
+    return items;
+  }, [txs, transfers, filter, query, categoryFilter, tagFilter]);
 
   const sections = useMemo(() => {
-    const groups: Record<string, TransactionWithCategory[]> = {};
-    for (const tx of filteredTxs) (groups[tx.date] ??= []).push(tx);
+    const groups: Record<string, HistoryItem[]> = {};
+    for (const item of filteredItems) {
+      const date = item.kind === "tx" ? item.data.date : item.data.date;
+      (groups[date] ??= []).push(item);
+    }
     return Object.entries(groups)
       .sort(([a], [b]) => b.localeCompare(a))
       .map(([date, data]) => ({ title: date, data }));
-  }, [filteredTxs]);
+  }, [filteredItems]);
 
   const handleSetTypeFilter = (f: TxFilter) => {
     if (f === filter) return;
     setFilter(f);
     setCategoryFilter(null);
     setTagFilter(null);
-  };
-
-  const applySavedFilter = (f: SavedFilter) => {
-    setFilter(f.type);
-    setCategoryFilter(f.categoryId);
-    setTagFilter(f.tag);
-    setSelectedIds(new Set());
   };
 
   const changeMonth = (delta: number) => {
@@ -193,61 +234,84 @@ export default function HistoryScreen() {
     setSelectedIds(new Set());
   };
 
-  const toggleSelection = (id: number) => {
+  const toggleSelection = (key: string) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
       return next;
     });
   };
 
-  const handlePress = (id: number) => {
+  const handlePress = (item: HistoryItem) => {
     if (selectionActive) {
-      toggleSelection(id);
-    } else {
+      toggleSelection(itemKey(item));
+      return;
+    }
+    if (item.kind === "tx") {
       router.push({
         pathname: "/edit/[id]",
-        params: { id: String(id) },
+        params: { id: String(item.data.id) },
+      });
+    } else {
+      router.push({
+        pathname: "/transfer",
+        params: { id: String(item.data.id) },
       });
     }
   };
 
-  const handleLongPress = (id: number) => {
-    toggleSelection(id);
+  const handleLongPress = (item: HistoryItem) => {
+    toggleSelection(itemKey(item));
+  };
+
+  const applySavedFilter = (f: SavedFilter) => {
+    setFilter(f.type);
+    setCategoryFilter(f.categoryId);
+    setTagFilter(f.tag);
+    setSelectedIds(new Set());
   };
 
   const confirmBulkDeleteAction = async () => {
-    const ids = [...selectedIds];
+    const keys = [...selectedIds];
+    const txIds: number[] = [];
+    const trIds: number[] = [];
+    for (const k of keys) {
+      if (k.startsWith("tx-")) txIds.push(Number(k.slice(3)));
+      else if (k.startsWith("tr-")) trIds.push(Number(k.slice(3)));
+    }
     try {
-      await deleteTransactions(ids);
+      if (txIds.length > 0) await deleteTransactions(txIds);
+      if (trIds.length > 0) await deleteTransfers(trIds);
       setConfirmBulkDelete(false);
       setSelectedIds(new Set());
       await load();
       toast.show(
-        ids.length === 1
-          ? "Операция удалена"
-          : `Удалено ${ids.length} операций`,
+        keys.length === 1 ? "Удалено" : `Удалено ${keys.length}`,
         "success",
       );
     } catch (e) {
-      console.error("Не удалось удалить операции:", e);
-      toast.show(humanError(e, "Не удалось удалить операции"), "error");
+      console.error("Не удалось удалить:", e);
+      toast.show(humanError(e, "Не удалось удалить"), "error");
     }
   };
 
   const confirmSingleDelete = async () => {
-    if (pendingDeleteId === null) return;
-    const id = pendingDeleteId;
+    if (!pendingDelete) return;
     try {
-      await deleteTransaction(id);
-      setPendingDeleteId(null);
+      if (pendingDelete.kind === "tx")
+        await deleteTransaction(pendingDelete.id);
+      else await deleteTransfer(pendingDelete.id);
+      setPendingDelete(null);
       await load();
-      toast.show("Операция удалена", "success");
+      toast.show(
+        pendingDelete.kind === "tx" ? "Операция удалена" : "Перевод удалён",
+        "success",
+      );
     } catch (e) {
-      console.error("Не удалось удалить операцию:", e);
-      setPendingDeleteId(null);
-      toast.show(humanError(e, "Не удалось удалить операцию"), "error");
+      console.error("Не удалось удалить:", e);
+      setPendingDelete(null);
+      toast.show(humanError(e, "Не удалось удалить"), "error");
     }
   };
 
@@ -258,11 +322,13 @@ export default function HistoryScreen() {
       ? `Нет операций с тегом #${tagFilter}`
       : categoryFilter !== null
         ? "Нет операций по этой категории"
-        : filter === "all"
-          ? "За этот месяц операций нет"
-          : filter === "expense"
-            ? "За этот месяц расходов нет"
-            : "За этот месяц доходов нет";
+        : filter === "transfer"
+          ? "За этот месяц переводов нет"
+          : filter === "all"
+            ? "За этот месяц операций нет"
+            : filter === "expense"
+              ? "За этот месяц расходов нет"
+              : "За этот месяц доходов нет";
 
   return (
     <View style={styles.container}>
@@ -355,7 +421,7 @@ export default function HistoryScreen() {
                   style={styles.searchInput}
                   value={query}
                   onChangeText={setQuery}
-                  placeholder="Поиск по заметке или категории"
+                  placeholder="Поиск по заметке, категории или счёту"
                   placeholderTextColor={colors.textMuted}
                   autoCorrect={false}
                   returnKeyType="search"
@@ -389,29 +455,32 @@ export default function HistoryScreen() {
                   activeColor={colors.income}
                   onPress={() => handleSetTypeFilter("income")}
                 />
+                <FilterChip
+                  label="Переводы"
+                  active={filter === "transfer"}
+                  activeColor={colors.iceDeep}
+                  onPress={() => handleSetTypeFilter("transfer")}
+                />
               </View>
 
               {accounts.length > 1 && (
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.filterRow}
+                  contentContainerStyle={styles.accountRow}
                 >
                   <TouchableOpacity
                     style={[
-                      styles.filterChip,
-                      accountFilter === null && {
-                        backgroundColor: colors.goldBright,
-                        borderColor: colors.goldBright,
-                      },
+                      styles.accountChip,
+                      accountFilter === null && styles.accountChipActive,
                     ]}
                     onPress={() => setAccountFilter(null)}
                     activeOpacity={0.7}
                   >
                     <Text
                       style={[
-                        styles.filterText,
-                        accountFilter === null && styles.filterTextActive,
+                        styles.accountChipText,
+                        accountFilter === null && styles.accountChipTextActive,
                       ]}
                     >
                       Все счёта
@@ -423,19 +492,16 @@ export default function HistoryScreen() {
                       <TouchableOpacity
                         key={a.id}
                         style={[
-                          styles.filterChip,
-                          active && {
-                            backgroundColor: colors.iceDeep,
-                            borderColor: colors.ice,
-                          },
+                          styles.accountChip,
+                          active && styles.accountChipActive,
                         ]}
                         onPress={() => setAccountFilter(a.id)}
                         activeOpacity={0.7}
                       >
                         <Text
                           style={[
-                            styles.filterText,
-                            active && styles.filterTextActive,
+                            styles.accountChipText,
+                            active && styles.accountChipTextActive,
                           ]}
                         >
                           {a.name}
@@ -448,7 +514,7 @@ export default function HistoryScreen() {
 
               <SavedFilters
                 current={{
-                  type: filter,
+                  type: filter === "transfer" ? "all" : filter,
                   categoryId: categoryFilter,
                   tag: tagFilter,
                 }}
@@ -550,24 +616,47 @@ export default function HistoryScreen() {
         ) : (
           <SectionList
             sections={sections}
-            keyExtractor={(item) => String(item.id)}
+            keyExtractor={itemKey}
             renderSectionHeader={({ section }) => (
               <Text style={styles.sectionHeader}>
                 {formatDateLabel(section.title)}
               </Text>
             )}
-            renderItem={({ item }) => (
-              <TransactionItem
-                tx={item}
-                selectable={selectionActive}
-                selected={selectedIds.has(item.id)}
-                onPress={() => handlePress(item.id)}
-                onLongPress={() => handleLongPress(item.id)}
-                onDelete={() => setPendingDeleteId(item.id)}
-              />
-            )}
+            renderItem={({ item }) => {
+              const key = itemKey(item);
+              const selected = selectedIds.has(key);
+              if (item.kind === "tx") {
+                return (
+                  <TransactionItem
+                    tx={item.data}
+                    selectable={selectionActive}
+                    selected={selected}
+                    onPress={() => handlePress(item)}
+                    onLongPress={() => handleLongPress(item)}
+                    onDelete={() =>
+                      setPendingDelete({ kind: "tx", id: item.data.id })
+                    }
+                  />
+                );
+              }
+              return (
+                <TransferItem
+                  transfer={item.data}
+                  selectable={selectionActive}
+                  selected={selected}
+                  onPress={() => handlePress(item)}
+                  onLongPress={() => handleLongPress(item)}
+                  onDelete={() =>
+                    setPendingDelete({ kind: "transfer", id: item.data.id })
+                  }
+                />
+              );
+            }}
             ListEmptyComponent={
-              hasQuery || categoryFilter !== null || filter !== "all" ? (
+              hasQuery ||
+              categoryFilter !== null ||
+              tagFilter !== null ||
+              filter !== "all" ? (
                 <Text style={styles.empty}>{emptyText}</Text>
               ) : (
                 <EmptyState
@@ -588,7 +677,6 @@ export default function HistoryScreen() {
         <HistoryStats month={month} accountId={accountFilter} />
       )}
 
-      {/* Модалка выбора категории */}
       <Modal
         visible={categoryPickerOpen}
         transparent
@@ -657,21 +745,26 @@ export default function HistoryScreen() {
         visible={confirmBulkDelete}
         title={
           selectedIds.size === 1
-            ? "Удалить операцию?"
-            : `Удалить ${selectedIds.size} операций?`
+            ? "Удалить запись?"
+            : `Удалить ${selectedIds.size} записей?`
         }
         message="Отменить это действие будет нельзя"
         destructive
         onConfirm={confirmBulkDeleteAction}
         onCancel={() => setConfirmBulkDelete(false)}
       />
+
       <ConfirmDialog
-        visible={pendingDeleteId !== null}
-        title="Удалить операцию?"
+        visible={pendingDelete !== null}
+        title={
+          pendingDelete?.kind === "transfer"
+            ? "Удалить перевод?"
+            : "Удалить операцию?"
+        }
         message="Отменить это действие будет нельзя"
         destructive
         onConfirm={confirmSingleDelete}
-        onCancel={() => setPendingDeleteId(null)}
+        onCancel={() => setPendingDelete(null)}
       />
     </View>
   );
@@ -837,10 +930,51 @@ const makeStyles = (colors: ThemeColors) =>
 
     filterRow: {
       flexDirection: "row",
+      flexWrap: "wrap",
       gap: 8,
       paddingHorizontal: 16,
       marginBottom: 8,
     },
+    filterChip: {
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    filterText: {
+      ...typeStyles.caption,
+      color: colors.textSecondary,
+      fontWeight: "600",
+    },
+    filterTextActive: { color: colors.onAccent },
+
+    accountRow: {
+      gap: 6,
+      paddingHorizontal: 16,
+      paddingRight: 24,
+      marginBottom: 8,
+    },
+    accountChip: {
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    accountChipActive: {
+      backgroundColor: colors.iceDeep,
+      borderColor: colors.ice,
+    },
+    accountChipText: {
+      ...typeStyles.caption,
+      color: colors.textSecondary,
+      fontWeight: "600",
+    },
+    accountChipTextActive: { color: colors.onAccent, fontWeight: "700" },
+
     tagRow: {
       gap: 6,
       paddingHorizontal: 16,
@@ -865,20 +999,6 @@ const makeStyles = (colors: ThemeColors) =>
       fontWeight: "600",
     },
     tagTextActive: { color: colors.onAccent, fontWeight: "700" },
-    filterChip: {
-      paddingHorizontal: 14,
-      paddingVertical: 8,
-      borderRadius: radius.pill,
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.border,
-    },
-    filterText: {
-      ...typeStyles.caption,
-      color: colors.textSecondary,
-      fontWeight: "600",
-    },
-    filterTextActive: { color: colors.onAccent },
 
     categoryTriggerRow: {
       flexDirection: "row",

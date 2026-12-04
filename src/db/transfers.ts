@@ -181,3 +181,10 @@ export async function getAllTransfers(): Promise<Transfer[]> {
      ORDER BY id`,
   );
 }
+
+export async function deleteTransfers(ids: number[]): Promise<void> {
+  if (ids.length === 0) return;
+  const db = await getDb();
+  const placeholders = ids.map(() => "?").join(",");
+  await db.runAsync(`DELETE FROM transfers WHERE id IN (${placeholders})`, ids);
+}
