@@ -25,6 +25,7 @@ import {
   getRecentTransactions,
   type Transaction,
 } from "../../db/transactions";
+import { getTransferDelta } from "../../db/transfers";
 import { getAccounts, getDefaultAccount } from "../../db/accounts";
 
 type ScrollViewInstance = ComponentRef<typeof ScrollView>;
@@ -80,11 +81,15 @@ export default function HomeScreen() {
             }));
 
       const built = await Promise.all(
-        pageDefs.map(async (def) => ({
-          ...def,
-          totals: await getMonthlyTotals(month, def.accountId),
-          recent: await getRecentTransactions(10, def.accountId),
-        })),
+        pageDefs.map(async (def) => {
+          const base = await getMonthlyTotals(month, def.accountId);
+          const delta = await getTransferDelta(month, def.accountId);
+          return {
+            ...def,
+            totals: { ...base, balance: base.balance + delta },
+            recent: await getRecentTransactions(10, def.accountId),
+          };
+        }),
       );
       setPages(built);
       // клампим индекс при смене числа страниц (удалили счёт)

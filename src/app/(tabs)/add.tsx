@@ -1,8 +1,9 @@
 import { useCallback, useMemo, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View, TouchableOpacity } from "react-native";
 import { router, useFocusEffect } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
 
-import { useTheme, type ThemeColors } from "../../theme/theme";
+import { useTheme, type ThemeColors, radius } from "../../theme/theme";
 import { type as typeStyles } from "../../theme/fonts";
 import { addTransaction } from "../../db/transactions";
 import { getBudgetProgress } from "../../db/budgets";
@@ -26,6 +27,14 @@ export default function AddScreen() {
   return (
     <View style={styles.container}>
       <Text style={styles.title}>Операции</Text>
+      <TouchableOpacity
+        style={styles.transferBtn}
+        onPress={() => router.push("/transfer")}
+        activeOpacity={0.7}
+      >
+        <Ionicons name="swap-horizontal" size={18} color={colors.gold} />
+        <Text style={styles.transferBtnText}>Перевод между счетами</Text>
+      </TouchableOpacity>
       <TransactionForm
         key={formKey}
         focusTrigger={focusTrigger}
@@ -65,5 +74,23 @@ const makeStyles = (colors: ThemeColors) =>
       color: colors.textPrimary,
       marginBottom: 16,
       paddingHorizontal: 16,
+    },
+    transferBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+      marginHorizontal: 16,
+      marginBottom: 12,
+      paddingVertical: 10,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    transferBtnText: {
+      ...typeStyles.caption,
+      color: colors.gold,
+      fontWeight: "700",
     },
   });

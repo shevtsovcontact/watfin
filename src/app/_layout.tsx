@@ -133,6 +133,10 @@ export default function RootLayout() {
               options={{ presentation: "modal", headerShown: false }}
             />
             <Stack.Screen name="recurring" options={{ headerShown: false }} />
+            <Stack.Screen
+              name="transfer"
+              options={{ presentation: "modal", headerShown: false }}
+            />
           </Stack>
           {needsOnboarding && <Onboarding onDone={finishOnboarding} />}
         </ToastProvider>
