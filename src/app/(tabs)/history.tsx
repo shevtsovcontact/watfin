@@ -66,6 +66,7 @@ const formatDateLabel = (ymd: string) => {
 
 type HistoryTab = "operations" | "stats";
 type TxFilter = "all" | TxType | "transfer";
+const NO_CATEGORY = -1;
 
 type HistoryItem =
   | { kind: "tx"; data: TransactionWithCategory }
@@ -123,7 +124,7 @@ export default function HistoryScreen() {
       load();
       getAccounts().then(setAccounts);
       setSelectedIds(new Set());
-    }, [load]),
+    }, [load])
   );
 
   const activeCategories = useMemo(() => {
@@ -132,9 +133,13 @@ export default function HistoryScreen() {
       number,
       { id: number; name: string; emoji: string | null }
     >();
+    let hasNull = false;
     for (const t of txs) {
       if (filter !== "all" && t.type !== filter) continue;
-      if (t.categoryId === null) continue;
+      if (t.categoryId === null) {
+        hasNull = true;
+        continue;
+      }
       if (!map.has(t.categoryId)) {
         map.set(t.categoryId, {
           id: t.categoryId,
@@ -143,12 +148,15 @@ export default function HistoryScreen() {
         });
       }
     }
-    return [...map.values()];
+    const list = [...map.values()];
+    if (hasNull)
+      list.push({ id: NO_CATEGORY, name: "Без категории", emoji: null });
+    return list;
   }, [txs, filter]);
 
   const selectedCategory = useMemo(
     () => activeCategories.find((c) => c.id === categoryFilter) ?? null,
-    [activeCategories, categoryFilter],
+    [activeCategories, categoryFilter]
   );
 
   const allTags = useMemo(() => {
@@ -187,8 +195,11 @@ export default function HistoryScreen() {
     if (filter !== "transfer") {
       for (const t of txs) {
         if (filter !== "all" && t.type !== filter) continue;
-        if (categoryFilter !== null && t.categoryId !== categoryFilter)
-          continue;
+        if (categoryFilter !== null) {
+          if (categoryFilter === NO_CATEGORY) {
+            if (t.categoryId !== null) continue;
+          } else if (t.categoryId !== categoryFilter) continue;
+        }
         if (tagFilter !== null && !hasTag(t.note, tagFilter)) continue;
         if (q) {
           const inNote = t.note?.toLowerCase().includes(q) ?? false;
@@ -288,7 +299,7 @@ export default function HistoryScreen() {
       await load();
       toast.show(
         keys.length === 1 ? "Удалено" : `Удалено ${keys.length}`,
-        "success",
+        "success"
       );
     } catch (e) {
       console.error("Не удалось удалить:", e);
@@ -306,7 +317,7 @@ export default function HistoryScreen() {
       await load();
       toast.show(
         pendingDelete.kind === "tx" ? "Операция удалена" : "Перевод удалён",
-        "success",
+        "success"
       );
     } catch (e) {
       console.error("Не удалось удалить:", e);
@@ -320,15 +331,17 @@ export default function HistoryScreen() {
     ? "Ничего не найдено"
     : tagFilter !== null
       ? `Нет операций с тегом #${tagFilter}`
-      : categoryFilter !== null
-        ? "Нет операций по этой категории"
-        : filter === "transfer"
-          ? "За этот месяц переводов нет"
-          : filter === "all"
-            ? "За этот месяц операций нет"
-            : filter === "expense"
-              ? "За этот месяц расходов нет"
-              : "За этот месяц доходов нет";
+      : categoryFilter === NO_CATEGORY
+        ? "Нет операций без категории"
+        : categoryFilter !== null
+          ? "Нет операций по этой категории"
+          : filter === "transfer"
+            ? "За этот месяц переводов нет"
+            : filter === "all"
+              ? "За этот месяц операций нет"
+              : filter === "expense"
+                ? "За этот месяц расходов нет"
+                : "За этот месяц доходов нет";
 
   return (
     <View style={styles.container}>
