@@ -3,7 +3,7 @@ import { seedDefaultCategories } from "./categories";
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
-export const DB_VERSION = 6;
+export const DB_VERSION = 7;
 
 export function getDb(): Promise<SQLite.SQLiteDatabase> {
   if (!dbPromise) {
@@ -53,6 +53,16 @@ async function initDb() {
       note TEXT,
       date TEXT NOT NULL,
       created_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS transfers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      amount REAL NOT NULL CHECK (amount > 0),
+      from_account_id INTEGER NOT NULL REFERENCES accounts(id),
+      to_account_id INTEGER NOT NULL REFERENCES accounts(id),
+      note TEXT,
+      date TEXT NOT NULL,
+      created_at TEXT DEFAULT (datetime('now')),
+      CHECK (from_account_id != to_account_id)
     );
     CREATE TABLE IF NOT EXISTS budgets (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -207,6 +217,21 @@ async function migrate(db: SQLite.SQLiteDatabase, fromVersion: number) {
       "account_id",
       "ALTER TABLE templates ADD COLUMN account_id INTEGER REFERENCES accounts(id)",
     );
+  }
+  if (fromVersion < 7) {
+    // v6 → v7: переводы между счетами
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS transfers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        amount REAL NOT NULL CHECK (amount > 0),
+        from_account_id INTEGER NOT NULL REFERENCES accounts(id),
+        to_account_id INTEGER NOT NULL REFERENCES accounts(id),
+        note TEXT,
+        date TEXT NOT NULL,
+        created_at TEXT DEFAULT (datetime('now')),
+        CHECK (from_account_id != to_account_id)
+      );
+    `);
   }
   await db.execAsync(`PRAGMA user_version = ${DB_VERSION}`);
 }

@@ -10,6 +10,7 @@ export async function resetAllData(): Promise<void> {
   await db.withTransactionAsync(async () => {
     await db.execAsync(`
       DELETE FROM transactions;
+      DELETE FROM transfers;
       DELETE FROM budgets;
       DELETE FROM recurring_rules;
       DELETE FROM templates;

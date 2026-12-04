@@ -2,12 +2,14 @@ import { getDb, DB_VERSION } from "./index";
 import type { Category } from "./categories";
 import type { Transaction } from "./transactions";
 import type { Account } from "./accounts";
+import type { Transfer } from "./transfers";
 
 export type BackupPayload = {
   app: "watfin";
   schemaVersion: number;
   exportedAt: string;
   accounts?: Account[];
+  transfers?: Transfer[];
   categories: Category[];
   transactions: Transaction[];
   meta: Record<string, string>;
@@ -21,6 +23,9 @@ export async function exportBackup(): Promise<BackupPayload> {
   );
   const accounts = await db.getAllAsync<Account>(
     "SELECT id, name, icon, color, initial_balance AS initialBalance, is_default AS isDefault FROM accounts ORDER BY id",
+  );
+  const transfers = await db.getAllAsync<Transfer>(
+    "SELECT id, amount, from_account_id AS fromAccountId, to_account_id AS toAccountId, note, date FROM transfers ORDER BY id",
   );
   const transactions = await db.getAllAsync<Transaction>(
     "SELECT id, amount, type, category_id AS categoryId, account_id AS accountId, note, date FROM transactions ORDER BY id",
@@ -37,6 +42,7 @@ export async function exportBackup(): Promise<BackupPayload> {
     schemaVersion: DB_VERSION,
     exportedAt: new Date().toISOString(),
     accounts,
+    transfers,
     categories,
     transactions,
     meta,
@@ -72,6 +78,7 @@ export async function importBackup(
        DELETE FROM budgets;
        DELETE FROM recurring_rules;
        DELETE FROM templates;
+       DELETE FROM transfers;
        DELETE FROM categories;
        DELETE FROM accounts;
        DELETE FROM app_meta;`,
@@ -115,6 +122,34 @@ export async function importBackup(
         c.color ?? null,
         c.emoji ?? null,
         c.is_default ?? 0,
+      );
+    }
+
+    const payloadTransfers = Array.isArray(payload.transfers)
+      ? payload.transfers
+      : [];
+    for (const tr of payloadTransfers) {
+      // защита от битых ссылок: пропускаем, если счёта нет
+      const fromOk = await db.getFirstAsync<{ id: number }>(
+        "SELECT id FROM accounts WHERE id = ?",
+        [tr.fromAccountId],
+      );
+      const toOk = await db.getFirstAsync<{ id: number }>(
+        "SELECT id FROM accounts WHERE id = ?",
+        [tr.toAccountId],
+      );
+      if (!fromOk || !toOk || tr.fromAccountId === tr.toAccountId) continue;
+      await db.runAsync(
+        `INSERT INTO transfers (id, amount, from_account_id, to_account_id, note, date)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [
+          tr.id,
+          tr.amount,
+          tr.fromAccountId,
+          tr.toAccountId,
+          tr.note ?? null,
+          tr.date,
+        ],
       );
     }
 

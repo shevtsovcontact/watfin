@@ -131,6 +131,11 @@ export async function deleteAccount(id: number): Promise<void> {
       "UPDATE templates SET account_id = ? WHERE account_id = ?",
       [fallback.id, id],
     );
+    // Переводы с этим счётом удаляем: переносить некуда
+    await db.runAsync(
+      "DELETE FROM transfers WHERE from_account_id = ? OR to_account_id = ?",
+      [id, id],
+    );
     await db.runAsync("DELETE FROM accounts WHERE id = ?", [id]);
   });
 }

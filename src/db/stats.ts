@@ -2,6 +2,7 @@ import { getDb } from "./index";
 
 export interface AppStats {
   transactions: number;
+  transfers: number;
   categories: number;
   budgets: number;
   rules: number;
@@ -11,8 +12,9 @@ export interface AppStats {
 
 export async function getAppStats(): Promise<AppStats> {
   const db = await getDb();
-  const [tx, cat, bud, rec, tpl, meta] = await Promise.all([
+  const [tx, tr, cat, bud, rec, tpl, meta] = await Promise.all([
     db.getFirstAsync<{ n: number }>("SELECT COUNT(*) AS n FROM transactions"),
+    db.getFirstAsync<{ n: number }>("SELECT COUNT(*) AS n FROM transfers"),
     db.getFirstAsync<{ n: number }>("SELECT COUNT(*) AS n FROM categories"),
     db.getFirstAsync<{ n: number }>("SELECT COUNT(*) AS n FROM budgets"),
     db.getFirstAsync<{ n: number }>(
@@ -25,6 +27,7 @@ export async function getAppStats(): Promise<AppStats> {
   ]);
   return {
     transactions: tx?.n ?? 0,
+    transfers: tr?.n ?? 0,
     categories: cat?.n ?? 0,
     budgets: bud?.n ?? 0,
     rules: rec?.n ?? 0,
