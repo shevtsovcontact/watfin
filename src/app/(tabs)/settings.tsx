@@ -10,6 +10,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import CategorySettings from "../../components/settings/CategorySettings";
 import TagSettings from "../../components/settings/TagSettings";
+import AccountSettings from "../../components/settings/AccountSettings";
 import {
   radius,
   useTheme,
@@ -31,7 +32,7 @@ import Constants from "expo-constants";
 import { resetAllData } from "../../db/reset";
 import { getAppStats, type AppStats } from "../../db/stats";
 
-type SettingsTab = "categories" | "tags" | "general";
+type SettingsTab = "categories" | "accounts" | "tags" | "general";
 
 export default function SettingsScreen() {
   const { colors, mode, setMode, currency, setCurrency } = useTheme();
@@ -153,7 +154,12 @@ export default function SettingsScreen() {
   return (
     <View style={styles.container}>
       <Text style={styles.title}>Настройки</Text>
-      <View style={styles.tabsRow}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.tabsScroll}
+        contentContainerStyle={styles.tabsRow}
+      >
         <TouchableOpacity
           style={[styles.tab, activeTab === "general" && styles.tabActive]}
           onPress={() => setActiveTab("general")}
@@ -181,6 +187,19 @@ export default function SettingsScreen() {
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
+          style={[styles.tab, activeTab === "accounts" && styles.tabActive]}
+          onPress={() => setActiveTab("accounts")}
+        >
+          <Text
+            style={[
+              styles.tabText,
+              activeTab === "accounts" && styles.tabTextActive,
+            ]}
+          >
+            Счета
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
           style={[styles.tab, activeTab === "tags" && styles.tabActive]}
           onPress={() => setActiveTab("tags")}
         >
@@ -193,8 +212,9 @@ export default function SettingsScreen() {
             Теги
           </Text>
         </TouchableOpacity>
-      </View>
+      </ScrollView>
       {activeTab === "categories" && <CategorySettings />}
+      {activeTab === "accounts" && <AccountSettings />}
       {activeTab === "tags" && <TagSettings />}
       {activeTab === "general" && (
         <ScrollView
@@ -417,11 +437,14 @@ const makeStyles = (colors: ThemeColors) =>
       flexDirection: "row",
       gap: 8,
       paddingHorizontal: 16,
+    },
+    tabsScroll: {
+      flexGrow: 0,
       marginBottom: 16,
     },
     tab: {
-      flex: 1,
       paddingVertical: 10,
+      paddingHorizontal: 16,
       borderRadius: radius.m,
       alignItems: "center",
       backgroundColor: colors.surface,

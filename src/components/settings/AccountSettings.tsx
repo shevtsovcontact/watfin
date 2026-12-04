@@ -1,0 +1,505 @@
+import { useCallback, useMemo, useState } from "react";
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { useFocusEffect } from "expo-router";
+
+import { radius, useTheme, type ThemeColors } from "../../theme/theme";
+import { type as typeStyles } from "../../theme/fonts";
+import {
+  addAccount,
+  deleteAccount,
+  getAccounts,
+  setDefaultAccount,
+  updateAccount,
+  type Account,
+} from "../../db/accounts";
+import ConfirmDialog from "../ConfirmDialog";
+import EmptyState from "../EmptyState";
+import { useToast, humanError } from "../Toast";
+
+const ACCOUNT_ICONS: (keyof typeof Ionicons.glyphMap)[] = [
+  "wallet",
+  "card",
+  "cash",
+  "trending-up",
+  "briefcase",
+  "home",
+  "save",
+  "business",
+];
+
+const ACCOUNT_COLORS = [
+  "#D39F3B",
+  "#3B82F6",
+  "#8B5CF6",
+  "#EF4444",
+  "#10B981",
+  "#EC4899",
+  "#22C55E",
+  "#64748B",
+];
+
+type Editor = {
+  id: number | null;
+  name: string;
+  icon: string;
+  color: string;
+} | null;
+
+export default function AccountSettings() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const toast = useToast();
+
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [editor, setEditor] = useState<Editor>(null);
+  const [saving, setSaving] = useState(false);
+  const [toDelete, setToDelete] = useState<Account | null>(null);
+
+  const load = useCallback(async () => {
+    setAccounts(await getAccounts());
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+
+  const openCreate = () => {
+    setEditor({
+      id: null,
+      name: "",
+      icon: "wallet",
+      color: ACCOUNT_COLORS[1],
+    });
+  };
+
+  const openEdit = (a: Account) => {
+    setEditor({
+      id: a.id,
+      name: a.name,
+      icon: a.icon ?? "wallet",
+      color: a.color ?? ACCOUNT_COLORS[1],
+    });
+  };
+
+  const save = async () => {
+    if (!editor || saving) return;
+    const name = editor.name.trim();
+    if (!name) return;
+    setSaving(true);
+    try {
+      if (editor.id === null) {
+        await addAccount({
+          name,
+          icon: editor.icon,
+          color: editor.color,
+        });
+        toast.show("Счёт создан", "success");
+      } else {
+        await updateAccount(editor.id, {
+          name,
+          icon: editor.icon,
+          color: editor.color,
+        });
+        toast.show("Счёт обновлён", "success");
+      }
+      setEditor(null);
+      await load();
+    } catch (e) {
+      console.error(e);
+      toast.show(humanError(e, "Не удалось сохранить"), "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const makeDefault = async (a: Account) => {
+    try {
+      await setDefaultAccount(a.id);
+      await load();
+      toast.show(`Счёт «${a.name}» по умолчанию`, "success");
+    } catch (e) {
+      console.error(e);
+      toast.show(humanError(e, "Не удалось"), "error");
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!toDelete) return;
+    try {
+      await deleteAccount(toDelete.id);
+      setToDelete(null);
+      await load();
+      toast.show("Счёт удалён, операции перенесены", "success");
+    } catch (e) {
+      console.error(e);
+      setToDelete(null);
+      toast.show(humanError(e, "Не удалось удалить"), "error");
+    }
+  };
+
+  if (accounts.length === 0) {
+    return (
+      <EmptyState
+        icon="wallet-outline"
+        title="Счетов нет"
+        description="Создай первый счёт — наличные, карта, вклад."
+        actionLabel="Создать счёт"
+        onAction={openCreate}
+      />
+    );
+  }
+
+  return (
+    <View style={styles.container}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <TouchableOpacity
+          style={styles.actionButton}
+          onPress={openCreate}
+          activeOpacity={0.7}
+        >
+          <Ionicons name="add" size={20} color={colors.gold} />
+          <Text style={styles.actionText}>Добавить счёт</Text>
+        </TouchableOpacity>
+
+        {accounts.map((a) => (
+          <View key={a.id} style={styles.row}>
+            <View
+              style={[
+                styles.iconCircle,
+                { backgroundColor: a.color ?? colors.surfaceLight },
+              ]}
+            >
+              <Ionicons
+                name={(a.icon as keyof typeof Ionicons.glyphMap) ?? "wallet"}
+                size={20}
+                color={colors.onAccent}
+              />
+            </View>
+            <View style={styles.textBlock}>
+              <Text style={styles.name} numberOfLines={1}>
+                {a.name}
+              </Text>
+              {a.isDefault === 1 && (
+                <Text style={styles.badge}>По умолчанию</Text>
+              )}
+            </View>
+            <View style={styles.actions}>
+              {a.isDefault !== 1 && (
+                <TouchableOpacity
+                  onPress={() => makeDefault(a)}
+                  hitSlop={8}
+                  style={styles.iconBtn}
+                >
+                  <Ionicons
+                    name="star-outline"
+                    size={20}
+                    color={colors.textMuted}
+                  />
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity
+                onPress={() => openEdit(a)}
+                hitSlop={8}
+                style={styles.iconBtn}
+              >
+                <Ionicons
+                  name="pencil-outline"
+                  size={20}
+                  color={colors.textSecondary}
+                />
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => setToDelete(a)}
+                hitSlop={8}
+                style={styles.iconBtn}
+                disabled={accounts.length <= 1 || a.isDefault === 1}
+              >
+                <Ionicons
+                  name="trash-outline"
+                  size={20}
+                  color={
+                    accounts.length <= 1 || a.isDefault === 1
+                      ? colors.textMuted
+                      : colors.expense
+                  }
+                />
+              </TouchableOpacity>
+            </View>
+          </View>
+        ))}
+
+        <Text style={styles.hint}>
+          Счёт по умолчанию используется для новых операций, шаблонов и
+          регулярных правил. При удалении счёта его операции переходят на счёт
+          по умолчанию.
+        </Text>
+      </ScrollView>
+
+      <Modal
+        visible={editor !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setEditor(null)}
+      >
+        <View style={styles.overlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setEditor(null)}
+          />
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>
+              {editor?.id === null ? "Новый счёт" : "Изменить счёт"}
+            </Text>
+
+            <Text style={styles.label}>Название</Text>
+            <TextInput
+              style={styles.input}
+              value={editor?.name ?? ""}
+              onChangeText={(t) =>
+                setEditor((prev) => (prev ? { ...prev, name: t } : prev))
+              }
+              placeholder="Например: Карта"
+              placeholderTextColor={colors.textMuted}
+              autoFocus
+              maxLength={30}
+            />
+
+            <Text style={styles.label}>Иконка</Text>
+            <View style={styles.iconGrid}>
+              {ACCOUNT_ICONS.map((icon) => (
+                <TouchableOpacity
+                  key={icon}
+                  style={[
+                    styles.iconOption,
+                    editor?.icon === icon && styles.iconOptionActive,
+                  ]}
+                  onPress={() =>
+                    setEditor((prev) => (prev ? { ...prev, icon } : prev))
+                  }
+                >
+                  <Ionicons
+                    name={icon}
+                    size={20}
+                    color={
+                      editor?.icon === icon
+                        ? colors.onAccent
+                        : colors.textSecondary
+                    }
+                  />
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={styles.label}>Цвет</Text>
+            <View style={styles.palette}>
+              {ACCOUNT_COLORS.map((c) => (
+                <TouchableOpacity
+                  key={c}
+                  style={[
+                    styles.colorSwatch,
+                    { backgroundColor: c },
+                    editor?.color === c && styles.colorSwatchActive,
+                  ]}
+                  onPress={() =>
+                    setEditor((prev) => (prev ? { ...prev, color: c } : prev))
+                  }
+                />
+              ))}
+            </View>
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={styles.cancelBtn}
+                onPress={() => setEditor(null)}
+              >
+                <Text style={styles.cancelText}>Отмена</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.saveBtn,
+                  { opacity: editor?.name.trim() ? 1 : 0.4 },
+                ]}
+                onPress={save}
+                disabled={!editor?.name.trim() || saving}
+              >
+                <Text style={styles.saveText}>Сохранить</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <ConfirmDialog
+        visible={toDelete !== null}
+        title="Удалить счёт?"
+        message={
+          toDelete
+            ? `Все операции счёта «${toDelete.name}» перейдут на счёт по умолчанию. Отменить это будет нельзя.`
+            : undefined
+        }
+        destructive
+        onConfirm={confirmDelete}
+        onCancel={() => setToDelete(null)}
+      />
+    </View>
+  );
+}
+
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: { flex: 1 },
+    content: { paddingHorizontal: 16, paddingBottom: 96, gap: 8 },
+    actionButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+      paddingVertical: 12,
+      borderRadius: radius.m,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderStyle: "dashed",
+      borderColor: colors.border,
+      marginBottom: 4,
+    },
+    actionText: {
+      ...typeStyles.body,
+      color: colors.gold,
+      fontWeight: "600",
+    },
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.surface,
+      borderRadius: radius.m,
+      paddingVertical: 12,
+      paddingHorizontal: 14,
+      gap: 12,
+    },
+    iconCircle: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    textBlock: { flex: 1, gap: 2 },
+    name: {
+      ...typeStyles.body,
+      color: colors.textPrimary,
+      fontWeight: "600",
+    },
+    badge: {
+      ...typeStyles.caption,
+      color: colors.gold,
+      fontWeight: "700",
+    },
+    actions: { flexDirection: "row", gap: 2 },
+    iconBtn: { padding: 6 },
+
+    hint: {
+      ...typeStyles.caption,
+      color: colors.textMuted,
+      marginTop: 8,
+      lineHeight: 18,
+    },
+
+    overlay: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+      backgroundColor: "rgba(0,0,0,0.5)",
+      padding: 24,
+    },
+    card: {
+      width: "100%",
+      maxWidth: 340,
+      backgroundColor: colors.surface,
+      borderRadius: radius.l,
+      padding: 16,
+    },
+    cardTitle: {
+      ...typeStyles.h2,
+      color: colors.textPrimary,
+      textAlign: "center",
+      marginBottom: 8,
+    },
+    label: {
+      ...typeStyles.caption,
+      color: colors.textSecondary,
+      marginTop: 12,
+      marginBottom: 6,
+    },
+    input: {
+      ...typeStyles.body,
+      color: colors.textPrimary,
+      backgroundColor: colors.background,
+      borderRadius: radius.m,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+    },
+    iconGrid: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
+    },
+    iconOption: {
+      width: 42,
+      height: 42,
+      borderRadius: radius.m,
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    iconOptionActive: {
+      backgroundColor: colors.iceDeep,
+      borderColor: colors.ice,
+    },
+    palette: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
+    },
+    colorSwatch: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      borderWidth: 2,
+      borderColor: "transparent",
+    },
+    colorSwatchActive: {
+      borderColor: colors.textPrimary,
+    },
+    modalActions: { flexDirection: "row", gap: 8, marginTop: 20 },
+    cancelBtn: {
+      flex: 1,
+      paddingVertical: 12,
+      alignItems: "center",
+      borderRadius: radius.m,
+      borderWidth: 1,
+      borderColor: colors.textMuted,
+    },
+    cancelText: { ...typeStyles.body, color: colors.textMuted },
+    saveBtn: {
+      flex: 1,
+      paddingVertical: 12,
+      alignItems: "center",
+      borderRadius: radius.m,
+      backgroundColor: colors.goldBright,
+    },
+    saveText: { ...typeStyles.body, color: colors.onAccent, fontWeight: "700" },
+  });
