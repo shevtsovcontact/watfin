@@ -22,8 +22,10 @@ import {
   updateAccount,
   type Account,
   getAccountById,
+  accountHasOperations,
 } from "../../db/accounts";
 import { getAccountBalance } from "../../db/transactions";
+import { CURRENCIES, symbolFor } from "../../utils/currencies";
 import ConfirmDialog from "../ConfirmDialog";
 import EmptyState from "../EmptyState";
 import { useToast, humanError } from "../Toast";
@@ -56,10 +58,12 @@ type Editor = {
   icon: string;
   color: string;
   initialBalance: string;
+  currency: string;
+  currencyLocked: boolean;
 } | null;
 
 export default function AccountSettings() {
-  const { colors } = useTheme();
+  const { colors, currencyCode } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const toast = useToast();
 
@@ -85,17 +89,22 @@ export default function AccountSettings() {
       icon: "wallet",
       color: ACCOUNT_COLORS[1],
       initialBalance: "0",
+      currency: currencyCode, // дефолт = валюта отображения
+      currencyLocked: false,
     });
   };
 
   const openEdit = async (a: Account) => {
     const bal = await getAccountBalance(a.id);
+    const locked = await accountHasOperations(a.id);
     setEditor({
       id: a.id,
       name: a.name,
       icon: a.icon ?? "wallet",
       color: a.color ?? ACCOUNT_COLORS[1],
       initialBalance: String(bal),
+      currency: a.currency,
+      currencyLocked: locked,
     });
   };
 
@@ -114,7 +123,9 @@ export default function AccountSettings() {
           icon: editor.icon,
           color: editor.color,
           initialBalance: target,
+          currency: editor.currency,
         });
+
         toast.show("Счёт создан", "success");
       } else {
         const [acc, bal] = await Promise.all([
@@ -127,7 +138,9 @@ export default function AccountSettings() {
           icon: editor.icon,
           color: editor.color,
           initialBalance: newInitial,
+          ...(editor.currencyLocked ? {} : { currency: editor.currency }),
         });
+
         toast.show("Счёт обновлён", "success");
       }
       setEditor(null);
@@ -207,10 +220,16 @@ export default function AccountSettings() {
               <Text style={styles.name} numberOfLines={1}>
                 {a.name}
               </Text>
-              {a.isDefault === 1 && (
-                <Text style={styles.badge}>По умолчанию</Text>
-              )}
+              <View style={styles.badgeRow}>
+                {a.isDefault === 1 && (
+                  <Text style={styles.badge}>По умолчанию</Text>
+                )}
+                <Text style={styles.badge}>
+                  {symbolFor(a.currency)} {a.currency}
+                </Text>
+              </View>
             </View>
+
             <View style={styles.actions}>
               {a.isDefault !== 1 && (
                 <TouchableOpacity
@@ -354,6 +373,34 @@ export default function AccountSettings() {
                 />
               ))}
             </View>
+
+            <Text style={styles.label}>Валюта</Text>
+            {editor?.currencyLocked ? (
+              <Text style={styles.hint}>
+                Валюта «{editor.currency}» зафиксирована — на счёте уже есть
+                операции. Смена валюты сделает суммы некорректными.
+              </Text>
+            ) : (
+              <View style={styles.currencyGrid}>
+                {CURRENCIES.map((c) => (
+                  <TouchableOpacity
+                    key={c.code}
+                    style={[
+                      styles.currencyChip,
+                      editor?.currency === c.code && styles.currencyChipActive,
+                    ]}
+                    onPress={() =>
+                      setEditor((prev) =>
+                        prev ? { ...prev, currency: c.code } : prev
+                      )
+                    }
+                  >
+                    <Text style={styles.currencySymbol}>{c.symbol}</Text>
+                    <Text style={styles.currencyCode}>{c.code}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
 
             <View style={styles.modalActions}>
               <TouchableOpacity
@@ -538,4 +585,30 @@ const makeStyles = (colors: ThemeColors) =>
       backgroundColor: colors.goldBright,
     },
     saveText: { ...typeStyles.body, color: colors.onAccent, fontWeight: "700" },
+    badgeRow: { flexDirection: "row", gap: 8 },
+    currencyGrid: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
+    },
+    currencyChip: {
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: radius.m,
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: "center",
+      gap: 2,
+    },
+    currencyChipActive: {
+      backgroundColor: colors.iceDeep,
+      borderColor: colors.ice,
+    },
+    currencySymbol: { ...typeStyles.body, color: colors.textPrimary },
+    currencyCode: {
+      ...typeStyles.caption,
+      color: colors.textMuted,
+      fontSize: 10,
+    },
   });

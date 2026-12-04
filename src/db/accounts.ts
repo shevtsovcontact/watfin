@@ -145,3 +145,18 @@ export async function deleteAccount(id: number): Promise<void> {
     await db.runAsync("DELETE FROM accounts WHERE id = ?", [id]);
   });
 }
+
+/** Есть ли на счёте операции или переводы — до первой операции валюта сменяема. */
+export async function accountHasOperations(id: number): Promise<boolean> {
+  const db = await getDb();
+  const t = await db.getFirstAsync<{ n: number }>(
+    "SELECT COUNT(*) AS n FROM transactions WHERE account_id = ?",
+    [id]
+  );
+  if ((t?.n ?? 0) > 0) return true;
+  const tr = await db.getFirstAsync<{ n: number }>(
+    "SELECT COUNT(*) AS n FROM transfers WHERE from_account_id = ? OR to_account_id = ?",
+    [id, id]
+  );
+  return (tr?.n ?? 0) > 0;
+}
