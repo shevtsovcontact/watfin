@@ -28,6 +28,7 @@ import { getSetting, setSetting } from "../db/settings";
 import { ToastProvider } from "../components/Toast";
 import { processRecurringRules } from "../db/recurring";
 import Onboarding from "../components/Onboarding";
+import BiometricGate from "../components/BiometricGate";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -116,6 +117,7 @@ export default function RootLayout() {
       <ThemeContext.Provider value={themeValue}>
         <ToastProvider>
           <StatusBar style={resolvedMode === "dark" ? "light" : "dark"} />
+          <BiometricGate>
           <Stack
             screenOptions={{
               headerShown: false,
@@ -141,6 +143,7 @@ export default function RootLayout() {
           <Stack.Screen name="settings/accounts" options={{ headerShown: false }} />
           <Stack.Screen name="settings/tags" options={{ headerShown: false }} />
           </Stack>
+          </BiometricGate>
           {needsOnboarding && <Onboarding onDone={finishOnboarding} />}
         </ToastProvider>
       </ThemeContext.Provider>

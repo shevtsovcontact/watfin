@@ -1,0 +1,104 @@
+import { useCallback, useEffect, useState } from "react";
+import { AppState, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import * as LocalAuthentication from "expo-local-authentication";
+import { Ionicons } from "@expo/vector-icons";
+import { radius, useTheme, type ThemeColors } from "../theme/theme";
+import { type as typeStyles } from "../theme/fonts";
+
+export default function BiometricGate({ children }: { children: React.ReactNode }) {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
+  const [locked, setLocked] = useState(false);
+  const [supported, setSupported] = useState(false);
+
+  const tryUnlock = useCallback(async () => {
+    const res = await LocalAuthentication.authenticateAsync({
+      promptMessage: "Разблокировать watfin",
+      cancelLabel: "Отмена",
+    });
+    if (res.success) setLocked(false);
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const has = await LocalAuthentication.hasHardwareAsync();
+      const enrolled = await LocalAuthentication.isEnrolledAsync();
+      if (!alive) return;
+      const ok = has && enrolled;
+      setSupported(ok);
+      if (ok) {
+        setLocked(true);
+        tryUnlock();
+      }
+    })();
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "active" && supported) {
+        setLocked(true);
+        tryUnlock();
+      }
+    });
+    return () => {
+      alive = false;
+      sub.remove();
+    };
+  }, [supported, tryUnlock]);
+
+  if (!supported || !locked) return <>{children}</>;
+
+  return (
+    <View style={styles.lock}>
+      <View style={styles.icon}>
+        <Ionicons name="lock-closed" size={40} color={colors.gold} />
+      </View>
+      <Text style={styles.title}>watfin заблокирован</Text>
+      <Text style={styles.hint}>Подтверди личность, чтобы продолжить</Text>
+      <TouchableOpacity style={styles.btn} onPress={tryUnlock} activeOpacity={0.8}>
+        <Ionicons name="finger-print" size={20} color={colors.onAccent} />
+        <Text style={styles.btnText}>Разблокировать</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    lock: {
+      flex: 1,
+      backgroundColor: colors.background,
+      alignItems: "center",
+      justifyContent: "center",
+      padding: 32,
+      gap: 8,
+    },
+    icon: {
+      width: 88,
+      height: 88,
+      borderRadius: 44,
+      backgroundColor: colors.surface,
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: 12,
+    },
+    title: { ...typeStyles.h2, color: colors.textPrimary },
+    hint: {
+      ...typeStyles.caption,
+      color: colors.textMuted,
+      textAlign: "center",
+      marginBottom: 24,
+    },
+    btn: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      paddingHorizontal: 24,
+      paddingVertical: 14,
+      borderRadius: radius.pill,
+      backgroundColor: colors.goldBright,
+    },
+    btnText: {
+      ...typeStyles.body,
+      color: colors.onAccent,
+      fontWeight: "700",
+    },
+  });
