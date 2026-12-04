@@ -8,6 +8,7 @@ import {
   View,
 } from "react-native";
 import DateTimePicker from "@react-native-community/datetimepicker";
+import { Ionicons } from "@expo/vector-icons";
 
 import { radius, useTheme, type ThemeColors } from "../theme/theme";
 import { fonts, type as typeStyles } from "../theme/fonts";
@@ -16,6 +17,7 @@ import { getAccounts, type Account } from "../db/accounts";
 import { getRecentTransactions, type TxType } from "../db/transactions";
 import { extractTags, hasTag } from "../utils/tags";
 import { parseLocalDate, toLocalYmd } from "../utils/dates";
+import CategoryPicker from "./CategoryPicker";
 
 export type TransactionFormValues = {
   amount: number;
@@ -144,12 +146,6 @@ export default function TransactionForm({
     }
   };
 
-  const addTag = (tag: string) => {
-    if (hasTag(note, tag)) return;
-    const trimmed = note.trim();
-    setNote(trimmed ? `${trimmed} #${tag}` : `#${tag}`);
-  };
-
   const fmtDate = useMemo(
     () =>
       date.toLocaleDateString("ru-RU", {
@@ -159,6 +155,12 @@ export default function TransactionForm({
       }),
     [date],
   );
+
+  const addTag = (tag: string) => {
+    if (hasTag(note, tag)) return;
+    const trimmed = note.trim();
+    setNote(trimmed ? `${trimmed} #${tag}` : `#${tag}`);
+  };
 
   return (
     <ScrollView
@@ -174,6 +176,13 @@ export default function TransactionForm({
           ]}
           onPress={() => setTxType("expense")}
         >
+          <Ionicons
+            name="remove"
+            size={18}
+            color={
+              txType === "expense" ? colors.onAccent : colors.textSecondary
+            }
+          />
           <Text
             style={[
               styles.segmentText,
@@ -190,6 +199,11 @@ export default function TransactionForm({
           ]}
           onPress={() => setTxType("income")}
         >
+          <Ionicons
+            name="add"
+            size={18}
+            color={txType === "income" ? colors.onAccent : colors.textSecondary}
+          />
           <Text
             style={[
               styles.segmentText,
@@ -201,9 +215,12 @@ export default function TransactionForm({
         </Pressable>
       </View>
 
-      <View style={styles.amountBlock}>
+      <View style={styles.amountRow}>
         <TextInput
-          style={{ ...styles.amountInput, color: amountColor }}
+          style={[
+            styles.amountInput,
+            { color: amount.length > 0 ? amountColor : colors.textMuted },
+          ]}
           value={amount}
           onChangeText={(t) => setAmount(t.replace(/[^\d.,]/g, ""))}
           placeholder="0"
@@ -211,7 +228,12 @@ export default function TransactionForm({
           keyboardType="decimal-pad"
           multiline={false}
         />
-        <Text style={{ ...styles.currency, color: amountColor }}>
+         <Text
+          style={[
+            styles.currency,
+            { color: amount.length > 0 ? amountColor : colors.textMuted },
+          ]}
+        >
           {currency}
         </Text>
       </View>
@@ -219,55 +241,54 @@ export default function TransactionForm({
       {accounts.length > 1 && (
         <>
           <Text style={styles.sectionTitle}>Счёт</Text>
-          <View style={styles.chips}>
-            {accounts.map((a) => (
-              <Pressable
-                key={a.id}
-                style={[styles.chip, accountId === a.id && styles.chipActive]}
-                onPress={() => setAccountId(a.id)}
-              >
-                <Text
+          <View style={styles.accountRow}>
+            {accounts.map((a) => {
+              const active = accountId === a.id;
+              return (
+                <Pressable
+                  key={a.id}
                   style={[
-                    styles.chipText,
-                    accountId === a.id && styles.chipTextActive,
+                    styles.accountChip,
+                    active && styles.accountChipActive,
                   ]}
+                  onPress={() => setAccountId(a.id)}
                 >
-                  {a.name}
-                </Text>
-              </Pressable>
-            ))}
+                  <Text
+                    style={[
+                      styles.accountChipText,
+                      active && styles.accountChipTextActive,
+                    ]}
+                  >
+                    {a.name}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
         </>
       )}
 
       <Text style={styles.sectionTitle}>Категория</Text>
-      <View style={styles.chips}>
-        {categories.map((c) => (
-          <Pressable
-            key={c.id}
-            style={[styles.chip, categoryId === c.id && styles.chipActive]}
-            onPress={() => setCategoryId(c.id)}
-          >
-            <Text
-              style={[
-                styles.chipText,
-                categoryId === c.id && styles.chipTextActive,
-              ]}
-            >
-              {c.emoji ? `${c.emoji} ${c.name}` : c.name}
-            </Text>
-          </Pressable>
-        ))}
-        {categories.length === 0 && (
-          <Text style={styles.hint}>
-            Категории пустые — добавь в настройках
-          </Text>
-        )}
-      </View>
+      <CategoryPicker
+        categories={categories}
+        value={categoryId}
+        onChange={setCategoryId}
+      />
+
+      {categories.length === 0 && (
+        <Text style={styles.hint}>
+          Категории пустые — добавь в настройках
+        </Text>
+      )}
 
       <Text style={styles.sectionTitle}>Дата</Text>
-      <Pressable style={styles.field} onPress={() => setShowPicker(true)}>
-        <Text style={styles.fieldText}>{fmtDate}</Text>
+      <Pressable style={styles.dateField} onPress={() => setShowPicker(true)}>
+        <Ionicons
+          name="calendar-outline"
+          size={18}
+          color={colors.textSecondary}
+        />
+        <Text style={styles.dateText}>{fmtDate}</Text>
       </Pressable>
       {showPicker && (
         <DateTimePicker
@@ -283,18 +304,17 @@ export default function TransactionForm({
 
       <Text style={styles.sectionTitle}>Заметка</Text>
       <TextInput
-        style={[styles.field, styles.fieldInput]}
+        style={styles.noteInput}
         value={note}
         onChangeText={setNote}
         placeholder="Например: обед с друзьями"
         placeholderTextColor={colors.textMuted}
+        multiline
       />
 
       {recentTags.length > 0 && (
         <>
-          <Text style={styles.tagHint}>
-            Недавние теги — тап добавит в заметку
-          </Text>
+          <Text style={styles.tagHint}>Недавние теги</Text>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -331,6 +351,7 @@ export default function TransactionForm({
           (!canSave || pressed) && styles.saveBtnDisabled,
         ]}
         onPress={handleSave}
+        disabled={!canSave}
       >
         <Text style={styles.saveText}>{submitLabel}</Text>
       </Pressable>
@@ -341,20 +362,23 @@ export default function TransactionForm({
 const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.background },
-    content: { paddingHorizontal: 16, gap: 8, paddingBottom: 96 },
+    content: { paddingHorizontal: 16, paddingBottom: 96 },
 
     segment: {
       flexDirection: "row",
       backgroundColor: colors.surface,
       borderRadius: radius.pill,
       padding: 4,
-      marginBottom: 16,
+      marginBottom: 20,
     },
     segmentBtn: {
       flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
       paddingVertical: 12,
       borderRadius: radius.pill,
-      alignItems: "center",
     },
     segmentExpense: { backgroundColor: colors.expense },
     segmentIncome: { backgroundColor: colors.ice },
@@ -365,69 +389,130 @@ const makeStyles = (colors: ThemeColors) =>
     },
     segmentTextActive: { color: colors.onAccent, fontWeight: "700" },
 
-    amountBlock: {
+    amountRow: {
       flexDirection: "row",
       alignItems: "center",
-      justifyContent: "flex-end",
-      backgroundColor: colors.surface,
-      borderRadius: radius.l,
-      padding: 20,
-      marginBottom: 16,
-      paddingHorizontal: 20,
-      paddingRight: 24,
+      justifyContent: "center",
+      paddingVertical: 24,
+      gap: 8,
     },
     amountInput: {
       ...typeStyles.balance,
-      flex: 1,
-      textAlign: "right",
+      fontSize: 48,
+      lineHeight: 56,
+      textAlign: "center",
+      minWidth: 80,
       padding: 0,
-      paddingVertical: 0,
-      height: typeStyles.balance.fontSize * 1.2,
-      textAlignVertical: "center",
       includeFontPadding: false,
     },
     currency: {
       ...typeStyles.balance,
-      marginLeft: 8,
-      height: typeStyles.balance.fontSize * 1.2,
-      lineHeight: typeStyles.balance.fontSize * 1.2,
-      textAlignVertical: "center",
+      fontSize: 32,
+      lineHeight: 56,
       includeFontPadding: false,
     },
 
     sectionTitle: {
       ...typeStyles.caption,
       color: colors.textSecondary,
-      marginTop: 8,
+      marginTop: 16,
       marginBottom: 8,
+      textTransform: "uppercase",
+      letterSpacing: 0.5,
+      fontWeight: "600",
     },
-    chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-    chip: {
-      paddingHorizontal: 16,
+
+    accountRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
+    },
+    accountChip: {
+      paddingHorizontal: 14,
       paddingVertical: 8,
       borderRadius: radius.pill,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
     },
-    chipActive: { backgroundColor: colors.iceDeep, borderColor: colors.ice },
-    chipText: { ...typeStyles.body, color: colors.textPrimary },
-    chipTextActive: { color: colors.onAccent, fontWeight: "700" },
-    hint: { ...typeStyles.caption, color: colors.textMuted },
+    accountChipActive: {
+      backgroundColor: colors.iceDeep,
+      borderColor: colors.ice,
+    },
+    accountChipText: {
+      ...typeStyles.caption,
+      color: colors.textSecondary,
+      fontWeight: "600",
+    },
+    accountChipTextActive: { color: colors.onAccent, fontWeight: "700" },
 
-    field: {
+    categoryGrid: {
+      gap: 8,
+    },
+    categoryRow: {
+      flexDirection: "row",
+      gap: 8,
+    },
+    categoryTile: {
+      flex: 1,
+      aspectRatio: 1,
+      borderRadius: radius.m,
+      backgroundColor: colors.surface,
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 4,
+      borderWidth: 1,
+      borderColor: "transparent",
+    },
+    categoryTileEmpty: {
+      flex: 1,
+    },
+    categoryTileActive: {
+      backgroundColor: colors.iceDeep,
+      borderColor: colors.ice,
+    },
+    categoryEmoji: { fontSize: 24 },
+    categoryName: {
+      ...typeStyles.caption,
+      fontSize: 10,
+      lineHeight: 13,
+      color: colors.textPrimary,
+      textAlign: "center",
+      paddingHorizontal: 2,
+    },
+    categoryNameActive: {
+      color: colors.onAccent,
+      fontWeight: "700",
+    },
+    hint: { ...typeStyles.caption, color: colors.textMuted, marginTop: 8 },
+
+    dateField: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
       backgroundColor: colors.surface,
       borderRadius: radius.m,
       padding: 14,
     },
-    fieldText: { ...typeStyles.body, color: colors.textPrimary },
-    fieldInput: { ...typeStyles.body, color: colors.textPrimary },
+    dateText: { ...typeStyles.body, color: colors.textPrimary },
+
+    noteInput: {
+      ...typeStyles.body,
+      color: colors.textPrimary,
+      backgroundColor: colors.surface,
+      borderRadius: radius.m,
+      padding: 14,
+      minHeight: 80,
+      textAlignVertical: "top",
+    },
+
     tagHint: {
       ...typeStyles.caption,
       color: colors.textMuted,
-      marginTop: 6,
+      marginTop: 12,
+      marginBottom: 6,
     },
-    tagScroll: { gap: 6, paddingTop: 6, paddingRight: 16 },
+    tagScroll: { gap: 6, paddingBottom: 4 },
     tagChip: {
       paddingHorizontal: 10,
       paddingVertical: 4,
@@ -449,14 +534,15 @@ const makeStyles = (colors: ThemeColors) =>
       color: colors.onAccent,
       fontWeight: "700",
     },
+
     saveBtn: {
-      backgroundColor: colors.gold,
+      backgroundColor: colors.goldBright,
       borderRadius: radius.pill,
       paddingVertical: 16,
       alignItems: "center",
-      marginTop: 24,
+      marginTop: 32,
     },
-    saveBtnDisabled: { backgroundColor: colors.goldDeep, opacity: 0.6 },
+    saveBtnDisabled: { backgroundColor: colors.goldDeep, opacity: 0.5 },
     saveText: {
       ...typeStyles.h2,
       fontFamily: fonts.bold,
