@@ -14,6 +14,7 @@ import { useFocusEffect } from "expo-router";
 import { radius, useTheme, type ThemeColors } from "../theme/theme";
 import { type as typeStyles } from "../theme/fonts";
 import { getCategories, type Category } from "../db/categories";
+import { getAccounts, getDefaultAccount, type Account } from "../db/accounts";
 import {
   createTemplate,
   deleteTemplate,
@@ -48,6 +49,8 @@ export default function QuickTemplates({ onAdded }: Props) {
   const [note, setNote] = useState("");
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [accountId, setAccountId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
 
   const [toDelete, setToDelete] = useState<Template | null>(null);
@@ -72,6 +75,10 @@ export default function QuickTemplates({ onAdded }: Props) {
     setAmount("");
     setNote("");
     loadCategories("expense");
+    Promise.all([getAccounts(), getDefaultAccount()]).then(([accs, def]) => {
+      setAccounts(accs);
+      setAccountId(def.id);
+    });
     setFormOpen(true);
   };
 
@@ -88,6 +95,7 @@ export default function QuickTemplates({ onAdded }: Props) {
         amount: t.amount,
         type: t.type,
         categoryId: t.categoryId,
+        accountId: t.accountId ?? undefined,
         note: t.note,
         date: todayYmd(),
       });
@@ -119,6 +127,7 @@ export default function QuickTemplates({ onAdded }: Props) {
         amount: parsedAmount,
         type: txType,
         categoryId,
+        accountId,
         note: note.trim() || null,
       });
       setFormOpen(false);
@@ -276,6 +285,33 @@ export default function QuickTemplates({ onAdded }: Props) {
                 </TouchableOpacity>
               ))}
             </View>
+
+            {accounts.length > 1 && (
+              <>
+                <Text style={styles.label}>Счёт</Text>
+                <View style={styles.chips}>
+                  {accounts.map((a) => (
+                    <TouchableOpacity
+                      key={a.id}
+                      style={[
+                        styles.chip,
+                        accountId === a.id && styles.chipActive,
+                      ]}
+                      onPress={() => setAccountId(a.id)}
+                    >
+                      <Text
+                        style={[
+                          styles.chipText,
+                          accountId === a.id && styles.chipTextActive,
+                        ]}
+                      >
+                        {a.name}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </>
+            )}
 
             <Text style={styles.label}>Заметка</Text>
             <TextInput

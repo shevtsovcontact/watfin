@@ -44,6 +44,7 @@ export async function createRecurringRule(input: {
   amount: number;
   type: "income" | "expense";
   categoryId: number | null;
+  accountId: number | null;
   note: string | null;
   frequency: RecurringFrequency;
   interval: number;
@@ -53,12 +54,13 @@ export async function createRecurringRule(input: {
   const db = await getDb();
   const result = await db.runAsync(
     `INSERT INTO recurring_rules
-       (amount, type, category_id, note, frequency, interval, start_date, next_date, end_date, is_active)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+       (amount, type, category_id, account_id, note, frequency, interval, start_date, next_date, end_date, is_active)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
     [
       input.amount,
       input.type,
       input.categoryId,
+      input.accountId,
       input.note,
       input.frequency,
       input.interval,
@@ -76,6 +78,7 @@ export async function updateRecurringRule(
     amount: number;
     type: "income" | "expense";
     categoryId: number | null;
+    accountId: number | null;
     note: string | null;
     frequency: RecurringFrequency;
     interval: number;
@@ -86,13 +89,14 @@ export async function updateRecurringRule(
   const db = await getDb();
   await db.runAsync(
     `UPDATE recurring_rules
-     SET amount = ?, type = ?, category_id = ?, note = ?,
+     SET amount = ?, type = ?, category_id = ?, account_id = ?, note = ?,
          frequency = ?, interval = ?, end_date = ?, is_active = ?
      WHERE id = ?`,
     [
       patch.amount,
       patch.type,
       patch.categoryId,
+      patch.accountId,
       patch.note,
       patch.frequency,
       patch.interval,

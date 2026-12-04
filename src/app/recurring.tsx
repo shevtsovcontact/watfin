@@ -16,6 +16,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { radius, useTheme, type ThemeColors } from "../theme/theme";
 import { type as typeStyles } from "../theme/fonts";
 import { getCategories, type Category } from "../db/categories";
+import { getAccounts, getDefaultAccount, type Account } from "../db/accounts";
 import {
   createRecurringRule,
   deleteRecurringRule,
@@ -59,6 +60,8 @@ export default function RecurringScreen() {
 
   const [rules, setRules] = useState<RecurringRule[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [accountId, setAccountId] = useState<number | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [toDelete, setToDelete] = useState<RecurringRule | null>(null);
 
@@ -77,6 +80,9 @@ export default function RecurringScreen() {
 
   const load = useCallback(async () => {
     setRules(await getRecurringRules());
+    const [accs, def] = await Promise.all([getAccounts(), getDefaultAccount()]);
+    setAccounts(accs);
+    setAccountId((prev) => prev ?? def.id);
   }, []);
 
   useFocusEffect(
@@ -99,6 +105,7 @@ export default function RecurringScreen() {
     setStartDate(todayYmd());
     setEndDate(null);
     loadCategories("expense");
+    getDefaultAccount().then((def) => setAccountId(def.id));
     setFormOpen(true);
   };
 
@@ -129,6 +136,7 @@ export default function RecurringScreen() {
         amount: parsedAmount,
         type: txType,
         categoryId,
+        accountId,
         note: note.trim() || null,
         frequency,
         interval: intervalNum,
@@ -326,6 +334,33 @@ export default function RecurringScreen() {
                   </TouchableOpacity>
                 ))}
               </View>
+
+              {accounts.length > 1 && (
+                <>
+                  <Text style={styles.label}>Счёт</Text>
+                  <View style={styles.chips}>
+                    {accounts.map((a) => (
+                      <TouchableOpacity
+                        key={a.id}
+                        style={[
+                          styles.chip,
+                          accountId === a.id && styles.chipActive,
+                        ]}
+                        onPress={() => setAccountId(a.id)}
+                      >
+                        <Text
+                          style={[
+                            styles.chipText,
+                            accountId === a.id && styles.chipTextActive,
+                          ]}
+                        >
+                          {a.name}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </>
+              )}
 
               <Text style={styles.label}>Периодичность</Text>
               <View style={styles.chips}>

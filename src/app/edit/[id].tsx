@@ -63,6 +63,7 @@ export default function EditScreen() {
           amount: tx.amount,
           type: tx.type,
           categoryId: tx.categoryId ?? undefined,
+          accountId: tx.accountId ?? undefined,
           note: tx.note ?? "",
           date: tx.date,
         }}

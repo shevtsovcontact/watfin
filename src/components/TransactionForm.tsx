@@ -12,6 +12,7 @@ import DateTimePicker from "@react-native-community/datetimepicker";
 import { radius, useTheme, type ThemeColors } from "../theme/theme";
 import { fonts, type as typeStyles } from "../theme/fonts";
 import { getCategories, type Category } from "../db/categories";
+import { getAccounts, type Account } from "../db/accounts";
 import { getRecentTransactions, type TxType } from "../db/transactions";
 import { extractTags, hasTag } from "../utils/tags";
 import { parseLocalDate, toLocalYmd } from "../utils/dates";
@@ -20,6 +21,7 @@ export type TransactionFormValues = {
   amount: number;
   type: TxType;
   categoryId: number;
+  accountId?: number | null;
   note: string | null;
   date: string;
 };
@@ -50,6 +52,10 @@ export default function TransactionForm({
   const [categoryId, setCategoryId] = useState<number | null>(
     initialValues?.categoryId ?? null,
   );
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [accountId, setAccountId] = useState<number | null>(
+    initialValues?.accountId ?? null,
+  );
   const [note, setNote] = useState(initialValues?.note ?? "");
   const [recentTags, setRecentTags] = useState<string[]>([]);
   const [date, setDate] = useState<Date>(() =>
@@ -71,6 +77,22 @@ export default function TransactionForm({
       alive = false;
     };
   }, [txType, focusTrigger]);
+
+  useEffect(() => {
+    let alive = true;
+    getAccounts().then((rows) => {
+      if (!alive) return;
+      setAccounts(rows);
+      setAccountId((prev) => {
+        if (prev !== null && rows.some((r) => r.id === prev)) return prev;
+        const def = rows.find((r) => r.isDefault === 1) ?? rows[0];
+        return def?.id ?? null;
+      });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [focusTrigger]);
 
   useEffect(() => {
     let alive = true;
@@ -113,6 +135,7 @@ export default function TransactionForm({
         amount: parsedAmount,
         type: txType,
         categoryId,
+        accountId,
         note: note.trim() || null,
         date: toLocalYmd(date),
       });
@@ -192,6 +215,30 @@ export default function TransactionForm({
           {currency}
         </Text>
       </View>
+
+      {accounts.length > 1 && (
+        <>
+          <Text style={styles.sectionTitle}>Счёт</Text>
+          <View style={styles.chips}>
+            {accounts.map((a) => (
+              <Pressable
+                key={a.id}
+                style={[styles.chip, accountId === a.id && styles.chipActive]}
+                onPress={() => setAccountId(a.id)}
+              >
+                <Text
+                  style={[
+                    styles.chipText,
+                    accountId === a.id && styles.chipTextActive,
+                  ]}
+                >
+                  {a.name}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </>
+      )}
 
       <Text style={styles.sectionTitle}>Категория</Text>
       <View style={styles.chips}>
