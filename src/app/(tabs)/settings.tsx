@@ -34,6 +34,7 @@ import { getAppStats, type AppStats } from "../../db/stats";
 import { resetAllData } from "../../db/reset";
 import { getAllTransactionsForExport } from "../../db/transactions";
 import { toCsv } from "../../utils/csvExport";
+import { getAllTransfersForExport } from "../../db/transfers";
 import ConfirmDialog from "../../components/ConfirmDialog";
 import { useToast, humanError } from "../../components/Toast";
 
@@ -178,16 +179,23 @@ export default function SettingsScreen() {
 
   const handleExportCsv = async () => {
     try {
-      const rows = await getAllTransactionsForExport();
-      if (rows.length === 0) {
-        toast.show("Нет операций для экспорта", "info");
+      const [txs, transfers] = await Promise.all([
+        getAllTransactionsForExport(),
+        getAllTransfersForExport(),
+      ]);
+      if (txs.length === 0 && transfers.length === 0) {
+        toast.show("Нечего экспортировать", "info");
         return;
       }
       const stamp = new Date().toISOString().slice(0, 10);
       const path = `${FileSystem.cacheDirectory}watfin-${stamp}.csv`;
-      await FileSystem.writeAsStringAsync(path, "\uFEFF" + toCsv(rows), {
-        encoding: FileSystem.EncodingType.UTF8,
-      });
+      await FileSystem.writeAsStringAsync(
+        path,
+        "\uFEFF" + toCsv(txs, transfers),
+        {
+          encoding: FileSystem.EncodingType.UTF8,
+        }
+      );
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(path, {
           mimeType: "text/csv",

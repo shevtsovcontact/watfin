@@ -271,3 +271,32 @@ export async function deleteTransfers(ids: number[]): Promise<void> {
   const placeholders = ids.map(() => "?").join(",");
   await db.runAsync(`DELETE FROM transfers WHERE id IN (${placeholders})`, ids);
 }
+
+export interface TransferExportRow {
+  id: number;
+  date: string;
+  amount: number;
+  currency: string | null;
+  fromAccountName: string | null;
+  toAccountName: string | null;
+  toAmount: number | null;
+  toCurrency: string | null;
+  note: string | null;
+}
+
+export async function getAllTransfersForExport(): Promise<TransferExportRow[]> {
+  const db = await getDb();
+  return db.getAllAsync<TransferExportRow>(
+    `SELECT t.id, t.date, t.amount,
+            a1.currency AS currency,
+            a1.name AS fromAccountName,
+            a2.name AS toAccountName,
+            t.to_amount AS toAmount,
+            a2.currency AS toCurrency,
+            t.note
+     FROM transfers t
+     LEFT JOIN accounts a1 ON a1.id = t.from_account_id
+     LEFT JOIN accounts a2 ON a2.id = t.to_account_id
+     ORDER BY t.date DESC, t.id DESC`
+  );
+}
