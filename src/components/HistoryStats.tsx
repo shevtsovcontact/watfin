@@ -31,6 +31,7 @@ import {
 import { useToast, humanError } from "./Toast";
 import MonthlyChart from "./MonthlyChart";
 import CategoryDonut from "./CategoryDonut";
+import { isValidCode, codeForSymbol } from "../utils/currencies";
 
 const fmt = (n: number) =>
   n.toLocaleString("ru-RU", { maximumFractionDigits: 2 });
@@ -64,6 +65,12 @@ export default function HistoryStats({
   accountId?: number | null;
 }) {
   const { colors, currency } = useTheme();
+  // Валюта для конвертации: если theme держит код — берём его,
+  // если ещё старый символ — восстанавливаем код. Не доверяем формату.
+  const target = isValidCode(currency)
+    ? currency
+    : (codeForSymbol(currency) ?? "BYN");
+
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const toast = useToast();
 
@@ -85,11 +92,11 @@ export default function HistoryStats({
     let alive = true;
     const prev = prevMonthKey(month);
     Promise.all([
-      getCategoryStats(month, type, accountId),
-      getMonthlyTotals(month, accountId),
-      getMonthlyTotals(prev, accountId),
-      getBudgetsForMonth(month),
-      getMonthlyTotalsRange(12, undefined, accountId),
+      getCategoryStats(month, type, accountId, target),
+      getMonthlyTotals(month, accountId, target),
+      getMonthlyTotals(prev, accountId, target),
+      getBudgetsForMonth(month, target),
+      getMonthlyTotalsRange(12, undefined, accountId, target),
     ]).then(([s, t, p, b, r]) => {
       if (!alive) return;
       setStats(s);
@@ -101,7 +108,7 @@ export default function HistoryStats({
     return () => {
       alive = false;
     };
-  }, [month, type, accountId]);
+  }, [month, type, accountId, target]);
 
   useFocusEffect(load);
 
@@ -112,14 +119,14 @@ export default function HistoryStats({
 
   const budgetByCategory = useMemo(
     () => new Map(budgets.map((b) => [b.categoryId, b])),
-    [budgets],
+    [budgets]
   );
 
   const openEditor = (
     categoryId: number,
     categoryName: string,
     categoryEmoji: string | null,
-    existing: BudgetWithCategory | undefined,
+    existing: BudgetWithCategory | undefined
   ) => {
     setEditor({
       budgetId: existing?.id ?? null,
@@ -176,7 +183,9 @@ export default function HistoryStats({
               styles.deltaChip,
               {
                 backgroundColor:
-                  balanceDelta >= 0 ? colors.iceDeep + "22" : colors.expense + "22",
+                  balanceDelta >= 0
+                    ? colors.iceDeep + "22"
+                    : colors.expense + "22",
               },
             ]}
           >
@@ -202,7 +211,10 @@ export default function HistoryStats({
         <View style={styles.balanceStatsRow}>
           <View style={styles.balanceStatItem}>
             <View
-              style={[styles.balanceStatDot, { backgroundColor: colors.income }]}
+              style={[
+                styles.balanceStatDot,
+                { backgroundColor: colors.income },
+              ]}
             />
             <View>
               <Text style={styles.balanceStatLabel}>Доход</Text>
@@ -339,16 +351,12 @@ export default function HistoryStats({
               s.categoryId !== null
                 ? budgetByCategory.get(s.categoryId)
                 : undefined;
-            const remaining = budget
-              ? budget.limitAmount - budget.spent
-              : null;
+            const remaining = budget ? budget.limitAmount - budget.spent : null;
             return (
               <View key={String(s.categoryId)} style={styles.categoryRow}>
                 <View style={styles.rowHeader}>
                   <View style={styles.nameBlock}>
-                    <Text style={styles.emoji}>
-                      {s.categoryEmoji || "•"}
-                    </Text>
+                    <Text style={styles.emoji}>{s.categoryEmoji || "•"}</Text>
                     <Text style={styles.name} numberOfLines={1}>
                       {s.categoryName ?? "Без категории"}
                     </Text>
@@ -360,7 +368,7 @@ export default function HistoryStats({
                           s.categoryId as number,
                           s.categoryName ?? "Без категории",
                           s.categoryEmoji,
-                          budget,
+                          budget
                         )
                       }
                       hitSlop={8}
@@ -444,16 +452,14 @@ export default function HistoryStats({
                       b.categoryId,
                       b.categoryName ?? "Без категории",
                       b.categoryEmoji,
-                      b,
+                      b
                     )
                   }
                   activeOpacity={0.7}
                 >
                   <View style={styles.rowHeader}>
                     <View style={styles.nameBlock}>
-                      <Text style={styles.emoji}>
-                        {b.categoryEmoji || "•"}
-                      </Text>
+                      <Text style={styles.emoji}>{b.categoryEmoji || "•"}</Text>
                       <Text style={styles.name} numberOfLines={1}>
                         {b.categoryName ?? "Без категории"}
                       </Text>

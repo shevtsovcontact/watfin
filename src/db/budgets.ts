@@ -1,4 +1,5 @@
 import { getDb } from "./connection";
+import { convertValue, getRatesOrNull } from "./convert";
 
 export interface Budget {
   id: number;
@@ -36,44 +37,85 @@ export async function deleteBudget(id: number): Promise<void> {
 /** Прогресс одного бюджета: null, если бюджет не задан */
 export async function getBudgetProgress(
   categoryId: number,
-  month: string
+  month: string,
+  convertTo?: string | null
 ): Promise<{ limitAmount: number; spent: number } | null> {
   const db = await getDb();
-  const row = await db.getFirstAsync<{
-    limitAmount: number;
-    spent: number | null;
-  }>(
-    `SELECT b.limit_amount AS limitAmount,
-            (SELECT SUM(t.amount) FROM transactions t
-              WHERE t.category_id = b.category_id AND t.type = 'expense'
-                AND t.date LIKE b.month || '%') AS spent
-     FROM budgets b
-     WHERE b.category_id = ? AND b.month = ?`,
+  const row = await db.getFirstAsync<{ limitAmount: number }>(
+    "SELECT limit_amount AS limitAmount FROM budgets WHERE category_id = ? AND month = ?",
     [categoryId, month]
   );
   if (!row) return null;
-  return { limitAmount: row.limitAmount, spent: row.spent ?? 0 };
+  const rows = await db.getAllAsync<{ cur: string | null; total: number }>(
+    `SELECT COALESCE(t.currency, a.currency) AS cur, SUM(t.amount) AS total
+     FROM transactions t
+     LEFT JOIN accounts a ON a.id = t.account_id
+     WHERE t.category_id = ? AND t.type = 'expense' AND t.date LIKE ? || '%'
+     GROUP BY cur`,
+    [categoryId, month]
+  );
+  const rates = convertTo != null ? await getRatesOrNull() : null;
+  return {
+    limitAmount: row.limitAmount,
+    spent: rows.reduce(
+      (acc, r) => acc + convertValue(r.total, r.cur, convertTo, rates),
+      0
+    ),
+  };
 }
 
 /** Все бюджеты месяца с потраченными суммами по категориям */
 export async function getBudgetsForMonth(
-  month: string
+  month: string,
+  convertTo?: string | null
 ): Promise<BudgetWithCategory[]> {
   const db = await getDb();
-  return db.getAllAsync<BudgetWithCategory>(
+  const budgets = await db.getAllAsync<BudgetWithCategory>(
     `SELECT b.id, b.category_id AS categoryId, b.month, b.limit_amount AS limitAmount,
             c.name  AS categoryName,
             c.emoji AS categoryEmoji,
             c.color AS categoryColor,
-            COALESCE((
-              SELECT SUM(t.amount) FROM transactions t
-              WHERE t.category_id = b.category_id AND t.type = 'expense'
-                AND t.date LIKE b.month || '%'
-            ), 0) AS spent
+            0 AS spent
      FROM budgets b
      LEFT JOIN categories c ON c.id = b.category_id
      WHERE b.month = ?
      ORDER BY b.limit_amount DESC`,
     [month]
   );
+
+  // Расходы месяца по категориям и валютам — считаем один раз, а не подзапросом на бюджет.
+  const rows = await db.getAllAsync<{
+    categoryId: number;
+    cur: string | null;
+    total: number;
+  }>(
+    `SELECT t.category_id AS categoryId,
+            COALESCE(t.currency, a.currency) AS cur,
+            SUM(t.amount) AS total
+     FROM transactions t
+     LEFT JOIN accounts a ON a.id = t.account_id
+     WHERE t.type = 'expense' AND t.date LIKE ? || '%'
+     GROUP BY t.category_id, cur`,
+    [month]
+  );
+
+  const rates = convertTo != null ? await getRatesOrNull() : null;
+  const partsByCategory = new Map<
+    number,
+    { currency: string | null; amount: number }[]
+  >();
+  for (const r of rows) {
+    const list = partsByCategory.get(r.categoryId) ?? [];
+    list.push({ currency: r.cur, amount: r.total });
+    partsByCategory.set(r.categoryId, list);
+  }
+
+  return budgets.map((b) => {
+    const parts = partsByCategory.get(b.categoryId) ?? [];
+    const spent = parts.reduce(
+      (acc, p) => acc + convertValue(p.amount, p.currency, convertTo, rates),
+      0
+    );
+    return { ...b, spent };
+  });
 }

@@ -2,6 +2,7 @@ import { getDb } from "./connection";
 import { buildMonthRange } from "../utils/dateRange";
 import { getDefaultAccount } from "./accounts";
 import type { SQLiteBindValue } from "expo-sqlite";
+import { convertValue, getRatesOrNull } from "./convert";
 
 export type TxType = "income" | "expense";
 
@@ -47,20 +48,56 @@ export async function addTransaction(tx: Omit<Transaction, "id">) {
 
 export async function getMonthlyTotals(
   month: string,
-  accountId?: number | null
+  accountId?: number | null,
+  convertTo?: string | null
 ) {
-  // month = '2026-11'
   const db = await getDb();
-  const accFilter = accountId != null ? "AND account_id = ?" : "";
-  const params = accountId != null ? [month, accountId] : [month];
-  const rows = await db.getAllAsync<{ type: TxType; total: number }>(
-    `SELECT type, SUM(amount) as total FROM transactions
-     WHERE date LIKE ? || '%' ${accFilter}
-     GROUP BY type`,
-    params
+
+  // Быстрый путь: один счёт без конвертации — суммы и так в его валюте
+  // (главный экран, счёт после первой операции всегда одной валюты).
+  if (accountId != null && convertTo == null) {
+    const rows = await db.getAllAsync<{ type: TxType; total: number }>(
+      `SELECT type, SUM(amount) as total FROM transactions
+       WHERE date LIKE ? || '%' AND account_id = ?
+       GROUP BY type`,
+      [month, accountId]
+    );
+    const expense = rows.find((r) => r.type === "expense")?.total ?? 0;
+    const income = rows.find((r) => r.type === "income")?.total ?? 0;
+    return { income, expense, balance: income - expense };
+  }
+
+  // «Все счёта» или явная конвертация: группируем по валютам,
+  // складываем в JS. COALESCE чинит старые записи с currency = NULL —
+  // их валюта берётся из счёта.
+  const rows = await db.getAllAsync<{
+    type: TxType;
+    cur: string | null;
+    total: number;
+  }>(
+    `SELECT t.type AS type,
+            COALESCE(t.currency, a.currency) AS cur,
+            SUM(t.amount) AS total
+     FROM transactions t
+     LEFT JOIN accounts a ON a.id = t.account_id
+     WHERE t.date LIKE ? || '%' ${accountId != null ? "AND t.account_id = ?" : ""}
+     GROUP BY t.type, cur`,
+    accountId != null ? [month, accountId] : [month]
   );
-  const expense = rows.find((r) => r.type === "expense")?.total ?? 0;
-  const income = rows.find((r) => r.type === "income")?.total ?? 0;
+
+  const rates = await getRatesOrNull();
+  const income = rows
+    .filter((r) => r.type === "income")
+    .reduce(
+      (acc, r) => acc + convertValue(r.total, r.cur, convertTo ?? null, rates),
+      0
+    );
+  const expense = rows
+    .filter((r) => r.type === "expense")
+    .reduce(
+      (acc, r) => acc + convertValue(r.total, r.cur, convertTo ?? null, rates),
+      0
+    );
   return { income, expense, balance: income - expense };
 }
 
@@ -180,25 +217,44 @@ export interface CategoryStat {
 export async function getCategoryStats(
   month: string,
   type: TxType = "expense",
-  accountId?: number | null
+  accountId?: number | null,
+  convertTo?: string | null
 ): Promise<CategoryStat[]> {
   const db = await getDb();
-  const accFilter = accountId != null ? "AND t.account_id = ?" : "";
-  const params: SQLiteBindValue[] = [type, month];
-  if (accountId != null) params.push(accountId);
-  return db.getAllAsync<CategoryStat>(
+  const rows = await db.getAllAsync<CategoryStat & { cur: string | null }>(
     `SELECT t.category_id AS categoryId,
             c.name  AS categoryName,
             c.emoji AS categoryEmoji,
             c.color AS categoryColor,
+            COALESCE(t.currency, a.currency) AS cur,
             SUM(t.amount) AS total
      FROM transactions t
+     LEFT JOIN accounts a ON a.id = t.account_id
      LEFT JOIN categories c ON c.id = t.category_id
-     WHERE t.type = ? AND t.date LIKE ? || '%' ${accFilter}
-     GROUP BY t.category_id
+     WHERE t.type = ? AND t.date LIKE ? || '%' ${accountId != null ? "AND t.account_id = ?" : ""}
+     GROUP BY t.category_id, cur
      ORDER BY total DESC`,
-    params
+    accountId != null ? [type, month, accountId] : [type, month]
   );
+
+  // Сливаем валютные части в одну строку на категорию.
+  const merged = new Map<number | null, CategoryStat>();
+  const rates = convertTo != null ? await getRatesOrNull() : null;
+  for (const r of rows) {
+    let entry = merged.get(r.categoryId);
+    if (!entry) {
+      entry = {
+        categoryId: r.categoryId,
+        categoryName: r.categoryName,
+        categoryEmoji: r.categoryEmoji,
+        categoryColor: r.categoryColor,
+        total: 0,
+      };
+      merged.set(r.categoryId, entry);
+    }
+    entry.total += convertValue(r.total, r.cur, convertTo, rates);
+  }
+  return [...merged.values()].sort((a, b) => b.total - a.total);
 }
 
 export async function deleteTransactions(ids: number[]): Promise<void> {
@@ -224,7 +280,8 @@ export interface MonthlyTotal {
 export async function getMonthlyTotalsRange(
   monthsBack: number,
   endMonth?: string,
-  accountId?: number | null
+  accountId?: number | null,
+  convertTo?: string | null
 ): Promise<MonthlyTotal[]> {
   const db = await getDb();
 
@@ -238,23 +295,30 @@ export async function getMonthlyTotalsRange(
   const rows = await db.getAllAsync<{
     month: string;
     type: TxType;
+    cur: string | null;
     total: number;
   }>(
-    `SELECT substr(date, 1, 7) AS month, type, SUM(amount) AS total
-     FROM transactions
-     WHERE substr(date, 1, 7) >= ? AND substr(date, 1, 7) <= ?
-     ${accFilter}
-     GROUP BY month, type`,
+    `SELECT substr(t.date, 1, 7) AS month, t.type AS type,
+            COALESCE(t.currency, a.currency) AS cur,
+            SUM(t.amount) AS total
+     FROM transactions t
+     LEFT JOIN accounts a ON a.id = t.account_id
+     WHERE substr(t.date, 1, 7) >= ? AND substr(t.date, 1, 7) <= ?
+     ${accountId != null ? "AND t.account_id = ?" : ""}
+     GROUP BY month, t.type, cur`,
     params
   );
 
+  const rates = convertTo != null ? await getRatesOrNull() : null;
   const byMonth = new Map<string, { income: number; expense: number }>();
   for (const m of months) byMonth.set(m, { income: 0, expense: 0 });
   for (const r of rows) {
     const entry = byMonth.get(r.month);
     if (!entry) continue;
-    if (r.type === "income") entry.income = r.total;
-    else entry.expense = r.total;
+    // ВАЖНО: +=, а не = — теперь на месяц приходится несколько валютных частей
+    const v = convertValue(r.total, r.cur, convertTo ?? null, rates);
+    if (r.type === "income") entry.income += v;
+    else entry.expense += v;
   }
 
   return months.map((month) => ({ month, ...byMonth.get(month)! }));
