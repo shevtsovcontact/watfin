@@ -455,3 +455,37 @@ export async function getCategoryAverages(
   }
   return [...merged.values()].sort((a, b) => b.avg - a.avg);
 }
+
+/**
+ * Глобальный поиск по операциям (вся база, не один месяц).
+ * Ищет по заметке, категории и имени счёта. Пустой запрос → [].
+ * Пустой намеренно, чтобы не тянуть всю базу при пустом инпуте.
+ */
+export async function searchTransactions(
+  query: string,
+  limit = 200
+): Promise<TransactionWithCategory[]> {
+  const q = query.trim();
+  if (!q) return [];
+  const db = await getDb();
+  const like = `%${q.replace(/[%_]/g, "\\$&")}%`;
+  return db.getAllAsync<TransactionWithCategory>(
+    `SELECT t.id, t.amount, t.type, t.category_id AS categoryId,
+            t.account_id AS accountId, t.note, t.date,
+            t.receipt_uri AS receiptUri,
+            COALESCE(t.currency, a.currency) AS currency,
+            a.name AS accountName,
+            c.name  AS categoryName,
+            c.emoji AS categoryEmoji,
+            c.color AS categoryColor
+     FROM transactions t
+     LEFT JOIN accounts a ON a.id = t.account_id
+     LEFT JOIN categories c ON c.id = t.category_id
+     WHERE t.note LIKE ? ESCAPE '\\'
+        OR c.name  LIKE ? ESCAPE '\\'
+        OR a.name  LIKE ? ESCAPE '\\'
+     ORDER BY t.date DESC, t.id DESC
+     LIMIT ?`,
+    [like, like, like, limit]
+  );
+}

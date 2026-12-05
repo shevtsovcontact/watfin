@@ -192,6 +192,10 @@ export default function RootLayout() {
                 name="settings/tags"
                 options={{ headerShown: false }}
               />
+              <Stack.Screen
+                name="search"
+                options={{ presentation: "modal", headerShown: false }}
+              />
             </Stack>
           </BiometricGate>
           {needsOnboarding && <Onboarding onDone={finishOnboarding} />}

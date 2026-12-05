@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { FlashList } from "@shopify/flash-list";
+import { Ionicons } from "@expo/vector-icons";
 import { radius, useTheme, type ThemeColors } from "../../theme/theme";
 import { type as typeStyles } from "../../theme/fonts";
 import {
@@ -372,8 +373,17 @@ export default function HistoryScreen() {
         </View>
       ) : (
         <>
-          <Text style={styles.title}>История</Text>
-
+          <View style={styles.titleRow}>
+            <Text style={styles.title}>История</Text>
+            <TouchableOpacity
+              onPress={() => router.push("/search")}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Поиск по всей истории"
+            >
+              <Ionicons name="search" size={22} color={colors.textPrimary} />
+            </TouchableOpacity>
+          </View>
           <View style={styles.tabsRow}>
             <TouchableOpacity
               style={[styles.tab, tab === "operations" && styles.tabActive]}
@@ -836,10 +846,14 @@ const makeStyles = (colors: ThemeColors) =>
     title: {
       ...typeStyles.h1,
       color: colors.textPrimary,
-      marginBottom: 16,
-      paddingHorizontal: 16,
     },
-
+    titleRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: 16,
+      marginBottom: 16,
+    },
     selectionBar: {
       flexDirection: "row",
       alignItems: "center",
