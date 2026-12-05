@@ -2,7 +2,7 @@ import { getDb } from "./connection";
 import { buildMonthRange } from "../utils/dateRange";
 import { getDefaultAccount } from "./accounts";
 import type { SQLiteBindValue } from "expo-sqlite";
-import { convertValue, getRatesOrNull } from "./convert";
+import { convertValue, tryConvertValue, getRatesOrNull } from "./convert";
 
 export type TxType = "income" | "expense";
 
@@ -46,15 +46,20 @@ export async function addTransaction(tx: Omit<Transaction, "id">) {
   return result.lastInsertRowId;
 }
 
+export interface MonthlyTotalsResult {
+  income: number;
+  expense: number;
+  balance: number;
+  incomplete: boolean;
+}
+
 export async function getMonthlyTotals(
   month: string,
   accountId?: number | null,
   convertTo?: string | null
-) {
+): Promise<MonthlyTotalsResult> {
   const db = await getDb();
 
-  // Быстрый путь: один счёт без конвертации — суммы и так в его валюте
-  // (главный экран, счёт после первой операции всегда одной валюты).
   if (accountId != null && convertTo == null) {
     const rows = await db.getAllAsync<{ type: TxType; total: number }>(
       `SELECT type, SUM(amount) as total FROM transactions
@@ -64,12 +69,9 @@ export async function getMonthlyTotals(
     );
     const expense = rows.find((r) => r.type === "expense")?.total ?? 0;
     const income = rows.find((r) => r.type === "income")?.total ?? 0;
-    return { income, expense, balance: income - expense };
+    return { income, expense, balance: income - expense, incomplete: false };
   }
 
-  // «Все счёта» или явная конвертация: группируем по валютам,
-  // складываем в JS. COALESCE чинит старые записи с currency = NULL —
-  // их валюта берётся из счёта.
   const rows = await db.getAllAsync<{
     type: TxType;
     cur: string | null;
@@ -86,19 +88,28 @@ export async function getMonthlyTotals(
   );
 
   const rates = await getRatesOrNull();
+  let incomplete = false;
   const income = rows
     .filter((r) => r.type === "income")
-    .reduce(
-      (acc, r) => acc + convertValue(r.total, r.cur, convertTo ?? null, rates),
-      0
-    );
+    .reduce((acc, r) => {
+      const v = tryConvertValue(r.total, r.cur, convertTo ?? null, rates);
+      if (v === null) {
+        incomplete = true;
+        return acc;
+      }
+      return acc + v;
+    }, 0);
   const expense = rows
     .filter((r) => r.type === "expense")
-    .reduce(
-      (acc, r) => acc + convertValue(r.total, r.cur, convertTo ?? null, rates),
-      0
-    );
-  return { income, expense, balance: income - expense };
+    .reduce((acc, r) => {
+      const v = tryConvertValue(r.total, r.cur, convertTo ?? null, rates);
+      if (v === null) {
+        incomplete = true;
+        return acc;
+      }
+      return acc + v;
+    }, 0);
+  return { income, expense, balance: income - expense, incomplete };
 }
 
 export async function getRecentTransactions(

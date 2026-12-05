@@ -38,3 +38,19 @@ export async function needsConversion(target: string): Promise<boolean> {
   );
   return (row?.n ?? 0) > 0;
 }
+
+/** Как convertValue, но возвращает null, если конвертация невозможна. */
+export function tryConvertValue(
+  amount: number,
+  currency: string | null,
+  target: string | null | undefined,
+  rates: RatesOrNull
+): number | null {
+  if (target == null || !currency || currency === target) return amount;
+  if (!rates) return null;
+  try {
+    return convert(amount, currency, target, rates);
+  } catch {
+    return null;
+  }
+}

@@ -90,6 +90,7 @@ export default function HistoryStats({
     expense: 0,
     balance: 0,
   });
+  const [totalsIncomplete, setTotalsIncomplete] = useState(false);
   const [budgets, setBudgets] = useState<BudgetWithCategory[]>([]);
   const [range, setRange] = useState<MonthlyTotal[]>([]);
   const [avgs, setAvgs] = useState<CategoryAvg[]>([]);
@@ -115,6 +116,7 @@ export default function HistoryStats({
       if (!alive) return;
       setStats(s);
       setTotals(t);
+      setTotalsIncomplete(t.incomplete);
       setPrevTotals(p);
       setBudgets(b);
       setRange(r);
@@ -133,7 +135,8 @@ export default function HistoryStats({
   const sum = stats.reduce((acc, s) => acc + s.total, 0);
   const accent = type === "income" ? colors.income : colors.expense;
   const balanceDelta = totals.balance - prevTotals.balance;
-  const hasDelta = prevTotals.income > 0 || prevTotals.expense > 0;
+  const hasDelta =
+    !totalsIncomplete && (prevTotals.income > 0 || prevTotals.expense > 0);
 
   const budgetByCategory = useMemo(
     () => new Map(budgets.map((b) => [b.categoryId, b])),
@@ -220,7 +223,7 @@ export default function HistoryStats({
           </TouchableOpacity>
         </View>
         <Text style={styles.balanceValue}>
-          {fmt(totals.balance)} {currency}
+          {totalsIncomplete ? "—" : `${fmt(totals.balance)} ${currency}`}
         </Text>
         {hasDelta && (
           <View
@@ -263,7 +266,7 @@ export default function HistoryStats({
             <View>
               <Text style={styles.balanceStatLabel}>Доход</Text>
               <Text style={[styles.balanceStatValue, { color: colors.income }]}>
-                +{fmt(totals.income)} {currency}
+                {totalsIncomplete ? "—" : `+${fmt(totals.income)} ${currency}`}
               </Text>
             </View>
           </View>
@@ -279,7 +282,7 @@ export default function HistoryStats({
               <Text
                 style={[styles.balanceStatValue, { color: colors.expense }]}
               >
-                −{fmt(totals.expense)} {currency}
+                {totalsIncomplete ? "—" : `−${fmt(totals.expense)} ${currency}`}
               </Text>
             </View>
           </View>
