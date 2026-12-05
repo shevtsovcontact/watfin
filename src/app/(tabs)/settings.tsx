@@ -56,6 +56,8 @@ export default function SettingsScreen() {
   const router = useRouter();
 
   const [currencyPickerOpen, setCurrencyPickerOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [pendingImport, setPendingImport] = useState<{
     payload: BackupPayload;
     fileName: string;
@@ -294,28 +296,13 @@ export default function SettingsScreen() {
   const dataRows = [
     {
       icon: "download-outline" as const,
-      label: "Экспорт JSON",
-      onPress: handleExport,
-    },
-    {
-      icon: "document-text-outline" as const,
-      label: "Экспорт CSV",
-      onPress: handleExportCsv,
+      label: "Экспорт",
+      onPress: () => setExportOpen(true),
     },
     {
       icon: "push-outline" as const,
-      label: "Импорт JSON",
-      onPress: handleImportPick,
-    },
-    {
-      icon: "cloud-upload-outline" as const,
-      label: "Импорт CSV",
-      onPress: () => router.push("/settings/import-csv"),
-    },
-    {
-      icon: "cloud-download-outline" as const,
-      label: "Импорт OFX",
-      onPress: () => router.push("/settings/import-ofx"),
+      label: "Импорт",
+      onPress: () => setImportOpen(true),
     },
   ];
 
@@ -461,9 +448,7 @@ export default function SettingsScreen() {
         ))}
       </View>
       <Text style={styles.hint}>
-        Экспорт создаёт JSON со всеми данными. Импорт JSON заменит текущие
-        данные содержимым файла. Импорт CSV добавляет операции из банковской
-        выписки.
+        JSON — для переноса на другое устройство, CSV — для таблиц.
       </Text>
 
       <Text style={styles.sectionLabel}>О приложении</Text>
@@ -546,6 +531,136 @@ export default function SettingsScreen() {
                 </TouchableOpacity>
               );
             })}
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={exportOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setExportOpen(false)}
+      >
+        <View style={styles.overlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setExportOpen(false)}
+          />
+          <View style={styles.sheet}>
+            <View style={styles.handle} />
+            <Text style={styles.sheetTitle}>Экспорт</Text>
+            <TouchableOpacity
+              style={styles.sheetItem}
+              onPress={() => {
+                setExportOpen(false);
+                handleExport();
+              }}
+              activeOpacity={0.7}
+            >
+              <Ionicons
+                name="download-outline"
+                size={20}
+                color={colors.textSecondary}
+              />
+              <View style={styles.sheetItemBody}>
+                <Text style={styles.sheetItemLabel}>Полный бэкап</Text>
+                <Text style={styles.sheetItemHint}>
+                  JSON — все данные для восстановления
+                </Text>
+              </View>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.sheetItem}
+              onPress={() => {
+                setExportOpen(false);
+                handleExportCsv();
+              }}
+              activeOpacity={0.7}
+            >
+              <Ionicons
+                name="document-text-outline"
+                size={20}
+                color={colors.textSecondary}
+              />
+              <View style={styles.sheetItemBody}>
+                <Text style={styles.sheetItemLabel}>Таблица</Text>
+                <Text style={styles.sheetItemHint}>
+                  CSV — для Excel и Google Sheets
+                </Text>
+              </View>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={importOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setImportOpen(false)}
+      >
+        <View style={styles.overlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setImportOpen(false)}
+          />
+          <View style={styles.sheet}>
+            <View style={styles.handle} />
+            <Text style={styles.sheetTitle}>Импорт</Text>
+            <TouchableOpacity
+              style={styles.sheetItem}
+              onPress={() => {
+                setImportOpen(false);
+                handleImportPick();
+              }}
+              activeOpacity={0.7}
+            >
+              <Ionicons
+                name="push-outline"
+                size={20}
+                color={colors.textSecondary}
+              />
+              <View style={styles.sheetItemBody}>
+                <Text style={styles.sheetItemLabel}>Из бэкапа</Text>
+                <Text style={styles.sheetItemHint}>
+                  JSON — заменит все текущие данные
+                </Text>
+              </View>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.sheetItem}
+              onPress={() => {
+                setImportOpen(false); /* твой onPress CSV */
+              }}
+              activeOpacity={0.7}
+            >
+              <Ionicons
+                name="cloud-upload-outline"
+                size={20}
+                color={colors.textSecondary}
+              />
+              <View style={styles.sheetItemBody}>
+                <Text style={styles.sheetItemLabel}>Из выписки</Text>
+                <Text style={styles.sheetItemHint}>CSV — добавит операции</Text>
+              </View>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.sheetItem}
+              onPress={() => {
+                setImportOpen(false); /* твой onPress OFX */
+              }}
+              activeOpacity={0.7}
+            >
+              <Ionicons
+                name="cloud-upload-outline"
+                size={20}
+                color={colors.textSecondary}
+              />
+              <View style={styles.sheetItemBody}>
+                <Text style={styles.sheetItemLabel}>Из банка</Text>
+                <Text style={styles.sheetItemHint}>OFX — добавит операции</Text>
+              </View>
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>
@@ -723,4 +838,21 @@ const makeStyles = (colors: ThemeColors) =>
       flex: 1,
     },
     currencyNameActive: { fontWeight: "700" },
+    sheetItem: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      paddingHorizontal: 20,
+      paddingVertical: 14,
+    },
+    sheetItemBody: { flex: 1, gap: 2 },
+    sheetItemLabel: {
+      ...typeStyles.body,
+      color: colors.textPrimary,
+      fontWeight: "600",
+    },
+    sheetItemHint: {
+      ...typeStyles.caption,
+      color: colors.textMuted,
+    },
   });
