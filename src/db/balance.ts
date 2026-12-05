@@ -2,6 +2,7 @@ import { getAccounts, type Account } from "./accounts";
 import { getAccountBalance } from "./transactions";
 import { getRatesOrRefresh } from "./rates";
 import { convert } from "../utils/currencies";
+import { getDb } from "./index"; // добавь к существующим импортам, если его нет
 
 export interface AccountBalanceRow {
   account: Account;
@@ -54,8 +55,6 @@ export async function getBalanceSummary(
 
   return { rows, total, incomplete };
 }
-
-import { getDb } from "./index"; // добавь к существующим импортам, если его нет
 
 export interface ConvertedTotals {
   income: number;

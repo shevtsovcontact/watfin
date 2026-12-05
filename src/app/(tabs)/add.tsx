@@ -9,6 +9,7 @@ import { addTransaction } from "../../db/transactions";
 import { getBudgetProgress } from "../../db/budgets";
 import TransactionForm from "../../components/TransactionForm";
 import { useToast } from "../../components/Toast";
+import { emitRefreshStats } from "../../utils/refreshBus";
 
 export default function AddScreen() {
   const { colors, currency } = useTheme();
@@ -50,6 +51,7 @@ export default function AddScreen() {
         submitLabel="Сохранить"
         onSave={async (values) => {
           await addTransaction(values);
+          emitRefreshStats();
           setFormKey((k) => k + 1);
           if (values.type === "expense") {
             const month = values.date.slice(0, 7);

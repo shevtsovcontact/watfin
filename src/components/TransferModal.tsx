@@ -60,7 +60,6 @@ export default function TransferModal({
       const r = await getRates();
       setRates(r);
     })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
 
   const from = accounts.find((a) => a.id === fromId) ?? null;

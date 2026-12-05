@@ -113,9 +113,6 @@ async function initDb() {
       ON transactions(import_hash) WHERE import_hash IS NOT NULL;
 
   `);
-    const tables = await db.getAllAsync<{ name: string }>(
-      "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"
-    );
 
     // 2) Колонки v11 — для баз, созданных старой схемой (на свежей уже есть).
     await ensureCurrencyColumns(db);

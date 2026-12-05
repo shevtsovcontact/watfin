@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, useEffect } from "react";
+import { onRefreshStats } from "../utils/refreshBus";
 import {
   Modal,
   Pressable,
@@ -120,6 +121,8 @@ export default function HistoryStats({
   }, [month, type, accountId, target]);
 
   useFocusEffect(load);
+
+  useEffect(() => onRefreshStats(load), [load]);
 
   const sum = stats.reduce((acc, s) => acc + s.total, 0);
   const accent = type === "income" ? colors.income : colors.expense;

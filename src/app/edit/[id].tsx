@@ -10,6 +10,7 @@ import {
   type TransactionWithCategory,
 } from "../../db/transactions";
 import TransactionForm from "../../components/TransactionForm";
+import { emitRefreshStats } from "../../utils/refreshBus";
 
 export default function EditScreen() {
   const { colors } = useTheme();
@@ -19,7 +20,7 @@ export default function EditScreen() {
 
   const [tx, setTx] = useState<TransactionWithCategory | null>(null);
   const [error, setError] = useState<string | null>(() =>
-    Number.isFinite(txId) ? null : "Некорректный id",
+    Number.isFinite(txId) ? null : "Некорректный id"
   );
 
   useEffect(() => {
@@ -70,6 +71,7 @@ export default function EditScreen() {
         }}
         onSave={async (values) => {
           await updateTransaction(tx.id, values);
+          emitRefreshStats();
           router.back();
         }}
       />

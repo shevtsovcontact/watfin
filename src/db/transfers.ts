@@ -118,15 +118,9 @@ export async function updateTransfer(
     throw new Error("Нельзя перевести на тот же счёт");
   }
   const db = await getDb();
-  // ВАЛЮТЫ обоих счетов: узнаём из базы
-  const { from, to } = await getAccountCurrencies(
-    input.fromAccountId,
-    input.toAccountId
-  );
 
   // СУММА ЗАЧИСЛЕНИЯ в валюте получателя:
   // 10 $ в BYN-счёт → ~30.3; в счёт той же валюты → просто amount
-  const toAmount = await computeToAmount(input.amount, from, to);
   await db.runAsync(
     `UPDATE transfers
      SET amount = ?, from_account_id = ?, to_account_id = ?, note = ?, date = ?, to_amount = ?

@@ -299,7 +299,6 @@ export async function getMonthlyTotalsRange(
 
   const from = months[0];
   const to = months[months.length - 1];
-  const accFilter = accountId != null ? "AND account_id = ?" : "";
   const params: SQLiteBindValue[] = [from, to];
   if (accountId != null) params.push(accountId);
   const rows = await db.getAllAsync<{

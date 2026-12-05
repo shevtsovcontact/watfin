@@ -115,7 +115,6 @@ export default function AccountSettings() {
     const name = editor.name.trim();
     if (!name) return;
     setSaving(true);
-    const ib = Number(editor.initialBalance.replace(",", "."));
     const parsed = Number(editor.initialBalance.replace(",", "."));
     const target = Number.isFinite(parsed) ? parsed : 0;
     try {

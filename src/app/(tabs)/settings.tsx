@@ -46,15 +46,8 @@ const THEME_OPTIONS: {
 ];
 
 export default function SettingsScreen() {
-  const {
-    colors,
-    mode,
-    setMode,
-    currency,
-    setCurrency,
-    currencyCode,
-    setCurrencyCode,
-  } = useTheme();
+  const { colors, mode, setMode, currency, currencyCode, setCurrencyCode } =
+    useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const toast = useToast();
   const router = useRouter();
@@ -112,6 +105,7 @@ export default function SettingsScreen() {
     if (!lastBackup) return "никогда";
     const ts = Date.parse(lastBackup);
     if (Number.isNaN(ts)) return "никогда";
+    // eslint-disable-next-line react-hooks/purity
     const days = Math.floor((Date.now() - ts) / 86_400_000);
     if (days <= 0) return "сегодня";
     const d10 = days % 10;
