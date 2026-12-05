@@ -14,6 +14,8 @@ import { radius, useTheme, type ThemeColors } from "../theme/theme";
 import { type as typeStyles } from "../theme/fonts";
 import {
   searchTransactions,
+  searchTransactionsByAmount,
+  parseAmountQuery,
   type TransactionWithCategory,
 } from "../db/transactions";
 import TransactionItem from "../components/TransactionItem";
@@ -39,7 +41,11 @@ export default function SearchScreen() {
     if (!q) return;
     let alive = true;
     const t = setTimeout(() => {
-      searchTransactions(q)
+      const amountQ = parseAmountQuery(q);
+      const run = amountQ
+        ? searchTransactionsByAmount(amountQ)
+        : searchTransactions(q);
+      run
         .then((rows) => {
           if (!alive) return;
           setResults(rows);
@@ -80,7 +86,7 @@ export default function SearchScreen() {
             style={styles.searchInput}
             value={query}
             onChangeText={handleChange}
-            placeholder="Заметка, категория, счёт"
+            placeholder="Заметка, категория, счёт или сумма"
             placeholderTextColor={colors.textMuted}
             autoFocus
             autoCorrect={false}
@@ -120,7 +126,7 @@ export default function SearchScreen() {
         ListEmptyComponent={
           !hasQuery ? (
             <Text style={styles.empty}>
-              Начни вводить — поиск по всей истории
+              Введи текст или сумму: 25, &gt;100, &lt;50, 25-50
             </Text>
           ) : undefined
         }

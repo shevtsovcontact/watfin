@@ -510,3 +510,65 @@ export async function getAllTransactionsForExport(): Promise<
      ORDER BY t.date DESC, t.id DESC`
   );
 }
+
+export type AmountQuery =
+  | { kind: "eq"; value: number }
+  | { kind: "min"; value: number }
+  | { kind: "max"; value: number }
+  | { kind: "range"; min: number; max: number };
+
+export function parseAmountQuery(raw: string): AmountQuery | null {
+  const s = raw.trim().replace(/\s+/g, "").replace(",", ".");
+  if (/^\d+(?:\.\d+)?$/.test(s)) return { kind: "eq", value: Number(s) };
+  const gt = s.match(/^>(\d+(?:\.\d+)?)$/);
+  if (gt) return { kind: "min", value: Number(gt[1]) };
+  const lt = s.match(/^<(\d+(?:\.\d+)?)$/);
+  if (lt) return { kind: "max", value: Number(lt[1]) };
+  const rng = s.match(/^(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)$/);
+  if (rng) {
+    const a = Number(rng[1]);
+    const b = Number(rng[2]);
+    return { kind: "range", min: Math.min(a, b), max: Math.max(a, b) };
+  }
+  return null;
+}
+
+export async function searchTransactionsByAmount(
+  q: AmountQuery,
+  limit = 200
+): Promise<TransactionWithCategory[]> {
+  const db = await getDb();
+  let where = "";
+  const params: SQLiteBindValue[] = [];
+  if (q.kind === "eq") {
+    where = "WHERE t.amount = ?";
+    params.push(q.value);
+  } else if (q.kind === "min") {
+    where = "WHERE t.amount >= ?";
+    params.push(q.value);
+  } else if (q.kind === "max") {
+    where = "WHERE t.amount <= ?";
+    params.push(q.value);
+  } else {
+    where = "WHERE t.amount BETWEEN ? AND ?";
+    params.push(q.min, q.max);
+  }
+  params.push(limit);
+  return db.getAllAsync<TransactionWithCategory>(
+    `SELECT t.id, t.amount, t.type, t.category_id AS categoryId,
+            t.account_id AS accountId, t.note, t.date,
+            t.receipt_uri AS receiptUri,
+            COALESCE(t.currency, a.currency) AS currency,
+            a.name AS accountName,
+            c.name  AS categoryName,
+            c.emoji AS categoryEmoji,
+            c.color AS categoryColor
+     FROM transactions t
+     LEFT JOIN accounts a ON a.id = t.account_id
+     LEFT JOIN categories c ON c.id = t.category_id
+     ${where}
+     ORDER BY t.date DESC, t.id DESC
+     LIMIT ?`,
+    params
+  );
+}
