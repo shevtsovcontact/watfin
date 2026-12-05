@@ -82,15 +82,20 @@ export default function TransactionItem({
           </Text>
         ) : null}
       </View>
-      <Text
-        style={[
-          styles.amount,
-          { color: isIncome ? colors.income : colors.expense },
-        ]}
-      >
-        {isIncome ? "+" : "−"}
-        {fmt(tx.amount)} {cur}
-      </Text>
+      <View style={styles.amountBlock}>
+        <Text
+          style={[
+            styles.amount,
+            { color: isIncome ? colors.income : colors.expense },
+          ]}
+        >
+          {isIncome ? "+" : "−"}
+          {fmt(tx.amount)} {cur}
+        </Text>
+        {tx.accountName && (
+          <Text style={styles.accountName}>{tx.accountName}</Text>
+        )}
+      </View>
     </TouchableOpacity>
   );
 
@@ -218,6 +223,13 @@ const makeStyles = (colors: ThemeColors) =>
     amount: {
       ...typeStyles.amount,
       fontVariant: ["tabular-nums"],
+    },
+    amountBlock: { alignItems: "flex-end" },
+    accountName: {
+      ...typeStyles.caption,
+      color: colors.textMuted,
+      fontSize: 10,
+      marginTop: 1,
     },
     deleteAction: {
       width: 80,

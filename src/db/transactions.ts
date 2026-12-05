@@ -112,6 +112,7 @@ export async function getRecentTransactions(
     `SELECT t.id, t.amount, t.type, t.category_id AS categoryId,
             t.account_id AS accountId, t.note, t.date, t.receipt_uri AS receiptUri,
                         COALESCE(t.currency, a.currency) AS currency,
+                        a.name AS accountName,
             c.name  AS categoryName,
             c.emoji AS categoryEmoji,
             c.color AS categoryColor
@@ -129,6 +130,7 @@ export interface TransactionWithCategory extends Transaction {
   categoryName: string | null;
   categoryEmoji: string | null;
   categoryColor: string | null;
+  accountName?: string | null;
 }
 
 export async function getTransactionsByMonth(
@@ -142,6 +144,7 @@ export async function getTransactionsByMonth(
     `SELECT t.id, t.amount, t.type, t.category_id AS categoryId,
             t.account_id AS accountId, t.note, t.date, t.receipt_uri AS receiptUri,
                         COALESCE(t.currency, a.currency) AS currency,
+                        a.name AS accountName,
             c.name  AS categoryName,
             c.emoji AS categoryEmoji,
             c.color AS categoryColor
@@ -163,6 +166,7 @@ export async function getTransactionById(
     `SELECT t.id, t.amount, t.type, t.category_id AS categoryId,
             t.account_id AS accountId, t.note, t.date, t.receipt_uri AS receiptUri,
                         COALESCE(t.currency, a.currency) AS currency,
+                        a.name AS accountName,
             c.name  AS categoryName,
             c.emoji AS categoryEmoji,
             c.color AS categoryColor

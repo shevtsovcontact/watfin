@@ -285,16 +285,23 @@ export default function HomeScreen() {
                         </Text>
                       ) : null}
                     </View>
-                    <Text
-                      style={[
-                        styles.txAmount,
-                        { color: isIncome ? colors.income : colors.expense },
-                      ]}
-                    >
-                      {isIncome ? "+" : "−"}
-                      {fmt(item.amount)}{" "}
-                      {symbolFor(item.currency ?? page.currency)}
-                    </Text>
+                    <View style={styles.txAmountBlock}>
+                      <Text
+                        style={[
+                          styles.txAmount,
+                          { color: isIncome ? colors.income : colors.expense },
+                        ]}
+                      >
+                        {isIncome ? "+" : "−"}
+                        {fmt(item.amount)}{" "}
+                        {symbolFor(item.currency ?? page.currency)}
+                      </Text>
+                      {page.accountId == null && item.accountName && (
+                        <Text style={styles.txAccountName}>
+                          {item.accountName}
+                        </Text>
+                      )}
+                    </View>
                   </View>
                 );
               }}
@@ -441,7 +448,13 @@ const makeStyles = (colors: ThemeColors) =>
       ...type.amount,
       fontVariant: ["tabular-nums"],
     },
-
+    txAmountBlock: { alignItems: "flex-end" },
+    txAccountName: {
+      ...type.caption,
+      color: colors.textMuted,
+      fontSize: 10,
+      marginTop: 1,
+    },
     emptyWrap: { alignItems: "center", paddingVertical: 24, gap: 6 },
     emptyIcon: {
       width: 56,
