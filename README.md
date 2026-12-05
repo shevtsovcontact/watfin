@@ -8,6 +8,16 @@
 
 **Версия схемы БД:** `DB_VERSION = 11` (`src/db/index.ts`). Миграция v10→v11: `accounts.currency`, `transactions.currency`, `transfers.to_amount`, перенос старой настройки валюты (символ → код).
 
+### Сессия 2026-12-05 (часть 3 — поиск и UX)
+
+- 🔍 **Глобальный поиск** — `searchTransactions(query, limit=200)` в `db/transactions.ts` (LIKE по заметке/категории/счёту, ESCAPE). Экран `src/app/search.tsx` (modal), лупа в шапке `history.tsx`. Дебаунс 200мс, `loading` производный (`query !== resultsQuery`), не state — иначе `react-hooks/set-state-in-effect`.
+- 📅 **Годовой срез** — `src/app/yearly.tsx` (modal): `getCategoryStats(yearStr, type, null, target)` + `getMonthlyTotals` + `getMonthlyTotalsRange(12, '${year}-12')`. Стрелки ← →, вперёд заблокировано на текущем. Кнопка «Срез за год» в `HistoryStats` под баннером курсов.
+- 📆 **Группировка последних по дням** — `groupByDate` + `fmtDayHeader` в `index.tsx`, плоский массив `{kind: 'header'|'tx'}` для FlatList, «Сегодня»/«Вчера»/дата.
+- 🗂 **Сворачиваемые секции статистики** — `CollapsibleSection` (`src/components/CollapsibleSection.tsx`). Обёрнуты «Динамика», «Структура», «По категориям», «Бюджеты» (свёрнуты по умолчанию). `MonthlyChart`/`CategoryDonut` принимают `hideTitle` — заголовок только в шапке коллапса.
+- 📤 **CSV-экспорт с переводами** — `getAllTransactionsForExport` + `getAllTransfersForExport`, `toCsv(txs, transfers)` в `utils/csvExport.ts`. Колонки: Date/Type/Amount/Currency/Category/Account/To Account/To Amount/To Currency/Note. `\uFEFF` BOM для Excel. Переводы — `Type=transfer`, `To Amount=COALESCE(to_amount, amount)`.
+- ⚙️ **Настройки → Данные** — свёрнуты в 2 строки «Экспорт» / «Импорт» + bottom sheets с опциями (JSON/CSV, бэкап/CSV/OFX) вместо 5 строк.
+- 🐛 **Фиксы:** `lastBackupLabel` через `useMemo` + `// eslint-disable-next-line react-hooks/purity` на `Date.now`; `FlatList.ListEmptyComponent` — `undefined` вместо `null`; `Search` — без setState в effect.
+
 ### Сессия 2026-12-05 (часть 2 — тренды и расписание)
 
 - 📈 **Тренды по категориям** — `getCategoryAverages(month, accountId?, convertTo?)` в `db/transactions.ts`: средние расходы за 3 полных месяца до `month` (без текущего). Месяцы до первой операции в базе в среднее **не входят** (`monthsCounted` отражает реальное число месяцев), месяцы с нулём трат — входят как 0. В `HistoryStats` — строка «В среднем N/мес за M месяцев — +X% к среднему», только для расходов: рост — `colors.expense`, снижение — `colors.income`; у категории без накопленной истории строки нет.
@@ -349,6 +359,8 @@ const styles = useMemo(() => makeStyles(colors), [colors]);
 - В светлой теме `balance`/`summaryBalance` используют `colors.goldBright` — на белом фоне бледновато. Кандидат на замену на `colors.gold`.
 - `src/hooks/use-color-scheme.web.ts` — остаток шаблона Expo (SSR-гидратация); для iOS/Android-only можно удалить.
 - Метка `balanceLabel` на главном — «Баланс», а не «Баланс за месяц»: семантика изменилась на «остаток счёта».
+- **Свайп месяцев в истории — намеренно не сделано**: конфликт с `ReanimatedSwipeable` на строках (свайп строки = листание месяца). Если понадобится — только через отдельные кнопки-стрелки, не жест.
+- **`Date.now()` / `new Date()` в рендере — правило `react-hooks/purity`.** В `fmtDayHeader` (index.tsx) и `lastBackupLabel` (settings.tsx) — точечные `// eslint-disable-next-line` оправданы: значения зависят от «сейчас», но не от пропсов/состояния.
 
 ## Лицензия
 
