@@ -36,6 +36,7 @@ import { useToast, humanError } from "./Toast";
 import { getRatesOrNull, needsConversion } from "../db/convert";
 import MonthlyChart from "./MonthlyChart";
 import CategoryDonut from "./CategoryDonut";
+import CollapsibleSection from "./CollapsibleSection";
 import { isValidCode, codeForSymbol } from "../utils/currencies";
 
 const fmt = (n: number) =>
@@ -287,7 +288,9 @@ export default function HistoryStats({
       </View>
 
       {/* Динамика */}
-      <MonthlyChart data={range} />
+      <CollapsibleSection title="Динамика">
+        <MonthlyChart data={range} hideTitle />
+      </CollapsibleSection>
 
       {/* Сегмент */}
       <View style={styles.segment}>
@@ -366,7 +369,9 @@ export default function HistoryStats({
       </View>
 
       {/* Круговая диаграмма */}
-      <CategoryDonut stats={stats} type={type} />
+      <CollapsibleSection title="Структура">
+        <CategoryDonut stats={stats} type={type} hideTitle />
+      </CollapsibleSection>
 
       {/* Список категорий */}
       {stats.length === 0 ? (
@@ -388,161 +393,44 @@ export default function HistoryStats({
         </View>
       ) : (
         <View style={styles.categoriesSection}>
-          <Text style={styles.sectionLabel}>По категориям</Text>
-          {stats.map((s) => {
-            const pct = sum > 0 ? (s.total / sum) * 100 : 0;
-            const budget =
-              s.categoryId !== null
-                ? budgetByCategory.get(s.categoryId)
-                : undefined;
-            const remaining = budget ? budget.limitAmount - budget.spent : null;
-            return (
-              <View key={String(s.categoryId)} style={styles.categoryRow}>
-                <View style={styles.rowHeader}>
-                  <View style={styles.nameBlock}>
-                    <Text style={styles.emoji}>{s.categoryEmoji || "•"}</Text>
-                    <Text style={styles.name} numberOfLines={1}>
-                      {s.categoryName ?? "Без категории"}
-                    </Text>
-                  </View>
-                  {type === "expense" && s.categoryId !== null && (
-                    <TouchableOpacity
-                      onPress={() =>
-                        openEditor(
-                          s.categoryId as number,
-                          s.categoryName ?? "Без категории",
-                          s.categoryEmoji,
-                          budget
-                        )
-                      }
-                      hitSlop={8}
-                    >
-                      <Text style={styles.limitBtn}>
-                        {budget ? "🎯" : "+ Лимит"}
-                      </Text>
-                    </TouchableOpacity>
-                  )}
-                  <Text style={[styles.amount, { color: accent }]}>
-                    {fmt(s.total)} {currency}
-                  </Text>
-                </View>
-                <View style={styles.barBg}>
-                  <View
-                    style={[
-                      styles.barFill,
-                      {
-                        width: `${pct}%`,
-                        backgroundColor: s.categoryColor ?? accent,
-                      },
-                    ]}
-                  />
-                </View>
-                {budget && remaining !== null && (
-                  <Text
-                    style={[
-                      styles.budgetLine,
-                      remaining < 0 && { color: colors.expense },
-                    ]}
-                  >
-                    {remaining >= 0
-                      ? `Осталось ${fmt(remaining)} ${currency} из лимита`
-                      : `Лимит превышен на ${fmt(-remaining)} ${currency}`}
-                  </Text>
-                )}
-                <View style={styles.pctRow}>
-                  <Text style={styles.pct}>{pct.toFixed(1)}%</Text>
-                </View>
-                {type === "expense" &&
-                  s.categoryId !== null &&
-                  (() => {
-                    const a = avgMap.get(s.categoryId);
-                    if (!a || a.avg <= 0) return null;
-                    const diff = Math.round(((s.total - a.avg) / a.avg) * 100);
-                    return (
-                      <Text
-                        style={[
-                          styles.trendLine,
-                          {
-                            color:
-                              diff === 0
-                                ? colors.textMuted
-                                : diff > 0
-                                  ? colors.expense
-                                  : colors.income,
-                          },
-                        ]}
-                      >
-                        В среднем {fmt(a.avg)} {currency}/мес за{" "}
-                        {a.monthsCounted} {monthsWord(a.monthsCounted)} —{" "}
-                        {diff === 0
-                          ? "в норме"
-                          : `${diff > 0 ? "+" : "−"}${Math.abs(diff)}% к среднему`}
-                      </Text>
-                    );
-                  })()}
-              </View>
-            );
-          })}
-        </View>
-      )}
-
-      {/* Бюджеты */}
-      {type === "expense" && (
-        <View style={styles.budgetsSection}>
-          <Text style={styles.sectionLabel}>Бюджеты</Text>
-          {budgets.length === 0 ? (
-            <View style={styles.budgetEmpty}>
-              <Ionicons
-                name="flag-outline"
-                size={20}
-                color={colors.textMuted}
-              />
-              <Text style={styles.budgetEmptyText}>
-                Лимиты не заданы. Установи их тапом{" "}
-                <Text style={{ color: colors.gold, fontWeight: "700" }}>
-                  «+ Лимит»
-                </Text>{" "}
-                в списке категорий выше
-              </Text>
-            </View>
-          ) : (
-            budgets.map((b) => {
-              const pct =
-                b.limitAmount > 0 ? (b.spent / b.limitAmount) * 100 : 0;
-              const exceeded = pct > 100;
-              const barColor = exceeded
-                ? colors.expense
-                : pct > 80
-                  ? colors.gold
-                  : (b.categoryColor ?? colors.ice);
+          <CollapsibleSection title="По категориям">
+            {stats.map((s) => {
+              const pct = sum > 0 ? (s.total / sum) * 100 : 0;
+              const budget =
+                s.categoryId !== null
+                  ? budgetByCategory.get(s.categoryId)
+                  : undefined;
+              const remaining = budget
+                ? budget.limitAmount - budget.spent
+                : null;
               return (
-                <TouchableOpacity
-                  key={b.id}
-                  style={styles.categoryRow}
-                  onPress={() =>
-                    openEditor(
-                      b.categoryId,
-                      b.categoryName ?? "Без категории",
-                      b.categoryEmoji,
-                      b
-                    )
-                  }
-                  activeOpacity={0.7}
-                >
+                <View key={String(s.categoryId)} style={styles.categoryRow}>
                   <View style={styles.rowHeader}>
                     <View style={styles.nameBlock}>
-                      <Text style={styles.emoji}>{b.categoryEmoji || "•"}</Text>
+                      <Text style={styles.emoji}>{s.categoryEmoji || "•"}</Text>
                       <Text style={styles.name} numberOfLines={1}>
-                        {b.categoryName ?? "Без категории"}
+                        {s.categoryName ?? "Без категории"}
                       </Text>
                     </View>
-                    <Text
-                      style={[
-                        styles.amount,
-                        { color: exceeded ? colors.expense : accent },
-                      ]}
-                    >
-                      {fmt(b.spent)} / {fmt(b.limitAmount)} {currency}
+                    {type === "expense" && s.categoryId !== null && (
+                      <TouchableOpacity
+                        onPress={() =>
+                          openEditor(
+                            s.categoryId as number,
+                            s.categoryName ?? "Без категории",
+                            s.categoryEmoji,
+                            budget
+                          )
+                        }
+                        hitSlop={8}
+                      >
+                        <Text style={styles.limitBtn}>
+                          {budget ? "🎯" : "+ Лимит"}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                    <Text style={[styles.amount, { color: accent }]}>
+                      {fmt(s.total)} {currency}
                     </Text>
                   </View>
                   <View style={styles.barBg}>
@@ -550,23 +438,151 @@ export default function HistoryStats({
                       style={[
                         styles.barFill,
                         {
-                          width: `${Math.min(pct, 100)}%`,
-                          backgroundColor: barColor,
+                          width: `${pct}%`,
+                          backgroundColor: s.categoryColor ?? accent,
                         },
                       ]}
                     />
                   </View>
-                  <Text
-                    style={[styles.pct, exceeded && { color: colors.expense }]}
-                  >
-                    {exceeded
-                      ? `Превышение на ${fmt(b.spent - b.limitAmount)} ${currency}`
-                      : `${pct.toFixed(0)}%`}
-                  </Text>
-                </TouchableOpacity>
+                  {budget && remaining !== null && (
+                    <Text
+                      style={[
+                        styles.budgetLine,
+                        remaining < 0 && { color: colors.expense },
+                      ]}
+                    >
+                      {remaining >= 0
+                        ? `Осталось ${fmt(remaining)} ${currency} из лимита`
+                        : `Лимит превышен на ${fmt(-remaining)} ${currency}`}
+                    </Text>
+                  )}
+                  <View style={styles.pctRow}>
+                    <Text style={styles.pct}>{pct.toFixed(1)}%</Text>
+                  </View>
+                  {type === "expense" &&
+                    s.categoryId !== null &&
+                    (() => {
+                      const a = avgMap.get(s.categoryId);
+                      if (!a || a.avg <= 0) return null;
+                      const diff = Math.round(
+                        ((s.total - a.avg) / a.avg) * 100
+                      );
+                      return (
+                        <Text
+                          style={[
+                            styles.trendLine,
+                            {
+                              color:
+                                diff === 0
+                                  ? colors.textMuted
+                                  : diff > 0
+                                    ? colors.expense
+                                    : colors.income,
+                            },
+                          ]}
+                        >
+                          В среднем {fmt(a.avg)} {currency}/мес за{" "}
+                          {a.monthsCounted} {monthsWord(a.monthsCounted)} —{" "}
+                          {diff === 0
+                            ? "в норме"
+                            : `${diff > 0 ? "+" : "−"}${Math.abs(diff)}% к среднему`}
+                        </Text>
+                      );
+                    })()}
+                </View>
               );
-            })
-          )}
+            })}
+          </CollapsibleSection>
+        </View>
+      )}
+
+      {/* Бюджеты */}
+      {type === "expense" && (
+        <View style={styles.budgetsSection}>
+          <CollapsibleSection title="Бюджеты" initiallyCollapsed>
+            {budgets.length === 0 ? (
+              <View style={styles.budgetEmpty}>
+                <Ionicons
+                  name="flag-outline"
+                  size={20}
+                  color={colors.textMuted}
+                />
+                <Text style={styles.budgetEmptyText}>
+                  Лимиты не заданы. Установи их тапом{" "}
+                  <Text style={{ color: colors.gold, fontWeight: "700" }}>
+                    «+ Лимит»
+                  </Text>{" "}
+                  в списке категорий выше
+                </Text>
+              </View>
+            ) : (
+              budgets.map((b) => {
+                const pct =
+                  b.limitAmount > 0 ? (b.spent / b.limitAmount) * 100 : 0;
+                const exceeded = pct > 100;
+                const barColor = exceeded
+                  ? colors.expense
+                  : pct > 80
+                    ? colors.gold
+                    : (b.categoryColor ?? colors.ice);
+                return (
+                  <TouchableOpacity
+                    key={b.id}
+                    style={styles.categoryRow}
+                    onPress={() =>
+                      openEditor(
+                        b.categoryId,
+                        b.categoryName ?? "Без категории",
+                        b.categoryEmoji,
+                        b
+                      )
+                    }
+                    activeOpacity={0.7}
+                  >
+                    <View style={styles.rowHeader}>
+                      <View style={styles.nameBlock}>
+                        <Text style={styles.emoji}>
+                          {b.categoryEmoji || "•"}
+                        </Text>
+                        <Text style={styles.name} numberOfLines={1}>
+                          {b.categoryName ?? "Без категории"}
+                        </Text>
+                      </View>
+                      <Text
+                        style={[
+                          styles.amount,
+                          { color: exceeded ? colors.expense : accent },
+                        ]}
+                      >
+                        {fmt(b.spent)} / {fmt(b.limitAmount)} {currency}
+                      </Text>
+                    </View>
+                    <View style={styles.barBg}>
+                      <View
+                        style={[
+                          styles.barFill,
+                          {
+                            width: `${Math.min(pct, 100)}%`,
+                            backgroundColor: barColor,
+                          },
+                        ]}
+                      />
+                    </View>
+                    <Text
+                      style={[
+                        styles.pct,
+                        exceeded && { color: colors.expense },
+                      ]}
+                    >
+                      {exceeded
+                        ? `Превышение на ${fmt(b.spent - b.limitAmount)} ${currency}`
+                        : `${pct.toFixed(0)}%`}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })
+            )}
+          </CollapsibleSection>
         </View>
       )}
 
@@ -734,6 +750,7 @@ const makeStyles = (colors: ThemeColors) =>
       borderRadius: radius.m,
       padding: 12,
       gap: 8,
+      marginBottom: 8,
     },
     rowHeader: {
       flexDirection: "row",

@@ -31,16 +31,18 @@ const fmt = (n: number) =>
 export default function CategoryDonut({
   stats,
   type,
+  hideTitle = false,
 }: {
   stats: CategoryStat[];
   type: TxType;
+  hideTitle?: boolean;
 }) {
   const { colors, currency } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const total = useMemo(
     () => stats.reduce((acc, s) => acc + s.total, 0),
-    [stats],
+    [stats]
   );
 
   const slices = useMemo(() => {
@@ -74,10 +76,10 @@ export default function CategoryDonut({
     });
   }, [stats, total, colors.textMuted]);
 
-    if (total <= 0) {
+  if (total <= 0) {
     return (
       <View style={styles.card}>
-        <Text style={styles.title}>По категориям</Text>
+        {!hideTitle && <Text style={styles.title}>По категориям</Text>}
         <View style={styles.emptyWrap}>
           <View style={styles.emptyIcon}>
             <Ionicons
@@ -99,7 +101,7 @@ export default function CategoryDonut({
 
   return (
     <View style={styles.card}>
-      <Text style={styles.title}>По категориям</Text>
+      {!hideTitle && <Text style={styles.title}>По категориям</Text>}
       <View style={styles.row}>
         <View style={styles.donutWrap}>
           <View style={{ transform: [{ rotate: "-90deg" }] }}>
@@ -220,7 +222,7 @@ const makeStyles = (colors: ThemeColors) =>
     },
     emptyHint: {
       ...typeStyles.caption,
-     color: colors.textMuted,
+      color: colors.textMuted,
       textAlign: "center",
       paddingHorizontal: 16,
     },

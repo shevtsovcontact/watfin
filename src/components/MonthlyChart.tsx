@@ -6,8 +6,18 @@ import { type as typeStyles } from "../theme/fonts";
 import type { MonthlyTotal } from "../db/transactions";
 
 const MONTHS_SHORT = [
-  "янв", "фев", "мар", "апр", "май", "июн",
-  "июл", "авг", "сен", "окт", "ноя", "дек",
+  "янв",
+  "фев",
+  "мар",
+  "апр",
+  "май",
+  "июн",
+  "июл",
+  "авг",
+  "сен",
+  "окт",
+  "ноя",
+  "дек",
 ];
 
 const fmtShort = (n: number) => {
@@ -16,7 +26,13 @@ const fmtShort = (n: number) => {
   return n.toLocaleString("ru-RU", { maximumFractionDigits: 0 });
 };
 
-export default function MonthlyChart({ data }: { data: MonthlyTotal[] }) {
+export default function MonthlyChart({
+  data,
+  hideTitle = false,
+}: {
+  data: MonthlyTotal[];
+  hideTitle?: boolean;
+}) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [range, setRange] = useState<6 | 12>(6);
@@ -24,7 +40,7 @@ export default function MonthlyChart({ data }: { data: MonthlyTotal[] }) {
   const visible = useMemo(() => data.slice(-range), [data, range]);
   const max = useMemo(
     () => Math.max(1, ...visible.flatMap((d) => [d.income, d.expense])),
-    [visible],
+    [visible]
   );
   const hasData = visible.some((d) => d.income > 0 || d.expense > 0);
   const lastIdx = visible.length - 1;
@@ -35,7 +51,7 @@ export default function MonthlyChart({ data }: { data: MonthlyTotal[] }) {
   return (
     <View style={styles.card}>
       <View style={styles.header}>
-        <Text style={styles.title}>Динамика</Text>
+        {!hideTitle && <Text style={styles.title}>Динамика</Text>}
         <View style={styles.toggle}>
           {([6, 12] as const).map((r) => (
             <TouchableOpacity
@@ -59,7 +75,9 @@ export default function MonthlyChart({ data }: { data: MonthlyTotal[] }) {
 
       <View style={styles.legend}>
         <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: colors.income }]} />
+          <View
+            style={[styles.legendDot, { backgroundColor: colors.income }]}
+          />
           <Text style={styles.legendText}>Доход</Text>
           <Text style={[styles.legendValue, { color: colors.income }]}>
             +{fmtShort(totalIncome)}
