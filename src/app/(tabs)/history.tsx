@@ -3,7 +3,6 @@ import {
   Modal,
   Pressable,
   ScrollView,
-  SectionList,
   StyleSheet,
   Text,
   TextInput,
@@ -11,7 +10,7 @@ import {
   View,
 } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
-
+import { FlashList } from "@shopify/flash-list";
 import { radius, useTheme, type ThemeColors } from "../../theme/theme";
 import { type as typeStyles } from "../../theme/fonts";
 import {
@@ -72,8 +71,13 @@ type HistoryItem =
   | { kind: "tx"; data: TransactionWithCategory }
   | { kind: "transfer"; data: TransferWithAccounts };
 
-const itemKey = (item: HistoryItem) =>
-  item.kind === "tx" ? `tx-${item.data.id}` : `tr-${item.data.id}`;
+type FlatItem = { kind: "section"; date: string } | HistoryItem;
+
+const itemKey = (item: FlatItem) => {
+  if (item.kind === "section") return `sec-${item.date}`;
+  if (item.kind === "tx") return `tx-${item.data.id}`;
+  return `tr-${item.data.id}`;
+};
 
 export default function HistoryScreen() {
   const { colors } = useTheme();
@@ -213,15 +217,19 @@ export default function HistoryScreen() {
     return items;
   }, [txs, transfers, filter, query, categoryFilter, tagFilter]);
 
-  const sections = useMemo(() => {
+  const flatItems = useMemo<FlatItem[]>(() => {
     const groups: Record<string, HistoryItem[]> = {};
     for (const item of filteredItems) {
-      const date = item.kind === "tx" ? item.data.date : item.data.date;
-      (groups[date] ??= []).push(item);
+      (groups[item.data.date] ??= []).push(item);
     }
-    return Object.entries(groups)
-      .sort(([a], [b]) => b.localeCompare(a))
-      .map(([date, data]) => ({ title: date, data }));
+    const out: FlatItem[] = [];
+    for (const [date, items] of Object.entries(groups).sort(([a], [b]) =>
+      b.localeCompare(a)
+    )) {
+      out.push({ kind: "section", date });
+      out.push(...items);
+    }
+    return out;
   }, [filteredItems]);
 
   const handleSetTypeFilter = (f: TxFilter) => {
@@ -629,15 +637,18 @@ export default function HistoryScreen() {
             ))}
           </View>
         ) : (
-          <SectionList
-            sections={sections}
+          <FlashList
+            data={flatItems}
             keyExtractor={itemKey}
-            renderSectionHeader={({ section }) => (
-              <Text style={styles.sectionHeader}>
-                {formatDateLabel(section.title)}
-              </Text>
-            )}
+            getItemType={(item) => item.kind}
             renderItem={({ item }) => {
+              if (item.kind === "section") {
+                return (
+                  <Text style={styles.sectionHeader}>
+                    {formatDateLabel(item.date)}
+                  </Text>
+                );
+              }
               const key = itemKey(item);
               const selected = selectedIds.has(key);
               if (item.kind === "tx") {
@@ -684,7 +695,6 @@ export default function HistoryScreen() {
               )
             }
             contentContainerStyle={styles.listContent}
-            stickySectionHeadersEnabled={false}
             keyboardShouldPersistTaps="handled"
           />
         )
