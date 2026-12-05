@@ -196,6 +196,10 @@ export default function RootLayout() {
                 name="search"
                 options={{ presentation: "modal", headerShown: false }}
               />
+              <Stack.Screen
+                name="yearly"
+                options={{ presentation: "modal", headerShown: false }}
+              />
             </Stack>
           </BiometricGate>
           {needsOnboarding && <Onboarding onDone={finishOnboarding} />}

@@ -10,7 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 
 import { radius, useTheme, type ThemeColors } from "../theme/theme";
@@ -205,6 +205,15 @@ export default function HistoryStats({
           </Text>
         </View>
       )}
+      <TouchableOpacity
+        style={styles.yearLink}
+        onPress={() => router.push("/yearly")}
+        activeOpacity={0.7}
+      >
+        <Ionicons name="calendar-outline" size={16} color={colors.gold} />
+        <Text style={styles.yearLinkText}>Срез за год</Text>
+        <Ionicons name="chevron-forward" size={14} color={colors.textMuted} />
+      </TouchableOpacity>
       {/* Баланс месяца */}
       <View style={styles.balanceCard}>
         <Text style={styles.balanceMonth}>{monthLabel(month)}</Text>
@@ -903,5 +912,21 @@ const makeStyles = (colors: ThemeColors) =>
       color: colors.textSecondary,
       flex: 1,
       lineHeight: 18,
+    },
+    yearLink: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+      alignSelf: "center",
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surface,
+    },
+    yearLinkText: {
+      ...typeStyles.caption,
+      color: colors.gold,
+      fontWeight: "700",
     },
   });
