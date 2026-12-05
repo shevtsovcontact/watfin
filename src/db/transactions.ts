@@ -370,3 +370,89 @@ export async function getAccountBalance(
 
   return (txRow?.net ?? 0) + (accRow?.ib ?? 0) + (trRow?.d ?? 0);
 }
+
+export interface CategoryAvg {
+  categoryId: number;
+  categoryName: string | null;
+  categoryEmoji: string | null;
+  categoryColor: string | null;
+  avg: number; // средние траты за полные месяцы до `month`
+  monthsCounted: number;
+}
+
+/**
+ * Средние траты по категориям за последние 3 полных месяца до `month`
+ * (сам `month` не учитывается). Месяцы, когда приложения ещё не было —
+ * то есть раньше самой первой операции в базе, — в среднее не входят:
+ * у нового пользователя среднее считается по реально накопленной истории.
+ */
+export async function getCategoryAverages(
+  month: string,
+  accountId?: number | null,
+  convertTo?: string | null
+): Promise<CategoryAvg[]> {
+  const db = await getDb();
+
+  const prevMonths = buildMonthRange(4, month).slice(0, 3);
+  if (prevMonths.length === 0) return [];
+
+  const earliest = await db.getFirstAsync<{ m: string | null }>(
+    "SELECT MIN(substr(date, 1, 7)) AS m FROM transactions"
+  );
+  if (!earliest?.m) return [];
+  const months = prevMonths.filter((m) => m >= earliest.m!);
+  if (months.length === 0) return [];
+
+  const placeholders = months.map(() => "?").join(",");
+  const accFilter = accountId != null ? "AND t.account_id = ?" : "";
+  // ВАЖНО: только месяцы. 'expense' в SQL инлайном — пушить его сюда нельзя,
+  // иначе он съест первый плейсхолдер IN и сдвинет все даты.
+  const params: SQLiteBindValue[] = [...months];
+  if (accountId != null) params.push(accountId);
+
+  const rows = await db.getAllAsync<{
+    categoryId: number;
+    categoryName: string | null;
+    categoryEmoji: string | null;
+    categoryColor: string | null;
+    cur: string | null;
+    total: number;
+  }>(
+    `SELECT t.category_id AS categoryId,
+            c.name  AS categoryName,
+            c.emoji AS categoryEmoji,
+            c.color AS categoryColor,
+            COALESCE(t.currency, a.currency) AS cur,
+            SUM(t.amount) AS total
+     FROM transactions t
+     LEFT JOIN accounts a ON a.id = t.account_id
+     LEFT JOIN categories c ON c.id = t.category_id
+     WHERE t.type = 'expense' AND t.category_id IS NOT NULL
+       AND substr(t.date, 1, 7) IN (${placeholders})
+       ${accFilter}
+     GROUP BY t.category_id, cur`,
+    params
+  );
+
+  const rates = convertTo != null ? await getRatesOrNull() : null;
+  const merged = new Map<number, CategoryAvg>();
+  for (const r of rows) {
+    let entry = merged.get(r.categoryId);
+    if (!entry) {
+      entry = {
+        categoryId: r.categoryId,
+        categoryName: r.categoryName,
+        categoryEmoji: r.categoryEmoji,
+        categoryColor: r.categoryColor,
+        avg: 0,
+        monthsCounted: months.length,
+      };
+      merged.set(r.categoryId, entry);
+    }
+    entry.avg += convertValue(r.total, r.cur, convertTo, rates);
+  }
+  for (const entry of merged.values()) {
+    entry.avg = entry.avg / entry.monthsCounted;
+  }
+  return [...merged.values()].sort((a, b) => b.avg - a.avg);
+}

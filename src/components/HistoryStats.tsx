@@ -18,10 +18,13 @@ import {
   getCategoryStats,
   getMonthlyTotals,
   getMonthlyTotalsRange,
+  getCategoryAverages,
   type CategoryStat,
+  type CategoryAvg,
   type MonthlyTotal,
   type TxType,
 } from "../db/transactions";
+
 import {
   deleteBudget,
   getBudgetsForMonth,
@@ -49,6 +52,9 @@ const prevMonthKey = (key: string) => {
   const d = new Date(y, m - 2, 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 };
+
+const monthsWord = (n: number) =>
+  n === 1 ? "месяц" : n <= 4 ? "месяца" : "месяцев";
 
 type BudgetEditorState = {
   budgetId: number | null;
@@ -84,6 +90,7 @@ export default function HistoryStats({
   });
   const [budgets, setBudgets] = useState<BudgetWithCategory[]>([]);
   const [range, setRange] = useState<MonthlyTotal[]>([]);
+  const [avgs, setAvgs] = useState<CategoryAvg[]>([]);
 
   const [editor, setEditor] = useState<BudgetEditorState>(null);
   const [limitInput, setLimitInput] = useState("");
@@ -97,13 +104,15 @@ export default function HistoryStats({
       getMonthlyTotals(prev, accountId, target),
       getBudgetsForMonth(month, target),
       getMonthlyTotalsRange(12, undefined, accountId, target),
-    ]).then(([s, t, p, b, r]) => {
+      getCategoryAverages(month, accountId, target),
+    ]).then(([s, t, p, b, r, av]) => {
       if (!alive) return;
       setStats(s);
       setTotals(t);
       setPrevTotals(p);
       setBudgets(b);
       setRange(r);
+      setAvgs(av);
     });
     return () => {
       alive = false;
@@ -120,6 +129,11 @@ export default function HistoryStats({
   const budgetByCategory = useMemo(
     () => new Map(budgets.map((b) => [b.categoryId, b])),
     [budgets]
+  );
+
+  const avgMap = useMemo(
+    () => new Map(avgs.map((a) => [a.categoryId, a])),
+    [avgs]
   );
 
   const openEditor = (
@@ -408,6 +422,34 @@ export default function HistoryStats({
                 <View style={styles.pctRow}>
                   <Text style={styles.pct}>{pct.toFixed(1)}%</Text>
                 </View>
+                {type === "expense" &&
+                  s.categoryId !== null &&
+                  (() => {
+                    const a = avgMap.get(s.categoryId);
+                    if (!a || a.avg <= 0) return null;
+                    const diff = Math.round(((s.total - a.avg) / a.avg) * 100);
+                    return (
+                      <Text
+                        style={[
+                          styles.trendLine,
+                          {
+                            color:
+                              diff === 0
+                                ? colors.textMuted
+                                : diff > 0
+                                  ? colors.expense
+                                  : colors.income,
+                          },
+                        ]}
+                      >
+                        В среднем {fmt(a.avg)} {currency}/мес за{" "}
+                        {a.monthsCounted} {monthsWord(a.monthsCounted)} —{" "}
+                        {diff === 0
+                          ? "в норме"
+                          : `${diff > 0 ? "+" : "−"}${Math.abs(diff)}% к среднему`}
+                      </Text>
+                    );
+                  })()}
               </View>
             );
           })}
@@ -701,7 +743,11 @@ const makeStyles = (colors: ThemeColors) =>
       color: colors.textMuted,
       textAlign: "right",
     },
-
+    trendLine: {
+      ...typeStyles.caption,
+      fontSize: 11,
+      color: colors.textMuted,
+    },
     // Budgets section
     budgetsSection: {
       backgroundColor: colors.surface,
