@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   Modal,
   Pressable,
@@ -131,6 +131,15 @@ export default function HistoryScreen() {
       setSelectedIds(new Set());
     }, [load])
   );
+
+  const openSwipeRef = useRef<{ close: () => void } | null>(null);
+
+  const handleSwipeOpen = (handle: { close: () => void } | null) => {
+    if (openSwipeRef.current && openSwipeRef.current !== handle) {
+      openSwipeRef.current.close();
+    }
+    openSwipeRef.current = handle;
+  };
 
   const activeCategories = useMemo(() => {
     if (filter === "transfer") return [];
@@ -672,6 +681,7 @@ export default function HistoryScreen() {
                     onDelete={() =>
                       setPendingDelete({ kind: "tx", id: item.data.id })
                     }
+                    onSwipeOpen={handleSwipeOpen}
                   />
                 );
               }
@@ -685,6 +695,7 @@ export default function HistoryScreen() {
                   onDelete={() =>
                     setPendingDelete({ kind: "transfer", id: item.data.id })
                   }
+                  onSwipeOpen={handleSwipeOpen}
                 />
               );
             }}

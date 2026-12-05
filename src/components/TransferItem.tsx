@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import ReanimatedSwipeable from "react-native-gesture-handler/ReanimatedSwipeable";
@@ -12,9 +12,12 @@ type Props = {
   onPress?: () => void;
   onLongPress?: () => void;
   onDelete?: () => void;
+  onSwipeOpen?: (handle: SwipeHandle | null) => void;
   selectable?: boolean;
   selected?: boolean;
 };
+
+export type SwipeHandle = { close: () => void };
 
 const fmt = (n: number) =>
   n.toLocaleString("ru-RU", { maximumFractionDigits: 2 });
@@ -24,6 +27,7 @@ export default function TransferItem({
   onPress,
   onLongPress,
   onDelete,
+  onSwipeOpen,
   selectable = false,
   selected = false,
 }: Props) {
@@ -36,6 +40,7 @@ export default function TransferItem({
       ? ` → ${fmt(transfer.toAmount)} ${toCur}`
       : "";
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const swipeRef = useRef<any>(null);
 
   const row = (
     <TouchableOpacity
@@ -75,22 +80,26 @@ export default function TransferItem({
   if (!onDelete || selectable) return row;
 
   return (
-    <ReanimatedSwipeable
-      renderRightActions={() => (
-        <TouchableOpacity
-          style={styles.deleteAction}
-          onPress={onDelete}
-          activeOpacity={0.8}
-        >
-          <Ionicons name="trash-outline" size={22} color={colors.onAccent} />
-        </TouchableOpacity>
-      )}
-      rightThreshold={40}
-      overshootRight={false}
-      friction={2}
-    >
-      {row}
-    </ReanimatedSwipeable>
+    <View style={styles.swipeWrap}>
+      <ReanimatedSwipeable
+        ref={swipeRef}
+        onSwipeableWillOpen={() => onSwipeOpen?.(swipeRef.current)}
+        renderRightActions={() => (
+          <TouchableOpacity
+            style={styles.deleteAction}
+            onPress={onDelete}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="trash-outline" size={22} color={colors.onAccent} />
+          </TouchableOpacity>
+        )}
+        rightThreshold={40}
+        overshootRight
+        friction={2}
+      >
+        {row}
+      </ReanimatedSwipeable>
+    </View>
   );
 }
 
@@ -100,13 +109,10 @@ const makeStyles = (colors: ThemeColors) =>
       flexDirection: "row",
       alignItems: "center",
       backgroundColor: colors.surface,
-      borderRadius: radius.m,
       padding: 12,
-      marginBottom: 8,
-      borderWidth: 1,
-      borderColor: "transparent",
+      borderRadius: radius.m,
     },
-    rowSelected: { borderColor: colors.goldBright },
+    rowSelected: { borderWidth: 1, borderColor: colors.goldBright, margin: -1 },
     checkbox: {
       width: 22,
       height: 22,
@@ -145,10 +151,13 @@ const makeStyles = (colors: ThemeColors) =>
       fontVariant: ["tabular-nums"],
       color: colors.textPrimary,
     },
+    swipeWrap: {
+      marginBottom: 8,
+      borderRadius: radius.m,
+      overflow: "hidden",
+    },
     deleteAction: {
       width: 80,
-      marginLeft: 8,
-      marginBottom: 8,
       borderRadius: radius.m,
       backgroundColor: colors.expense,
       alignItems: "center",

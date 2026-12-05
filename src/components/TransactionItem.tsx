@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useRef } from "react";
 import { Modal, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
@@ -13,9 +13,12 @@ type Props = {
   onPress?: () => void;
   onLongPress?: () => void;
   onDelete?: () => void;
+  onSwipeOpen?: (handle: SwipeHandle | null) => void;
   selectable?: boolean;
   selected?: boolean;
 };
+
+export type SwipeHandle = { close: () => void };
 
 const fmt = (n: number) =>
   n.toLocaleString("ru-RU", { maximumFractionDigits: 2 });
@@ -25,6 +28,7 @@ export default function TransactionItem({
   onPress,
   onLongPress,
   onDelete,
+  onSwipeOpen,
   selectable = false,
   selected = false,
 }: Props) {
@@ -34,6 +38,7 @@ export default function TransactionItem({
   const isIncome = tx.type === "income";
   const [receiptOpen, setReceiptOpen] = useState(false);
   const hasReceipt = !!tx.receiptUri;
+  const swipeRef = useRef<any>(null);
 
   const row = (
     <TouchableOpacity
@@ -133,6 +138,8 @@ export default function TransactionItem({
       row
     ) : (
       <ReanimatedSwipeable
+        ref={swipeRef}
+        onSwipeableWillOpen={() => onSwipeOpen?.(swipeRef.current)}
         renderRightActions={() => (
           <TouchableOpacity
             style={styles.deleteAction}
@@ -143,7 +150,7 @@ export default function TransactionItem({
           </TouchableOpacity>
         )}
         rightThreshold={40}
-        overshootRight={false}
+        overshootRight
         friction={2}
       >
         {row}
@@ -167,8 +174,6 @@ const makeStyles = (colors: ThemeColors) =>
       borderRadius: radius.m,
       padding: 12,
       marginBottom: 8,
-      borderWidth: 1,
-      borderColor: "transparent",
     },
     rowSelected: {
       borderColor: colors.goldBright,
@@ -233,7 +238,6 @@ const makeStyles = (colors: ThemeColors) =>
     },
     deleteAction: {
       width: 80,
-      marginLeft: 8,
       marginBottom: 8,
       borderRadius: radius.m,
       backgroundColor: colors.expense,
@@ -261,5 +265,10 @@ const makeStyles = (colors: ThemeColors) =>
       backgroundColor: "rgba(255,255,255,0.15)",
       alignItems: "center",
       justifyContent: "center",
+    },
+    swipeWrap: {
+      marginBottom: 8,
+      borderRadius: radius.m,
+      overflow: "hidden",
     },
   });
