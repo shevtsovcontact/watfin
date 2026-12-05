@@ -26,7 +26,7 @@ import {
   type TransactionWithCategory,
 } from "../../db/transactions";
 import { getUpcomingRules, type UpcomingRule } from "../../db/recurring";
-import { parseLocalDate } from "../../utils/dates";
+import { parseLocalDate, toLocalYmd } from "../../utils/dates";
 import { getAccounts, getDefaultAccount } from "../../db/accounts";
 import { getBalanceSummary, getMonthTotalsConverted } from "../../db/balance"; // v11
 import { symbolFor } from "../../utils/currencies"; // v11
@@ -48,6 +48,29 @@ const fmt = (n: number) =>
   n.toLocaleString("ru-RU", { maximumFractionDigits: 2 });
 
 const RECENT_LIMIT = 7;
+
+const groupByDate = (items: TransactionWithCategory[]) => {
+  const groups = new Map<string, TransactionWithCategory[]>();
+  for (const t of items) {
+    const arr = groups.get(t.date);
+    if (arr) arr.push(t);
+    else groups.set(t.date, [t]);
+  }
+  return [...groups.entries()].map(([date, data]) => ({ date, data }));
+};
+
+const fmtDayHeader = (ymd: string) => {
+  const today = toLocalYmd(new Date());
+  const yesterday = toLocalYmd(new Date(Date.now() - 86_400_000));
+  if (ymd === today) return "Сегодня";
+  if (ymd === yesterday) return "Вчера";
+  const [y, m, d] = ymd.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("ru-RU", {
+    day: "numeric",
+    month: "long",
+    weekday: "short",
+  });
+};
 
 const daysUntil = (ymd: string) => {
   const today = new Date();
@@ -187,6 +210,12 @@ export default function HomeScreen() {
     );
   }
 
+  const flatRecent = (items: TransactionWithCategory[]) =>
+    groupByDate(items).flatMap((g) => [
+      { kind: "header" as const, date: g.date },
+      ...g.data.map((t) => ({ kind: "tx" as const, data: t })),
+    ]);
+
   return (
     <View style={styles.screen}>
       {showPager && (
@@ -219,8 +248,10 @@ export default function HomeScreen() {
         {pages.map((page) => (
           <View key={page.key} style={[styles.page, { width: SCREEN_W }]}>
             <FlatList
-              data={page.recent}
-              keyExtractor={(item) => String(item.id)}
+              data={flatRecent(page.recent)}
+              keyExtractor={(item) =>
+                item.kind === "header" ? `h-${item.date}` : String(item.data.id)
+              }
               showsVerticalScrollIndicator={false}
               contentContainerStyle={styles.listContent}
               ListHeaderComponent={
@@ -330,7 +361,15 @@ export default function HomeScreen() {
                 </>
               }
               renderItem={({ item }) => {
-                const isIncome = item.type === "income";
+                if (item.kind === "header") {
+                  return (
+                    <Text style={styles.dayHeader}>
+                      {fmtDayHeader(item.date)}
+                    </Text>
+                  );
+                }
+                const tx = item.data;
+                const isIncome = tx.type === "income";
                 return (
                   <View style={styles.txRow}>
                     <View
@@ -338,21 +377,21 @@ export default function HomeScreen() {
                         styles.txIcon,
                         {
                           backgroundColor:
-                            item.categoryColor ?? colors.surfaceLight,
+                            tx.categoryColor ?? colors.surfaceLight,
                         },
                       ]}
                     >
                       <Text style={styles.txEmoji}>
-                        {item.categoryEmoji || "•"}
+                        {tx.categoryEmoji || "•"}
                       </Text>
                     </View>
                     <View style={styles.txTextBlock}>
                       <Text style={styles.txCategory} numberOfLines={1}>
-                        {item.categoryName ?? "Без категории"}
+                        {tx.categoryName ?? "Без категории"}
                       </Text>
-                      {item.note ? (
+                      {tx.note ? (
                         <Text style={styles.txNote} numberOfLines={1}>
-                          {item.note}
+                          {tx.note}
                         </Text>
                       ) : null}
                     </View>
@@ -364,12 +403,12 @@ export default function HomeScreen() {
                         ]}
                       >
                         {isIncome ? "+" : "−"}
-                        {fmt(item.amount)}{" "}
-                        {symbolFor(item.currency ?? page.currency)}
+                        {fmt(tx.amount)}{" "}
+                        {symbolFor(tx.currency ?? page.currency)}
                       </Text>
-                      {page.accountId == null && item.accountName && (
+                      {page.accountId == null && tx.accountName && (
                         <Text style={styles.txAccountName}>
-                          {item.accountName}
+                          {tx.accountName}
                         </Text>
                       )}
                     </View>
@@ -607,4 +646,12 @@ const makeStyles = (colors: ThemeColors) =>
       marginTop: 1,
     },
     upcomingAmount: { ...type.amount, fontVariant: ["tabular-nums"] },
+    dayHeader: {
+      ...type.caption,
+      color: colors.textSecondary,
+      textTransform: "capitalize",
+      marginTop: 12,
+      marginBottom: 6,
+      paddingHorizontal: 2,
+    },
   });
