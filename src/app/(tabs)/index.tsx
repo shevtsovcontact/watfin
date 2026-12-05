@@ -301,8 +301,7 @@ export default function HomeScreen() {
                   )}
 
                   {page.upcoming.length > 0 && (
-                    <View style={styles.upcomingCard}>
-                      <Text style={styles.upcomingTitle}>По расписанию</Text>
+                    <View style={styles.upcomingList}>
                       {page.upcoming.map((r) => (
                         <TouchableOpacity
                           key={r.id}
@@ -312,20 +311,18 @@ export default function HomeScreen() {
                           accessibilityRole="button"
                           accessibilityLabel="Открыть регулярные операции"
                         >
-                          <Text style={styles.upcomingEmoji}>
-                            {r.categoryEmoji || "🔁"}
+                          <Ionicons
+                            name="notifications-outline"
+                            size={14}
+                            color={colors.textMuted}
+                          />
+                          <Text style={styles.upcomingWhen} numberOfLines={1}>
+                            {relLabel(daysUntil(r.nextDate))}
                           </Text>
-                          <View style={styles.upcomingText}>
-                            <Text style={styles.upcomingName} numberOfLines={1}>
-                              {r.note || "Регулярная операция"}
-                            </Text>
-                            <Text style={styles.upcomingDate}>
-                              {relLabel(daysUntil(r.nextDate))}
-                              {page.accountId == null && r.accountName
-                                ? ` · ${r.accountName}`
-                                : ""}
-                            </Text>
-                          </View>
+                          <Text style={styles.upcomingName} numberOfLines={1}>
+                            {r.categoryEmoji ? `${r.categoryEmoji} ` : ""}
+                            {r.note || "Регулярная"}
+                          </Text>
                           <Text
                             style={[
                               styles.upcomingAmount,
@@ -336,6 +333,7 @@ export default function HomeScreen() {
                                     : colors.expense,
                               },
                             ]}
+                            numberOfLines={1}
                           >
                             {r.type === "income" ? "+" : "−"}
                             {fmt(r.amount)}{" "}
@@ -627,25 +625,13 @@ const makeStyles = (colors: ThemeColors) =>
       letterSpacing: 0.5,
       marginBottom: 8,
     },
-    upcomingRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 10,
-      paddingVertical: 6,
-    },
     upcomingEmoji: { fontSize: 20 },
     upcomingText: { flex: 1 },
-    upcomingName: {
-      ...type.body,
-      color: colors.textPrimary,
-      fontWeight: "600",
-    },
     upcomingDate: {
       ...type.caption,
       color: colors.textMuted,
       marginTop: 1,
     },
-    upcomingAmount: { ...type.amount, fontVariant: ["tabular-nums"] },
     dayHeader: {
       ...type.caption,
       color: colors.textSecondary,
@@ -653,5 +639,35 @@ const makeStyles = (colors: ThemeColors) =>
       marginTop: 12,
       marginBottom: 6,
       paddingHorizontal: 2,
+    },
+    upcomingList: {
+      gap: 6,
+      marginBottom: 16,
+    },
+    upcomingRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: radius.m,
+      backgroundColor: colors.surface,
+    },
+    upcomingWhen: {
+      ...type.caption,
+      fontSize: 12,
+      color: colors.textMuted,
+      fontWeight: "600",
+      minWidth: 52,
+    },
+    upcomingName: {
+      ...type.caption,
+      color: colors.textSecondary,
+      flex: 1,
+    },
+    upcomingAmount: {
+      ...type.caption,
+      fontWeight: "700",
+      fontVariant: ["tabular-nums"],
     },
   });
