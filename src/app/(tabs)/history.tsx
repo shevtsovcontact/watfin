@@ -92,7 +92,7 @@ export default function HistoryScreen() {
   const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [accountFilter, setAccountFilter] = useState<number | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
-  const [categoryPickerOpen, setCategoryPickerOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [month, setMonth] = useState(monthKey(new Date()));
   const [txs, setTxs] = useState<TransactionWithCategory[]>([]);
@@ -109,6 +109,10 @@ export default function HistoryScreen() {
   const currentMonthKey = monthKey(new Date());
   const isCurrentMonth = month === currentMonthKey;
   const selectionActive = selectedIds.size > 0;
+  const activeFilterCount =
+    (accountFilter !== null ? 1 : 0) +
+    (categoryFilter !== null ? 1 : 0) +
+    (tagFilter !== null ? 1 : 0);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -501,140 +505,90 @@ export default function HistoryScreen() {
                   activeColor={colors.iceDeep}
                   onPress={() => handleSetTypeFilter("transfer")}
                 />
+                <TouchableOpacity
+                  style={styles.filtersBtn}
+                  onPress={() => setFiltersOpen(true)}
+                  activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityLabel="Фильтры"
+                >
+                  <Ionicons
+                    name="options-outline"
+                    size={18}
+                    color={colors.textSecondary}
+                  />
+                  {activeFilterCount > 0 && (
+                    <View style={styles.filtersBadge}>
+                      <Text style={styles.filtersBadgeText}>
+                        {activeFilterCount}
+                      </Text>
+                    </View>
+                  )}
+                </TouchableOpacity>
               </View>
 
-              {accounts.length > 1 && (
+              {(accountFilter !== null ||
+                categoryFilter !== null ||
+                tagFilter !== null) && (
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
                   style={{ flexGrow: 0, flexShrink: 0 }}
-                  contentContainerStyle={styles.accountRow}
+                  contentContainerStyle={styles.activeFiltersRow}
                 >
-                  <TouchableOpacity
-                    style={[
-                      styles.accountChip,
-                      accountFilter === null && styles.accountChipActive,
-                    ]}
-                    onPress={() => setAccountFilter(null)}
-                    activeOpacity={0.7}
-                  >
-                    <Text
-                      style={[
-                        styles.accountChipText,
-                        accountFilter === null && styles.accountChipTextActive,
-                      ]}
-                    >
-                      Все счёта
-                    </Text>
-                  </TouchableOpacity>
-                  {accounts.map((a) => {
-                    const active = accountFilter === a.id;
-                    return (
+                  {accountFilter !== null && (
+                    <View style={styles.activeFilterChip}>
+                      <Text style={styles.activeFilterText}>
+                        {accounts.find((a) => a.id === accountFilter)?.name ??
+                          "Счёт"}
+                      </Text>
                       <TouchableOpacity
-                        key={a.id}
-                        style={[
-                          styles.accountChip,
-                          active && styles.accountChipActive,
-                        ]}
-                        onPress={() => setAccountFilter(a.id)}
-                        activeOpacity={0.7}
+                        onPress={() => setAccountFilter(null)}
+                        hitSlop={6}
                       >
-                        <Text
-                          style={[
-                            styles.accountChipText,
-                            active && styles.accountChipTextActive,
-                          ]}
-                        >
-                          {a.name}
-                        </Text>
+                        <Ionicons
+                          name="close"
+                          size={14}
+                          color={colors.textSecondary}
+                        />
                       </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
-              )}
-
-              <SavedFilters
-                current={{
-                  type: filter,
-                  categoryId: categoryFilter,
-                  tag: tagFilter,
-                }}
-                categoryName={selectedCategory?.name ?? null}
-                onApply={applySavedFilter}
-              />
-
-              {allTags.length > 0 && (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  style={{ flexGrow: 0, flexShrink: 0 }}
-                  contentContainerStyle={styles.tagRow}
-                >
-                  {allTags.map((tag) => {
-                    const active = tagFilter === tag;
-                    return (
-                      <TouchableOpacity
-                        key={tag}
-                        style={[styles.tagChip, active && styles.tagChipActive]}
-                        onPress={() => setTagFilter(active ? null : tag)}
-                        activeOpacity={0.7}
-                      >
-                        <Text
-                          style={[
-                            styles.tagText,
-                            active && styles.tagTextActive,
-                          ]}
-                        >
-                          #{tag}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
-              )}
-
-              {activeCategories.length > 0 && (
-                <View style={styles.categoryTriggerRow}>
-                  <TouchableOpacity
-                    style={[
-                      styles.categoryTrigger,
-                      categoryFilter !== null && styles.categoryTriggerActive,
-                    ]}
-                    onPress={() => setCategoryPickerOpen(true)}
-                    activeOpacity={0.7}
-                  >
-                    <Text
-                      style={[
-                        styles.categoryTriggerText,
-                        categoryFilter !== null &&
-                          styles.categoryTriggerTextActive,
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {selectedCategory
-                        ? `${selectedCategory.emoji ? `${selectedCategory.emoji} ` : ""}${selectedCategory.name}`
-                        : "Все категории"}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.categoryTriggerChevron,
-                        categoryFilter !== null &&
-                          styles.categoryTriggerTextActive,
-                      ]}
-                    >
-                      ▾
-                    </Text>
-                  </TouchableOpacity>
-                  {categoryFilter !== null && (
-                    <TouchableOpacity
-                      style={styles.categoryClearBtn}
-                      onPress={() => setCategoryFilter(null)}
-                      hitSlop={8}
-                    >
-                      <Text style={styles.clearText}>✕</Text>
-                    </TouchableOpacity>
+                    </View>
                   )}
-                </View>
+                  {categoryFilter !== null && (
+                    <View style={styles.activeFilterChip}>
+                      <Text style={styles.activeFilterText}>
+                        {categoryFilter === NO_CATEGORY
+                          ? "Без категории"
+                          : (selectedCategory?.name ?? "Категория")}
+                      </Text>
+                      <TouchableOpacity
+                        onPress={() => setCategoryFilter(null)}
+                        hitSlop={6}
+                      >
+                        <Ionicons
+                          name="close"
+                          size={14}
+                          color={colors.textSecondary}
+                        />
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                  {tagFilter !== null && (
+                    <View style={styles.activeFilterChip}>
+                      <Text style={styles.activeFilterText}>#{tagFilter}</Text>
+                      <TouchableOpacity
+                        onPress={() => setTagFilter(null)}
+                        hitSlop={6}
+                      >
+                        <Ionicons
+                          name="close"
+                          size={14}
+                          color={colors.textSecondary}
+                        />
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                </ScrollView>
               )}
             </>
           )}
@@ -724,65 +678,181 @@ export default function HistoryScreen() {
       )}
 
       <Modal
-        visible={categoryPickerOpen}
+        visible={filtersOpen}
         transparent
-        animationType="fade"
-        onRequestClose={() => setCategoryPickerOpen(false)}
+        animationType="slide"
+        onRequestClose={() => setFiltersOpen(false)}
       >
-        <View style={styles.pickerOverlay}>
+        <View style={styles.sheetOverlay}>
           <Pressable
             style={StyleSheet.absoluteFill}
-            onPress={() => setCategoryPickerOpen(false)}
+            onPress={() => setFiltersOpen(false)}
           />
-          <View style={styles.pickerCard}>
-            <Text style={styles.pickerTitle}>Категория</Text>
-            <ScrollView
-              style={styles.pickerList}
-              keyboardShouldPersistTaps="handled"
-            >
+          <View style={styles.sheet}>
+            <View style={styles.sheetHandle} />
+            <View style={styles.sheetHeader}>
+              <Text style={styles.sheetTitle}>Фильтры</Text>
               <TouchableOpacity
-                style={[
-                  styles.pickerItem,
-                  categoryFilter === null && styles.pickerItemActive,
-                ]}
-                onPress={() => {
-                  setCategoryFilter(null);
-                  setCategoryPickerOpen(false);
-                }}
+                onPress={() => setFiltersOpen(false)}
+                hitSlop={8}
               >
-                <Text
-                  style={[
-                    styles.pickerItemText,
-                    categoryFilter === null && styles.pickerItemTextActive,
-                  ]}
-                >
-                  Все категории
-                </Text>
+                <Ionicons name="close" size={22} color={colors.textMuted} />
               </TouchableOpacity>
-              {activeCategories.map((c) => (
-                <TouchableOpacity
-                  key={c.id}
-                  style={[
-                    styles.pickerItem,
-                    categoryFilter === c.id && styles.pickerItemActive,
-                  ]}
-                  onPress={() => {
-                    setCategoryFilter(c.id);
-                    setCategoryPickerOpen(false);
-                  }}
-                >
-                  <Text
-                    style={[
-                      styles.pickerItemText,
-                      categoryFilter === c.id && styles.pickerItemTextActive,
-                    ]}
-                  >
-                    {c.emoji ? `${c.emoji} ` : ""}
-                    {c.name}
-                  </Text>
-                </TouchableOpacity>
-              ))}
+            </View>
+            <ScrollView contentContainerStyle={styles.sheetContent}>
+              {accounts.length > 1 && (
+                <>
+                  <Text style={styles.sheetSectionLabel}>Счёт</Text>
+                  <View style={styles.sheetChips}>
+                    <TouchableOpacity
+                      style={[
+                        styles.sheetChip,
+                        accountFilter === null && styles.sheetChipActive,
+                      ]}
+                      onPress={() => setAccountFilter(null)}
+                      activeOpacity={0.7}
+                    >
+                      <Text
+                        style={[
+                          styles.sheetChipText,
+                          accountFilter === null && styles.sheetChipTextActive,
+                        ]}
+                      >
+                        Все счёта
+                      </Text>
+                    </TouchableOpacity>
+                    {accounts.map((a) => {
+                      const active = accountFilter === a.id;
+                      return (
+                        <TouchableOpacity
+                          key={a.id}
+                          style={[
+                            styles.sheetChip,
+                            active && styles.sheetChipActive,
+                          ]}
+                          onPress={() => setAccountFilter(a.id)}
+                          activeOpacity={0.7}
+                        >
+                          <Text
+                            style={[
+                              styles.sheetChipText,
+                              active && styles.sheetChipTextActive,
+                            ]}
+                          >
+                            {a.name}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </>
+              )}
+
+              {filter !== "transfer" && activeCategories.length > 0 && (
+                <>
+                  <Text style={styles.sheetSectionLabel}>Категория</Text>
+                  <View style={styles.sheetChips}>
+                    <TouchableOpacity
+                      style={[
+                        styles.sheetChip,
+                        categoryFilter === null && styles.sheetChipActive,
+                      ]}
+                      onPress={() => setCategoryFilter(null)}
+                      activeOpacity={0.7}
+                    >
+                      <Text
+                        style={[
+                          styles.sheetChipText,
+                          categoryFilter === null && styles.sheetChipTextActive,
+                        ]}
+                      >
+                        Все
+                      </Text>
+                    </TouchableOpacity>
+                    {activeCategories.map((c) => {
+                      const active = categoryFilter === c.id;
+                      return (
+                        <TouchableOpacity
+                          key={c.id}
+                          style={[
+                            styles.sheetChip,
+                            active && styles.sheetChipActive,
+                          ]}
+                          onPress={() => setCategoryFilter(c.id)}
+                          activeOpacity={0.7}
+                        >
+                          <Text
+                            style={[
+                              styles.sheetChipText,
+                              active && styles.sheetChipTextActive,
+                            ]}
+                          >
+                            {c.emoji ? `${c.emoji} ` : ""}
+                            {c.name}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </>
+              )}
+
+              {filter !== "transfer" && allTags.length > 0 && (
+                <>
+                  <Text style={styles.sheetSectionLabel}>Теги</Text>
+                  <View style={styles.sheetChips}>
+                    {allTags.map((tag) => {
+                      const active = tagFilter === tag;
+                      return (
+                        <TouchableOpacity
+                          key={tag}
+                          style={[
+                            styles.sheetChip,
+                            active && styles.sheetChipActive,
+                          ]}
+                          onPress={() => setTagFilter(active ? null : tag)}
+                          activeOpacity={0.7}
+                        >
+                          <Text
+                            style={[
+                              styles.sheetChipText,
+                              active && styles.sheetChipTextActive,
+                            ]}
+                          >
+                            #{tag}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </>
+              )}
+
+              {filter !== "transfer" && (
+                <>
+                  <Text style={styles.sheetSectionLabel}>Сохранённые</Text>
+                  <SavedFilters
+                    current={{
+                      type: filter,
+                      categoryId: categoryFilter,
+                      tag: tagFilter,
+                    }}
+                    categoryName={selectedCategory?.name ?? null}
+                    onApply={(f) => {
+                      applySavedFilter(f);
+                      setFiltersOpen(false);
+                    }}
+                  />
+                </>
+              )}
             </ScrollView>
+            <TouchableOpacity
+              style={styles.sheetDone}
+              onPress={() => setFiltersOpen(false)}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.sheetDoneText}>Готово</Text>
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>
@@ -1183,5 +1253,128 @@ const makeStyles = (colors: ThemeColors) =>
     skeletonTextBlock: {
       flex: 1,
       gap: 6,
+    },
+    filtersBtn: {
+      width: 36,
+      height: 36,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    filtersBadge: {
+      position: "absolute",
+      top: -4,
+      right: -4,
+      minWidth: 16,
+      height: 16,
+      paddingHorizontal: 4,
+      borderRadius: 8,
+      backgroundColor: colors.goldBright,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    filtersBadgeText: {
+      ...typeStyles.caption,
+      fontSize: 10,
+      lineHeight: 12,
+      color: colors.onAccent,
+      fontWeight: "700",
+    },
+    activeFiltersRow: {
+      gap: 6,
+      paddingHorizontal: 16,
+      paddingRight: 24,
+      marginBottom: 8,
+      alignItems: "center",
+    },
+    activeFilterChip: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      paddingLeft: 10,
+      paddingRight: 8,
+      paddingVertical: 5,
+      borderRadius: radius.pill,
+      backgroundColor: colors.iceDeep,
+    },
+    activeFilterText: {
+      ...typeStyles.caption,
+      fontSize: 12,
+      color: colors.onAccent,
+      fontWeight: "600",
+    },
+
+    sheetOverlay: {
+      flex: 1,
+      justifyContent: "flex-end",
+      backgroundColor: "rgba(0,0,0,0.5)",
+    },
+    sheet: {
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: radius.l,
+      borderTopRightRadius: radius.l,
+      maxHeight: "80%",
+      paddingBottom: 24,
+    },
+    sheetHandle: {
+      width: 36,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: colors.border,
+      alignSelf: "center",
+      marginTop: 8,
+    },
+    sheetHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+    },
+    sheetTitle: { ...typeStyles.h2, color: colors.textPrimary },
+    sheetContent: { paddingHorizontal: 16, paddingBottom: 16, gap: 4 },
+    sheetSectionLabel: {
+      ...typeStyles.caption,
+      color: colors.textSecondary,
+      marginTop: 12,
+      marginBottom: 8,
+      textTransform: "uppercase",
+      letterSpacing: 0.5,
+      fontWeight: "600",
+    },
+    sheetChips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+    sheetChip: {
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: radius.pill,
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    sheetChipActive: {
+      backgroundColor: colors.iceDeep,
+      borderColor: colors.ice,
+    },
+    sheetChipText: {
+      ...typeStyles.caption,
+      color: colors.textPrimary,
+      fontWeight: "600",
+    },
+    sheetChipTextActive: { color: colors.onAccent, fontWeight: "700" },
+    sheetDone: {
+      marginHorizontal: 16,
+      marginTop: 8,
+      paddingVertical: 14,
+      borderRadius: radius.pill,
+      backgroundColor: colors.goldBright,
+      alignItems: "center",
+    },
+    sheetDoneText: {
+      ...typeStyles.body,
+      color: colors.onAccent,
+      fontWeight: "700",
     },
   });
