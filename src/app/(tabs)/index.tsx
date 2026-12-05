@@ -30,6 +30,7 @@ import { parseLocalDate, toLocalYmd } from "../../utils/dates";
 import { getAccounts, getDefaultAccount } from "../../db/accounts";
 import { getBalanceSummary, getMonthTotalsConverted } from "../../db/balance"; // v11
 import { symbolFor } from "../../utils/currencies"; // v11
+import QuickAddSheet from "../../components/QuickAddSheet";
 
 type ScrollViewInstance = ComponentRef<typeof ScrollView>;
 
@@ -99,6 +100,7 @@ export default function HomeScreen() {
   const [pages, setPages] = useState<Page[]>([]);
   const [loading, setLoading] = useState(true);
   const [pageIndex, setPageIndex] = useState(0);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -347,7 +349,7 @@ export default function HomeScreen() {
                     <Text style={styles.sectionTitle}>Последние операции</Text>
                     <TouchableOpacity
                       style={styles.addBtn}
-                      onPress={() => router.push("/add")}
+                      onPress={() => setQuickAddOpen(true)}
                       activeOpacity={0.8}
                       accessibilityRole="button"
                       accessibilityLabel="Добавить операцию"
@@ -445,6 +447,12 @@ export default function HomeScreen() {
           accountId={pages[safeIndex]?.accountId ?? null}
         />
       </View>
+      <QuickAddSheet
+        visible={quickAddOpen}
+        onClose={() => setQuickAddOpen(false)}
+        accountId={pages[safeIndex]?.accountId ?? null}
+        onAdded={load}
+      />
     </View>
   );
 }
