@@ -22,6 +22,7 @@ import {
   type Template,
 } from "../db/templates";
 import { addTransaction } from "../db/transactions";
+import CategoryPicker from "./CategoryPicker";
 import ConfirmDialog from "./ConfirmDialog";
 import { useToast, humanError } from "./Toast";
 
@@ -36,7 +37,7 @@ const todayYmd = () => {
 };
 
 export default function QuickTemplates({ onAdded }: Props) {
-  const { colors } = useTheme();
+  const { colors, currency } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const toast = useToast();
 
@@ -69,7 +70,7 @@ export default function QuickTemplates({ onAdded }: Props) {
   useFocusEffect(
     useCallback(() => {
       load();
-    }, [load]),
+    }, [load])
   );
 
   const loadCategories = useCallback(async (t: "income" | "expense") => {
@@ -103,7 +104,7 @@ export default function QuickTemplates({ onAdded }: Props) {
       });
       toast.show(
         `${t.note || (t.type === "income" ? "Доход" : "Расход")} · ${fmt(t.amount)}`,
-        "success",
+        "success"
       );
       onAdded?.();
     } catch (e) {
@@ -116,7 +117,7 @@ export default function QuickTemplates({ onAdded }: Props) {
 
   const parsedAmount = useMemo(
     () => Number(amount.replace(",", ".")),
-    [amount],
+    [amount]
   );
   const canSave =
     !Number.isNaN(parsedAmount) && parsedAmount > 0 && categoryId !== null;
@@ -247,6 +248,7 @@ export default function QuickTemplates({ onAdded }: Props) {
             onPress={() => setFormOpen(false)}
           />
           <View style={styles.modalCard}>
+            <View style={styles.handle} />
             <Text style={styles.modalTitle}>Новый шаблон</Text>
 
             <View style={styles.segment}>
@@ -256,11 +258,21 @@ export default function QuickTemplates({ onAdded }: Props) {
                   txType === "expense" && { backgroundColor: colors.expense },
                 ]}
                 onPress={() => changeType("expense")}
+                activeOpacity={0.7}
               >
+                <Ionicons
+                  name="remove"
+                  size={16}
+                  color={
+                    txType === "expense"
+                      ? colors.onAccent
+                      : colors.textSecondary
+                  }
+                />
                 <Text
                   style={[
                     styles.segmentText,
-                    txType === "expense" && { color: colors.onAccent },
+                    txType === "expense" && styles.segmentTextActive,
                   ]}
                 >
                   Расход
@@ -269,14 +281,22 @@ export default function QuickTemplates({ onAdded }: Props) {
               <TouchableOpacity
                 style={[
                   styles.segmentBtn,
-                  txType === "income" && { backgroundColor: colors.ice },
+                  txType === "income" && { backgroundColor: colors.income },
                 ]}
                 onPress={() => changeType("income")}
+                activeOpacity={0.7}
               >
+                <Ionicons
+                  name="add"
+                  size={16}
+                  color={
+                    txType === "income" ? colors.onAccent : colors.textSecondary
+                  }
+                />
                 <Text
                   style={[
                     styles.segmentText,
-                    txType === "income" && { color: colors.onAccent },
+                    txType === "income" && styles.segmentTextActive,
                   ]}
                 >
                   Доход
@@ -284,41 +304,51 @@ export default function QuickTemplates({ onAdded }: Props) {
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.label}>Сумма</Text>
-            <TextInput
-              style={styles.input}
-              value={amount}
-              onChangeText={(t) => setAmount(t.replace(/[^\d.,]/g, ""))}
-              placeholder="0"
-              placeholderTextColor={colors.textMuted}
-              keyboardType="decimal-pad"
-            />
-
-            <Text style={styles.label}>Категория</Text>
-            <View style={styles.chips}>
-              {categories.map((c) => (
-                <TouchableOpacity
-                  key={c.id}
-                  style={[
-                    styles.chip,
-                    categoryId === c.id && styles.chipActive,
-                  ]}
-                  onPress={() => setCategoryId(c.id)}
-                >
-                  <Text
-                    style={[
-                      styles.chipText,
-                      categoryId === c.id && styles.chipTextActive,
-                    ]}
-                  >
-                    {c.emoji ? `${c.emoji} ` : ""}
-                    {c.name}
-                  </Text>
-                </TouchableOpacity>
-              ))}
+            <View style={styles.amountRow}>
+              <TextInput
+                style={[
+                  styles.amountInput,
+                  {
+                    color:
+                      amount.length > 0
+                        ? txType === "income"
+                          ? colors.income
+                          : colors.expense
+                        : colors.textMuted,
+                  },
+                ]}
+                value={amount}
+                onChangeText={(t) => setAmount(t.replace(/[^\d.,]/g, ""))}
+                placeholder="0"
+                placeholderTextColor={colors.textMuted}
+                keyboardType="decimal-pad"
+                autoFocus
+              />
+              <Text
+                style={[
+                  styles.currency,
+                  {
+                    color:
+                      amount.length > 0
+                        ? txType === "income"
+                          ? colors.income
+                          : colors.expense
+                        : colors.textMuted,
+                  },
+                ]}
+              >
+                {currency}
+              </Text>
             </View>
 
-            <Text style={styles.label}>Заметка (опционально)</Text>
+            <Text style={styles.label}>Категория</Text>
+            <CategoryPicker
+              categories={categories}
+              value={categoryId}
+              onChange={setCategoryId}
+            />
+
+            <Text style={styles.label}>Название шаблона</Text>
             <TextInput
               style={styles.input}
               value={note}
@@ -327,21 +357,14 @@ export default function QuickTemplates({ onAdded }: Props) {
               placeholderTextColor={colors.textMuted}
             />
 
-            <View style={styles.modalActions}>
-              <TouchableOpacity
-                style={styles.cancelBtn}
-                onPress={() => setFormOpen(false)}
-              >
-                <Text style={styles.cancelText}>Отмена</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.saveBtn, { opacity: canSave ? 1 : 0.4 }]}
-                onPress={save}
-                disabled={!canSave || saving}
-              >
-                <Text style={styles.saveText}>Создать</Text>
-              </TouchableOpacity>
-            </View>
+            <TouchableOpacity
+              style={[styles.saveBtn, { opacity: canSave ? 1 : 0.4 }]}
+              onPress={save}
+              disabled={!canSave || saving}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.saveText}>Создать шаблон</Text>
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>
@@ -438,37 +461,80 @@ const makeStyles = (colors: ThemeColors) =>
       backgroundColor: colors.surface,
       borderTopLeftRadius: radius.l,
       borderTopRightRadius: radius.l,
-      padding: 16,
+      paddingHorizontal: 20,
+      paddingBottom: 28,
+      paddingTop: 8,
+    },
+    handle: {
+      width: 36,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: colors.border,
+      alignSelf: "center",
+      marginBottom: 12,
     },
     modalTitle: {
       ...typeStyles.h2,
       color: colors.textPrimary,
-      marginBottom: 12,
       textAlign: "center",
+      marginBottom: 16,
     },
     segment: {
       flexDirection: "row",
       backgroundColor: colors.background,
       borderRadius: radius.pill,
       padding: 4,
-      marginBottom: 12,
+      marginBottom: 8,
+      gap: 4,
     },
     segmentBtn: {
       flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
       paddingVertical: 10,
       borderRadius: radius.pill,
-      alignItems: "center",
     },
     segmentText: {
-      ...typeStyles.body,
+      ...typeStyles.caption,
       color: colors.textSecondary,
       fontWeight: "600",
+    },
+    segmentTextActive: {
+      color: colors.onAccent,
+      fontWeight: "700",
+    },
+    amountRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+      paddingVertical: 20,
+    },
+    amountInput: {
+      ...typeStyles.balance,
+      fontSize: 44,
+      lineHeight: 52,
+      textAlign: "center",
+      minWidth: 80,
+      padding: 0,
+      includeFontPadding: false,
+    },
+    currency: {
+      ...typeStyles.balance,
+      fontSize: 28,
+      lineHeight: 52,
+      includeFontPadding: false,
     },
     label: {
       ...typeStyles.caption,
       color: colors.textSecondary,
       marginTop: 12,
-      marginBottom: 6,
+      marginBottom: 8,
+      textTransform: "uppercase",
+      letterSpacing: 0.5,
+      fontWeight: "600",
     },
     input: {
       ...typeStyles.body,
@@ -478,34 +544,16 @@ const makeStyles = (colors: ThemeColors) =>
       paddingHorizontal: 14,
       paddingVertical: 12,
     },
-    chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-    chip: {
-      paddingHorizontal: 12,
-      paddingVertical: 6,
-      borderRadius: radius.pill,
-      backgroundColor: colors.background,
-      borderWidth: 1,
-      borderColor: colors.border,
-    },
-    chipActive: { backgroundColor: colors.iceDeep, borderColor: colors.ice },
-    chipText: { ...typeStyles.caption, color: colors.textPrimary },
-    chipTextActive: { color: colors.onAccent, fontWeight: "700" },
-    modalActions: { flexDirection: "row", gap: 10, marginTop: 16 },
-    cancelBtn: {
-      flex: 1,
-      paddingVertical: 14,
-      alignItems: "center",
-      borderRadius: radius.m,
-      borderWidth: 1,
-      borderColor: colors.textMuted,
-    },
-    cancelText: { ...typeStyles.body, color: colors.textMuted },
     saveBtn: {
-      flex: 1,
-      paddingVertical: 14,
-      alignItems: "center",
-      borderRadius: radius.m,
       backgroundColor: colors.goldBright,
+      borderRadius: radius.pill,
+      paddingVertical: 16,
+      alignItems: "center",
+      marginTop: 24,
     },
-    saveText: { ...typeStyles.body, color: colors.onAccent, fontWeight: "700" },
+    saveText: {
+      ...typeStyles.body,
+      color: colors.onAccent,
+      fontWeight: "700",
+    },
   });
