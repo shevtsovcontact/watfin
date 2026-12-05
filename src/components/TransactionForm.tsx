@@ -431,6 +431,7 @@ const makeStyles = (colors: ThemeColors) =>
       position: "absolute",
       left: 16,
       right: 16,
+      paddingTop: 12,
     },
 
     segment: {
