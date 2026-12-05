@@ -111,10 +111,12 @@ export async function getRecentTransactions(
   return db.getAllAsync<TransactionWithCategory>(
     `SELECT t.id, t.amount, t.type, t.category_id AS categoryId,
             t.account_id AS accountId, t.note, t.date, t.receipt_uri AS receiptUri,
+                        COALESCE(t.currency, a.currency) AS currency,
             c.name  AS categoryName,
             c.emoji AS categoryEmoji,
             c.color AS categoryColor
-     FROM transactions t
+          FROM transactions t
+     LEFT JOIN accounts a ON a.id = t.account_id
      LEFT JOIN categories c ON c.id = t.category_id
      ${where}
      ORDER BY t.date DESC, t.id DESC
@@ -139,10 +141,12 @@ export async function getTransactionsByMonth(
   return db.getAllAsync<TransactionWithCategory>(
     `SELECT t.id, t.amount, t.type, t.category_id AS categoryId,
             t.account_id AS accountId, t.note, t.date, t.receipt_uri AS receiptUri,
+                        COALESCE(t.currency, a.currency) AS currency,
             c.name  AS categoryName,
             c.emoji AS categoryEmoji,
             c.color AS categoryColor
-     FROM transactions t
+          FROM transactions t
+     LEFT JOIN accounts a ON a.id = t.account_id
      LEFT JOIN categories c ON c.id = t.category_id
      WHERE t.date LIKE ? || '%'
      ${accFilter}
@@ -158,10 +162,12 @@ export async function getTransactionById(
   return db.getFirstAsync<TransactionWithCategory>(
     `SELECT t.id, t.amount, t.type, t.category_id AS categoryId,
             t.account_id AS accountId, t.note, t.date, t.receipt_uri AS receiptUri,
+                        COALESCE(t.currency, a.currency) AS currency,
             c.name  AS categoryName,
             c.emoji AS categoryEmoji,
             c.color AS categoryColor
-     FROM transactions t
+          FROM transactions t
+     LEFT JOIN accounts a ON a.id = t.account_id
      LEFT JOIN categories c ON c.id = t.category_id
      WHERE t.id = ?`,
     [id]

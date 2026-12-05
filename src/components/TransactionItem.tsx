@@ -1,16 +1,11 @@
 import { useMemo, useState } from "react";
-import {
-  Modal,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Modal, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { radius, useTheme, type ThemeColors } from "../theme/theme";
 import { type as typeStyles } from "../theme/fonts";
 import type { TransactionWithCategory } from "../db/transactions";
+import { symbolFor } from "../utils/currencies";
 import ReanimatedSwipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 
 type Props = {
@@ -33,7 +28,8 @@ export default function TransactionItem({
   selectable = false,
   selected = false,
 }: Props) {
-  const { colors, currency } = useTheme();
+  const { colors } = useTheme();
+  const cur = symbolFor(tx.currency ?? "");
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const isIncome = tx.type === "income";
   const [receiptOpen, setReceiptOpen] = useState(false);
@@ -68,7 +64,11 @@ export default function TransactionItem({
             hitSlop={8}
             activeOpacity={0.7}
           >
-            <Ionicons name="receipt-outline" size={10} color={colors.onAccent} />
+            <Ionicons
+              name="receipt-outline"
+              size={10}
+              color={colors.onAccent}
+            />
           </TouchableOpacity>
         )}
       </View>
@@ -89,7 +89,7 @@ export default function TransactionItem({
         ]}
       >
         {isIncome ? "+" : "−"}
-        {fmt(tx.amount)} {currency}
+        {fmt(tx.amount)} {cur}
       </Text>
     </TouchableOpacity>
   );

@@ -5,6 +5,7 @@ import ReanimatedSwipeable from "react-native-gesture-handler/ReanimatedSwipeabl
 import { radius, useTheme, type ThemeColors } from "../theme/theme";
 import { type as typeStyles } from "../theme/fonts";
 import type { TransferWithAccounts } from "../db/transfers";
+import { symbolFor } from "../utils/currencies";
 
 type Props = {
   transfer: TransferWithAccounts;
@@ -26,7 +27,14 @@ export default function TransferItem({
   selectable = false,
   selected = false,
 }: Props) {
-  const { colors, currency } = useTheme();
+  const { colors } = useTheme();
+  const fromCur = symbolFor(transfer.fromCurrency ?? "");
+  const toCur = symbolFor(transfer.toCurrency ?? "");
+  const sameCur = transfer.fromCurrency === transfer.toCurrency;
+  const toPart =
+    transfer.toAmount != null && !sameCur
+      ? ` → ${fmt(transfer.toAmount)} ${toCur}`
+      : "";
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const row = (
@@ -58,7 +66,8 @@ export default function TransferItem({
         ) : null}
       </View>
       <Text style={styles.amount}>
-        {fmt(transfer.amount)} {currency}
+        {fmt(transfer.amount)}
+        {fromCur} {toPart}
       </Text>
     </TouchableOpacity>
   );
