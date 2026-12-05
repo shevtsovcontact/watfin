@@ -49,6 +49,7 @@ export default function AddScreen() {
         initialValues={{ type: initialType }}
         focusTrigger={focusTrigger}
         submitLabel="Сохранить"
+        saveBottomOffset={88}
         onSave={async (values) => {
           await addTransaction(values);
           emitRefreshStats();

@@ -81,11 +81,8 @@ const makeStyles = (colors: ThemeColors) =>
       borderRadius: 28,
       backgroundColor: colors.surface,
       flexDirection: "row",
-      shadowColor: "#000",
-      shadowOpacity: 0.1,
-      shadowRadius: 12,
-      shadowOffset: { width: 0, height: 4 },
-      elevation: 6,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border,
     },
     item: {
       flex: 1,

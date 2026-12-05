@@ -37,6 +37,7 @@ type Props = {
   submitLabel?: string;
   focusTrigger?: number;
   onSave: (values: TransactionFormValues) => Promise<void>;
+  saveBottomOffset?: number;
 };
 
 export default function TransactionForm({
@@ -44,6 +45,7 @@ export default function TransactionForm({
   submitLabel = "Сохранить",
   focusTrigger = 0,
   onSave,
+  saveBottomOffset = 0,
 }: Props) {
   const { colors, currency } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -185,229 +187,251 @@ export default function TransactionForm({
   };
 
   return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-    >
-      <View style={styles.segment}>
-        <Pressable
-          style={[
-            styles.segmentBtn,
-            txType === "expense" && styles.segmentExpense,
-          ]}
-          onPress={() => setTxType("expense")}
-        >
-          <Ionicons
-            name="remove"
-            size={18}
-            color={
-              txType === "expense" ? colors.onAccent : colors.textSecondary
-            }
-          />
-          <Text
+    <View style={styles.wrapper}>
+      <ScrollView
+        style={styles.screen}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: 100 + saveBottomOffset },
+        ]}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.segment}>
+          <Pressable
             style={[
-              styles.segmentText,
-              txType === "expense" && styles.segmentTextActive,
+              styles.segmentBtn,
+              txType === "expense" && styles.segmentExpense,
             ]}
+            onPress={() => setTxType("expense")}
           >
-            Расход
-          </Text>
-        </Pressable>
-        <Pressable
-          style={[
-            styles.segmentBtn,
-            txType === "income" && styles.segmentIncome,
-          ]}
-          onPress={() => setTxType("income")}
-        >
-          <Ionicons
-            name="add"
-            size={18}
-            color={txType === "income" ? colors.onAccent : colors.textSecondary}
-          />
-          <Text
-            style={[
-              styles.segmentText,
-              txType === "income" && styles.segmentTextActive,
-            ]}
-          >
-            Доход
-          </Text>
-        </Pressable>
-      </View>
-
-      <View style={styles.amountRow}>
-        <TextInput
-          style={[
-            styles.amountInput,
-            { color: amount.length > 0 ? amountColor : colors.textMuted },
-          ]}
-          value={amount}
-          onChangeText={(t) => setAmount(t.replace(/[^\d.,]/g, ""))}
-          placeholder="0"
-          placeholderTextColor={colors.textMuted}
-          keyboardType="decimal-pad"
-          multiline={false}
-        />
-        <Text
-          style={[
-            styles.currency,
-            { color: amount.length > 0 ? amountColor : colors.textMuted },
-          ]}
-        >
-          {displaySymbol}
-        </Text>
-      </View>
-
-      {accounts.length > 1 && (
-        <>
-          <Text style={styles.sectionTitle}>Счёт</Text>
-          <View style={styles.accountRow}>
-            {accounts.map((a) => {
-              const active = accountId === a.id;
-              return (
-                <Pressable
-                  key={a.id}
-                  style={[
-                    styles.accountChip,
-                    active && styles.accountChipActive,
-                  ]}
-                  onPress={() => setAccountId(a.id)}
-                >
-                  <Text
-                    style={[
-                      styles.accountChipText,
-                      active && styles.accountChipTextActive,
-                    ]}
-                  >
-                    {a.name}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </>
-      )}
-
-      <Text style={styles.sectionTitle}>Категория</Text>
-      <CategoryPicker
-        categories={categories}
-        value={categoryId}
-        onChange={setCategoryId}
-      />
-
-      {categories.length === 0 && (
-        <Text style={styles.hint}>Категории пустые — добавь в настройках</Text>
-      )}
-
-      <Text style={styles.sectionTitle}>Дата</Text>
-      <View style={styles.dateReceiptRow}>
-        <Pressable style={styles.dateField} onPress={() => setShowPicker(true)}>
-          <Ionicons
-            name="calendar-outline"
-            size={18}
-            color={colors.textSecondary}
-          />
-          <Text style={styles.dateText}>{fmtDate}</Text>
-        </Pressable>
-        <Pressable
-          style={styles.receiptSquare}
-          onPress={receiptUri ? () => setReceiptUri(null) : pickReceipt}
-        >
-          {receiptUri ? (
-            <>
-              <Image
-                source={{ uri: receiptUri }}
-                style={styles.receiptThumb}
-                contentFit="cover"
-              />
-              <View style={styles.receiptRemoveBadge}>
-                <Ionicons name="close" size={10} color={colors.onAccent} />
-              </View>
-            </>
-          ) : (
             <Ionicons
-              name="camera-outline"
-              size={20}
+              name="remove"
+              size={18}
+              color={
+                txType === "expense" ? colors.onAccent : colors.textSecondary
+              }
+            />
+            <Text
+              style={[
+                styles.segmentText,
+                txType === "expense" && styles.segmentTextActive,
+              ]}
+            >
+              Расход
+            </Text>
+          </Pressable>
+          <Pressable
+            style={[
+              styles.segmentBtn,
+              txType === "income" && styles.segmentIncome,
+            ]}
+            onPress={() => setTxType("income")}
+          >
+            <Ionicons
+              name="add"
+              size={18}
+              color={
+                txType === "income" ? colors.onAccent : colors.textSecondary
+              }
+            />
+            <Text
+              style={[
+                styles.segmentText,
+                txType === "income" && styles.segmentTextActive,
+              ]}
+            >
+              Доход
+            </Text>
+          </Pressable>
+        </View>
+
+        <View style={styles.amountRow}>
+          <TextInput
+            style={[
+              styles.amountInput,
+              { color: amount.length > 0 ? amountColor : colors.textMuted },
+            ]}
+            value={amount}
+            onChangeText={(t) => setAmount(t.replace(/[^\d.,]/g, ""))}
+            placeholder="0"
+            placeholderTextColor={colors.textMuted}
+            keyboardType="decimal-pad"
+            multiline={false}
+          />
+          <Text
+            style={[
+              styles.currency,
+              { color: amount.length > 0 ? amountColor : colors.textMuted },
+            ]}
+          >
+            {displaySymbol}
+          </Text>
+        </View>
+
+        {accounts.length > 1 && (
+          <>
+            <Text style={styles.sectionTitle}>Счёт</Text>
+            <View style={styles.accountRow}>
+              {accounts.map((a) => {
+                const active = accountId === a.id;
+                return (
+                  <Pressable
+                    key={a.id}
+                    style={[
+                      styles.accountChip,
+                      active && styles.accountChipActive,
+                    ]}
+                    onPress={() => setAccountId(a.id)}
+                  >
+                    <Text
+                      style={[
+                        styles.accountChipText,
+                        active && styles.accountChipTextActive,
+                      ]}
+                    >
+                      {a.name}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </>
+        )}
+
+        <Text style={styles.sectionTitle}>Категория</Text>
+        <CategoryPicker
+          categories={categories}
+          value={categoryId}
+          onChange={setCategoryId}
+        />
+
+        {categories.length === 0 && (
+          <Text style={styles.hint}>
+            Категории пустые — добавь в настройках
+          </Text>
+        )}
+
+        <Text style={styles.sectionTitle}>Дата</Text>
+        <View style={styles.dateReceiptRow}>
+          <Pressable
+            style={styles.dateField}
+            onPress={() => setShowPicker(true)}
+          >
+            <Ionicons
+              name="calendar-outline"
+              size={18}
               color={colors.textSecondary}
             />
-          )}
+            <Text style={styles.dateText}>{fmtDate}</Text>
+          </Pressable>
+          <Pressable
+            style={styles.receiptSquare}
+            onPress={receiptUri ? () => setReceiptUri(null) : pickReceipt}
+          >
+            {receiptUri ? (
+              <>
+                <Image
+                  source={{ uri: receiptUri }}
+                  style={styles.receiptThumb}
+                  contentFit="cover"
+                />
+                <View style={styles.receiptRemoveBadge}>
+                  <Ionicons name="close" size={10} color={colors.onAccent} />
+                </View>
+              </>
+            ) : (
+              <Ionicons
+                name="camera-outline"
+                size={20}
+                color={colors.textSecondary}
+              />
+            )}
+          </Pressable>
+        </View>
+        {showPicker && (
+          <DateTimePicker
+            value={date}
+            mode="date"
+            display="default"
+            onChange={(_, d) => {
+              setShowPicker(false);
+              if (d) setDate(d);
+            }}
+          />
+        )}
+
+        <Text style={styles.sectionTitle}>Заметка</Text>
+        <TextInput
+          style={styles.noteInput}
+          value={note}
+          onChangeText={setNote}
+          placeholder="Например: обед с друзьями"
+          placeholderTextColor={colors.textMuted}
+          multiline
+        />
+
+        {recentTags.length > 0 && (
+          <>
+            <Text style={styles.tagHint}>Недавние теги</Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.tagScroll}
+              keyboardShouldPersistTaps="handled"
+            >
+              {recentTags.map((tag) => {
+                const active = hasTag(note, tag);
+                return (
+                  <Pressable
+                    key={tag}
+                    style={[styles.tagChip, active && styles.tagChipActive]}
+                    onPress={() => addTag(tag)}
+                    disabled={active}
+                  >
+                    <Text
+                      style={[
+                        styles.tagChipText,
+                        active && styles.tagChipTextActive,
+                      ]}
+                    >
+                      #{tag}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </>
+        )}
+      </ScrollView>
+      <View
+        style={[styles.footer, { bottom: saveBottomOffset + 12 }]}
+        pointerEvents="box-none"
+      >
+        <Pressable
+          style={({ pressed }) => [
+            styles.saveBtn,
+            (!canSave || pressed) && styles.saveBtnDisabled,
+          ]}
+          onPress={handleSave}
+          disabled={!canSave}
+        >
+          <Text style={styles.saveText}>{submitLabel}</Text>
         </Pressable>
       </View>
-      {showPicker && (
-        <DateTimePicker
-          value={date}
-          mode="date"
-          display="default"
-          onChange={(_, d) => {
-            setShowPicker(false);
-            if (d) setDate(d);
-          }}
-        />
-      )}
-
-      <Text style={styles.sectionTitle}>Заметка</Text>
-      <TextInput
-        style={styles.noteInput}
-        value={note}
-        onChangeText={setNote}
-        placeholder="Например: обед с друзьями"
-        placeholderTextColor={colors.textMuted}
-        multiline
-      />
-
-      {recentTags.length > 0 && (
-        <>
-          <Text style={styles.tagHint}>Недавние теги</Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.tagScroll}
-            keyboardShouldPersistTaps="handled"
-          >
-            {recentTags.map((tag) => {
-              const active = hasTag(note, tag);
-              return (
-                <Pressable
-                  key={tag}
-                  style={[styles.tagChip, active && styles.tagChipActive]}
-                  onPress={() => addTag(tag)}
-                  disabled={active}
-                >
-                  <Text
-                    style={[
-                      styles.tagChipText,
-                      active && styles.tagChipTextActive,
-                    ]}
-                  >
-                    #{tag}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        </>
-      )}
-
-      <Pressable
-        style={({ pressed }) => [
-          styles.saveBtn,
-          (!canSave || pressed) && styles.saveBtnDisabled,
-        ]}
-        onPress={handleSave}
-        disabled={!canSave}
-      >
-        <Text style={styles.saveText}>{submitLabel}</Text>
-      </Pressable>
-    </ScrollView>
+    </View>
   );
 }
 
 const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.background },
-    content: { paddingHorizontal: 16, paddingBottom: 96 },
+    content: { paddingHorizontal: 16 },
+    wrapper: { flex: 1 },
+    footer: {
+      position: "absolute",
+      left: 16,
+      right: 16,
+    },
 
     segment: {
       flexDirection: "row",
@@ -586,7 +610,6 @@ const makeStyles = (colors: ThemeColors) =>
       borderRadius: radius.pill,
       paddingVertical: 16,
       alignItems: "center",
-      marginTop: 32,
     },
     saveBtnDisabled: { backgroundColor: colors.goldDeep, opacity: 0.5 },
     saveText: {
