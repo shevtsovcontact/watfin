@@ -28,6 +28,8 @@ import {
 import ConfirmDialog from "../components/ConfirmDialog";
 import EmptyState from "../components/EmptyState";
 import { useToast, humanError } from "../components/Toast";
+import CategoryPicker from "../components/CategoryPicker";
+import { symbolFor } from "../utils/currencies";
 
 const FREQ_LABELS: Record<RecurringFrequency, string> = {
   daily: "День",
@@ -73,7 +75,6 @@ export default function RecurringScreen() {
   const [frequency, setFrequency] = useState<RecurringFrequency>("monthly");
   const [interval, setIntervalStr] = useState("1");
   const [startDate, setStartDate] = useState(todayYmd());
-  const [anchorDay, setAnchorDay] = useState("");
   const [endDate, setEndDate] = useState<string | null>(null);
   const [showStartPicker, setShowStartPicker] = useState(false);
   const [showEndPicker, setShowEndPicker] = useState(false);
@@ -104,7 +105,6 @@ export default function RecurringScreen() {
     setFrequency("monthly");
     setIntervalStr("1");
     setStartDate(todayYmd());
-    setAnchorDay("");
     setEndDate(null);
     loadCategories("expense");
     getDefaultAccount().then((def) => setAccountId(def.id));
@@ -120,6 +120,10 @@ export default function RecurringScreen() {
     () => Number(amount.replace(",", ".")),
     [amount]
   );
+  const selectedAcc = accounts.find((a) => a.id === accountId);
+  const displaySymbol = selectedAcc?.currency
+    ? symbolFor(selectedAcc.currency)
+    : currency;
   const intervalNum = useMemo(
     () => Number(interval.replace(/[^\d]/g, "")),
     [interval]
@@ -144,12 +148,7 @@ export default function RecurringScreen() {
         interval: intervalNum,
         startDate,
         endDate,
-        anchorDay:
-          (frequency === "monthly" || frequency === "yearly") &&
-          Number(anchorDay) >= 1 &&
-          Number(anchorDay) <= 31
-            ? Number(anchorDay)
-            : null,
+        anchorDay: null,
       });
       setFormOpen(false);
       await load();
@@ -268,12 +267,19 @@ export default function RecurringScreen() {
             onPress={() => setFormOpen(false)}
           />
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Новое правило</Text>
+            <View style={styles.handle} />
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Новое правило</Text>
+              <TouchableOpacity onPress={() => setFormOpen(false)} hitSlop={8}>
+                <Ionicons name="close" size={22} color={colors.textMuted} />
+              </TouchableOpacity>
+            </View>
+
             <ScrollView
               keyboardShouldPersistTaps="handled"
-              style={{ maxHeight: 520 }}
+              contentContainerStyle={styles.modalBody}
+              showsVerticalScrollIndicator={false}
             >
-              {/* Тип */}
               <View style={styles.segment}>
                 <TouchableOpacity
                   style={[
@@ -281,11 +287,24 @@ export default function RecurringScreen() {
                     txType === "expense" && { backgroundColor: colors.expense },
                   ]}
                   onPress={() => changeType("expense")}
+                  activeOpacity={0.7}
                 >
+                  <Ionicons
+                    name="remove"
+                    size={16}
+                    color={
+                      txType === "expense"
+                        ? colors.onAccent
+                        : colors.textSecondary
+                    }
+                  />
                   <Text
                     style={[
                       styles.segmentText,
-                      txType === "expense" && { color: colors.onAccent },
+                      txType === "expense" && {
+                        color: colors.onAccent,
+                        fontWeight: "700",
+                      },
                     ]}
                   >
                     Расход
@@ -294,14 +313,27 @@ export default function RecurringScreen() {
                 <TouchableOpacity
                   style={[
                     styles.segmentBtn,
-                    txType === "income" && { backgroundColor: colors.ice },
+                    txType === "income" && { backgroundColor: colors.income },
                   ]}
                   onPress={() => changeType("income")}
+                  activeOpacity={0.7}
                 >
+                  <Ionicons
+                    name="add"
+                    size={16}
+                    color={
+                      txType === "income"
+                        ? colors.onAccent
+                        : colors.textSecondary
+                    }
+                  />
                   <Text
                     style={[
                       styles.segmentText,
-                      txType === "income" && { color: colors.onAccent },
+                      txType === "income" && {
+                        color: colors.onAccent,
+                        fontWeight: "700",
+                      },
                     ]}
                   >
                     Доход
@@ -309,140 +341,153 @@ export default function RecurringScreen() {
                 </TouchableOpacity>
               </View>
 
-              <Text style={styles.label}>Сумма</Text>
-              <TextInput
-                style={styles.input}
-                value={amount}
-                onChangeText={(t) => setAmount(t.replace(/[^\d.,]/g, ""))}
-                placeholder="0"
-                placeholderTextColor={colors.textMuted}
-                keyboardType="decimal-pad"
-              />
-
-              <Text style={styles.label}>Категория</Text>
-              <View style={styles.chips}>
-                {categories.map((c) => (
-                  <TouchableOpacity
-                    key={c.id}
-                    style={[
-                      styles.chip,
-                      categoryId === c.id && styles.chipActive,
-                    ]}
-                    onPress={() => setCategoryId(c.id)}
-                  >
-                    <Text
-                      style={[
-                        styles.chipText,
-                        categoryId === c.id && styles.chipTextActive,
-                      ]}
-                    >
-                      {c.emoji ? `${c.emoji} ` : ""}
-                      {c.name}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
+              <View style={styles.amountRow}>
+                <TextInput
+                  style={[
+                    styles.amountInput,
+                    {
+                      color:
+                        amount.length > 0
+                          ? txType === "income"
+                            ? colors.income
+                            : colors.expense
+                          : colors.textMuted,
+                    },
+                  ]}
+                  value={amount}
+                  onChangeText={(t) => setAmount(t.replace(/[^\d.,]/g, ""))}
+                  placeholder="0"
+                  placeholderTextColor={colors.textMuted}
+                  keyboardType="decimal-pad"
+                />
+                <Text
+                  style={[
+                    styles.currency,
+                    {
+                      color:
+                        amount.length > 0
+                          ? txType === "income"
+                            ? colors.income
+                            : colors.expense
+                          : colors.textMuted,
+                    },
+                  ]}
+                >
+                  {displaySymbol}
+                </Text>
               </View>
 
               {accounts.length > 1 && (
                 <>
                   <Text style={styles.label}>Счёт</Text>
                   <View style={styles.chips}>
-                    {accounts.map((a) => (
-                      <TouchableOpacity
-                        key={a.id}
-                        style={[
-                          styles.chip,
-                          accountId === a.id && styles.chipActive,
-                        ]}
-                        onPress={() => setAccountId(a.id)}
-                      >
-                        <Text
-                          style={[
-                            styles.chipText,
-                            accountId === a.id && styles.chipTextActive,
-                          ]}
+                    {accounts.map((a) => {
+                      const active = accountId === a.id;
+                      return (
+                        <TouchableOpacity
+                          key={a.id}
+                          style={[styles.chip, active && styles.chipActive]}
+                          onPress={() => setAccountId(a.id)}
+                          activeOpacity={0.7}
                         >
-                          {a.name}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
+                          <Text
+                            style={[
+                              styles.chipText,
+                              active && styles.chipTextActive,
+                            ]}
+                          >
+                            {a.name}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
                   </View>
                 </>
               )}
 
-              <Text style={styles.label}>Периодичность</Text>
-              <View style={styles.chips}>
+              <Text style={styles.label}>Категория</Text>
+              <CategoryPicker
+                categories={categories}
+                value={categoryId}
+                onChange={setCategoryId}
+              />
+
+              <Text style={styles.label}>Повтор</Text>
+              <View style={styles.freqRow}>
                 {(["daily", "weekly", "monthly", "yearly"] as const).map(
-                  (f) => (
-                    <TouchableOpacity
-                      key={f}
-                      style={[
-                        styles.chip,
-                        frequency === f && styles.chipActive,
-                      ]}
-                      onPress={() => setFrequency(f)}
-                    >
-                      <Text
-                        style={[
-                          styles.chipText,
-                          frequency === f && styles.chipTextActive,
-                        ]}
+                  (f) => {
+                    const active = frequency === f;
+                    return (
+                      <TouchableOpacity
+                        key={f}
+                        style={[styles.freqBtn, active && styles.freqBtnActive]}
+                        onPress={() => setFrequency(f)}
+                        activeOpacity={0.7}
                       >
-                        {FREQ_LABELS[f]}
-                      </Text>
-                    </TouchableOpacity>
-                  )
+                        <Text
+                          style={[
+                            styles.freqText,
+                            active && styles.freqTextActive,
+                          ]}
+                        >
+                          {FREQ_LABELS[f]}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  }
                 )}
               </View>
 
-              <Text style={styles.label}>Каждые N периодов</Text>
-              <TextInput
-                style={styles.input}
-                value={interval}
-                onChangeText={(t) => setIntervalStr(t.replace(/[^\d]/g, ""))}
-                keyboardType="number-pad"
-                placeholder="1"
-                placeholderTextColor={colors.textMuted}
-              />
-
-              <Text style={styles.label}>Начало</Text>
-              <TouchableOpacity
-                style={styles.input}
-                onPress={() => setShowStartPicker(true)}
-              >
-                <Text style={styles.inputText}>{fmtDate(startDate)}</Text>
-              </TouchableOpacity>
-
-              {(frequency === "monthly" || frequency === "yearly") && (
-                <>
-                  <Text style={styles.label}>День месяца (1–31)</Text>
+              <View style={styles.inlineRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.label}>Каждые N периодов</Text>
                   <TextInput
                     style={styles.input}
-                    value={anchorDay}
+                    value={interval}
                     onChangeText={(t) =>
-                      setAnchorDay(t.replace(/[^\d]/g, "").slice(0, 2))
+                      setIntervalStr(t.replace(/[^\d]/g, ""))
                     }
-                    placeholder="Из даты начала"
-                    placeholderTextColor={colors.textMuted}
                     keyboardType="number-pad"
-                    maxLength={2}
+                    placeholder="1"
+                    placeholderTextColor={colors.textMuted}
                   />
-                </>
-              )}
+                </View>
+              </View>
+
+              <Text style={styles.label}>Дата начала</Text>
+              <TouchableOpacity
+                style={styles.dateField}
+                onPress={() => setShowStartPicker(true)}
+                activeOpacity={0.7}
+              >
+                <Ionicons
+                  name="calendar-outline"
+                  size={18}
+                  color={colors.textSecondary}
+                />
+                <Text style={styles.dateText}>{fmtDate(startDate)}</Text>
+              </TouchableOpacity>
 
               <Text style={styles.label}>Окончание</Text>
               <TouchableOpacity
-                style={styles.input}
+                style={styles.dateField}
                 onPress={() => setShowEndPicker(true)}
+                activeOpacity={0.7}
               >
-                <Text style={styles.inputText}>
+                <Ionicons
+                  name="calendar-outline"
+                  size={18}
+                  color={colors.textSecondary}
+                />
+                <Text style={styles.dateText}>
                   {endDate ? fmtDate(endDate) : "Бессрочно"}
                 </Text>
               </TouchableOpacity>
               {endDate && (
                 <TouchableOpacity
                   onPress={() => setEndDate(null)}
-                  style={{ marginTop: 4 }}
+                  style={styles.removeEndBtn}
+                  hitSlop={6}
                 >
                   <Text style={styles.link}>Убрать окончание</Text>
                 </TouchableOpacity>
@@ -461,6 +506,7 @@ export default function RecurringScreen() {
                 <DateTimePicker
                   value={new Date(startDate)}
                   mode="date"
+                  minimumDate={new Date()}
                   onChange={(_, d) => {
                     setShowStartPicker(false);
                     if (d) {
@@ -487,17 +533,12 @@ export default function RecurringScreen() {
               )}
             </ScrollView>
 
-            <View style={styles.modalActions}>
-              <TouchableOpacity
-                style={styles.cancelBtn}
-                onPress={() => setFormOpen(false)}
-              >
-                <Text style={styles.cancelText}>Отмена</Text>
-              </TouchableOpacity>
+            <View style={styles.modalFooter}>
               <TouchableOpacity
                 style={[styles.saveBtn, { opacity: canSave ? 1 : 0.4 }]}
                 onPress={save}
                 disabled={!canSave || saving}
+                activeOpacity={0.85}
               >
                 <Text style={styles.saveText}>Создать</Text>
               </TouchableOpacity>
@@ -557,38 +598,88 @@ const makeStyles = (colors: ThemeColors) =>
       backgroundColor: colors.surface,
       borderTopLeftRadius: radius.l,
       borderTopRightRadius: radius.l,
-      padding: 16,
-      maxHeight: "90%",
+      paddingBottom: 20,
+      maxHeight: "92%",
+    },
+    handle: {
+      width: 36,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: colors.border,
+      alignSelf: "center",
+      marginTop: 8,
+    },
+    modalHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: 16,
+      paddingVertical: 12,
     },
     modalTitle: {
       ...typeStyles.h2,
       color: colors.textPrimary,
-      marginBottom: 12,
-      textAlign: "center",
+    },
+    modalBody: {
+      paddingHorizontal: 16,
+      paddingBottom: 16,
+    },
+    modalFooter: {
+      paddingHorizontal: 16,
+      paddingTop: 8,
     },
     segment: {
       flexDirection: "row",
       backgroundColor: colors.background,
       borderRadius: radius.pill,
       padding: 4,
-      marginBottom: 12,
+      marginBottom: 8,
+      gap: 4,
     },
     segmentBtn: {
       flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
       paddingVertical: 10,
       borderRadius: radius.pill,
-      alignItems: "center",
     },
     segmentText: {
-      ...typeStyles.body,
+      ...typeStyles.caption,
       color: colors.textSecondary,
       fontWeight: "600",
+    },
+    amountRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+      paddingVertical: 16,
+    },
+    amountInput: {
+      ...typeStyles.balance,
+      fontSize: 40,
+      lineHeight: 48,
+      textAlign: "center",
+      minWidth: 80,
+      padding: 0,
+      includeFontPadding: false,
+    },
+    currency: {
+      ...typeStyles.balance,
+      fontSize: 26,
+      lineHeight: 48,
+      includeFontPadding: false,
     },
     label: {
       ...typeStyles.caption,
       color: colors.textSecondary,
       marginTop: 12,
       marginBottom: 6,
+      textTransform: "uppercase",
+      letterSpacing: 0.5,
+      fontWeight: "600",
     },
     input: {
       ...typeStyles.body,
@@ -598,7 +689,42 @@ const makeStyles = (colors: ThemeColors) =>
       paddingHorizontal: 14,
       paddingVertical: 12,
     },
-    inputText: { ...typeStyles.body, color: colors.textPrimary },
+    dateField: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      backgroundColor: colors.background,
+      borderRadius: radius.m,
+      padding: 14,
+    },
+    dateText: { ...typeStyles.body, color: colors.textPrimary },
+    hint: {
+      ...typeStyles.caption,
+      color: colors.textMuted,
+      marginTop: 6,
+      lineHeight: 16,
+    },
+    freqRow: {
+      flexDirection: "row",
+      backgroundColor: colors.background,
+      borderRadius: radius.pill,
+      padding: 4,
+      gap: 4,
+    },
+    freqBtn: {
+      flex: 1,
+      paddingVertical: 10,
+      borderRadius: radius.pill,
+      alignItems: "center",
+    },
+    freqBtnActive: { backgroundColor: colors.iceDeep },
+    freqText: {
+      ...typeStyles.caption,
+      color: colors.textSecondary,
+      fontWeight: "600",
+    },
+    freqTextActive: { color: colors.onAccent, fontWeight: "700" },
+    inlineRow: { flexDirection: "row" },
     chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
     chip: {
       paddingHorizontal: 12,
@@ -612,22 +738,16 @@ const makeStyles = (colors: ThemeColors) =>
     chipText: { ...typeStyles.caption, color: colors.textPrimary },
     chipTextActive: { color: colors.onAccent, fontWeight: "700" },
     link: { ...typeStyles.caption, color: colors.gold, fontWeight: "600" },
-    modalActions: { flexDirection: "row", gap: 10, marginTop: 16 },
-    cancelBtn: {
-      flex: 1,
-      paddingVertical: 14,
-      alignItems: "center",
-      borderRadius: radius.m,
-      borderWidth: 1,
-      borderColor: colors.textMuted,
-    },
-    cancelText: { ...typeStyles.body, color: colors.textMuted },
+    removeEndBtn: { marginTop: 6 },
     saveBtn: {
-      flex: 1,
-      paddingVertical: 14,
+      paddingVertical: 16,
       alignItems: "center",
-      borderRadius: radius.m,
+      borderRadius: radius.pill,
       backgroundColor: colors.goldBright,
     },
-    saveText: { ...typeStyles.body, color: colors.onAccent, fontWeight: "700" },
+    saveText: {
+      ...typeStyles.body,
+      color: colors.onAccent,
+      fontWeight: "700",
+    },
   });
