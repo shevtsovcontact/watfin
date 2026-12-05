@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 
 import { useTheme, type ThemeColors } from "../../theme/theme";
@@ -14,6 +14,11 @@ export default function AddScreen() {
   const { colors, currency } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const toast = useToast();
+  const params = useLocalSearchParams<{ type?: string }>();
+  const initialType: "expense" | "income" =
+    params.type === "income" || params.type === "expense"
+      ? params.type
+      : "expense";
 
   const [formKey, setFormKey] = useState(0);
   const [focusTrigger, setFocusTrigger] = useState(0);
@@ -21,7 +26,7 @@ export default function AddScreen() {
   useFocusEffect(
     useCallback(() => {
       setFocusTrigger((k) => k + 1);
-    }, []),
+    }, [])
   );
 
   return (
@@ -39,7 +44,8 @@ export default function AddScreen() {
         </TouchableOpacity>
       </View>
       <TransactionForm
-        key={formKey}
+        key={`${formKey}-${initialType}`}
+        initialValues={{ type: initialType }}
         focusTrigger={focusTrigger}
         submitLabel="Сохранить"
         onSave={async (values) => {
@@ -50,12 +56,12 @@ export default function AddScreen() {
             try {
               const progress = await getBudgetProgress(
                 values.categoryId,
-                month,
+                month
               );
               if (progress && progress.spent > progress.limitAmount) {
                 toast.show(
                   `Лимит ${progress.limitAmount} ${currency} превышен — потрачено ${progress.spent} ${currency}`,
-                  "error",
+                  "error"
                 );
               }
             } catch (e) {
