@@ -16,6 +16,7 @@ import * as Sharing from "expo-sharing";
 import * as DocumentPicker from "expo-document-picker";
 import { CURRENCIES } from "../../utils/currencies";
 import { getRates, refreshRates, type RatesInfo } from "../../db/rates";
+import { getSetting, setSetting } from "../../db/settings";
 
 import {
   radius,
@@ -70,6 +71,7 @@ export default function SettingsScreen() {
   const [isSharing, setIsSharing] = useState(false);
   const [rates, setRates] = useState<RatesInfo>(null);
   const [refreshingRates, setRefreshingRates] = useState(false);
+  const [lastBackup, setLastBackup] = useState<string | null>(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -78,6 +80,9 @@ export default function SettingsScreen() {
         .catch((e) => console.error("Ошибка статистики:", e));
       getRates()
         .then(setRates)
+        .catch(() => {});
+      getSetting("last_backup_at")
+        .then(setLastBackup)
         .catch(() => {});
     }, [])
   );
@@ -102,6 +107,20 @@ export default function SettingsScreen() {
       setRefreshingRates(false);
     }
   };
+
+  const lastBackupLabel = useMemo(() => {
+    if (!lastBackup) return "никогда";
+    const ts = Date.parse(lastBackup);
+    if (Number.isNaN(ts)) return "никогда";
+    const days = Math.floor((Date.now() - ts) / 86_400_000);
+    if (days <= 0) return "сегодня";
+    const d10 = days % 10;
+    const d100 = days % 100;
+    if (d10 === 1 && d100 !== 11) return `${days} день назад`;
+    if (d10 >= 2 && d10 <= 4 && (d100 < 12 || d100 > 14))
+      return `${days} дня назад`;
+    return `${days} дней назад`;
+  }, [lastBackup]);
 
   const handleExport = async () => {
     // 1. Защита от повторного вызова, если предыдущий шаринг ещё "висит"
@@ -134,7 +153,10 @@ export default function SettingsScreen() {
             timeoutPromise,
           ]);
           // Сюда попадаем, если шаринг завершился (успех или отмена) в течение 30 сек.
-          // API не различает успех и отмену, поэтому показываем нейтральное сообщение.
+          // API не различает успех и отмену, но файл дошёл до системного диалога —
+          // считаем бэкап сделанным и обновляем дату.
+          await setSetting("last_backup_at", new Date().toISOString());
+          setLastBackup(new Date().toISOString());
           toast.show("Диалог экспорта закрыт", "info");
         } catch (shareError) {
           // Сюда попадаем, если сработал таймаут или произошла другая ошибка шаринга
@@ -147,6 +169,8 @@ export default function SettingsScreen() {
           setIsSharing(false); // В любом случае снимаем блокировку
         }
       } else {
+        await setSetting("last_backup_at", new Date().toISOString());
+        setLastBackup(new Date().toISOString());
         toast.show(`Файл сохранён: ${path}`, "info");
       }
     } catch (e) {
@@ -374,6 +398,15 @@ export default function SettingsScreen() {
 
       <Text style={styles.sectionLabel}>Данные</Text>
       <View style={styles.card}>
+        <View style={[styles.row, styles.rowBorder]}>
+          <Ionicons
+            name="shield-checkmark-outline"
+            size={20}
+            color={colors.income}
+          />
+          <Text style={styles.rowLabel}>Последний бэкап</Text>
+          <Text style={styles.rowValue}>{lastBackupLabel}</Text>
+        </View>
         {dataRows.map((item, i) => (
           <TouchableOpacity
             key={item.label}

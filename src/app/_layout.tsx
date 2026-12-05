@@ -33,6 +33,7 @@ import { ToastProvider } from "../components/Toast";
 import { processRecurringRules } from "../db/recurring";
 import Onboarding from "../components/Onboarding";
 import BiometricGate from "../components/BiometricGate";
+import BackupReminder from "../components/BackupReminder";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -155,6 +156,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeContext.Provider value={themeValue}>
         <ToastProvider>
+          <BackupReminder ready={settingsLoaded} />
           <StatusBar style={resolvedMode === "dark" ? "light" : "dark"} />
           <BiometricGate>
             <Stack
