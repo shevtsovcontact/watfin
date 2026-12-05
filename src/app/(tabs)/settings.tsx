@@ -32,6 +32,8 @@ import {
 } from "../../db/backup";
 import { getAppStats, type AppStats } from "../../db/stats";
 import { resetAllData } from "../../db/reset";
+import { getAllTransactionsForExport } from "../../db/transactions";
+import { toCsv } from "../../utils/csvExport";
 import ConfirmDialog from "../../components/ConfirmDialog";
 import { useToast, humanError } from "../../components/Toast";
 
@@ -174,6 +176,32 @@ export default function SettingsScreen() {
     }
   };
 
+  const handleExportCsv = async () => {
+    try {
+      const rows = await getAllTransactionsForExport();
+      if (rows.length === 0) {
+        toast.show("Нет операций для экспорта", "info");
+        return;
+      }
+      const stamp = new Date().toISOString().slice(0, 10);
+      const path = `${FileSystem.cacheDirectory}watfin-${stamp}.csv`;
+      await FileSystem.writeAsStringAsync(path, "\uFEFF" + toCsv(rows), {
+        encoding: FileSystem.EncodingType.UTF8,
+      });
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(path, {
+          mimeType: "text/csv",
+          dialogTitle: "Сохранить CSV watfin",
+        });
+      } else {
+        toast.show(`Файл сохранён: ${path}`, "info");
+      }
+    } catch (e) {
+      console.error("Ошибка экспорта CSV:", e);
+      toast.show(humanError(e, "Ошибка экспорта CSV"), "error");
+    }
+  };
+
   const handleImportPick = async () => {
     try {
       const result = await DocumentPicker.getDocumentAsync({
@@ -258,8 +286,13 @@ export default function SettingsScreen() {
   const dataRows = [
     {
       icon: "download-outline" as const,
-      label: "Экспорт",
+      label: "Экспорт JSON",
       onPress: handleExport,
+    },
+    {
+      icon: "document-text-outline" as const,
+      label: "Экспорт CSV",
+      onPress: handleExportCsv,
     },
     {
       icon: "push-outline" as const,

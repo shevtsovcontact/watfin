@@ -489,3 +489,24 @@ export async function searchTransactions(
     [like, like, like, limit]
   );
 }
+
+/** Все операции для экспорта (вся история, включая имена категорий и счетов). */
+export async function getAllTransactionsForExport(): Promise<
+  TransactionWithCategory[]
+> {
+  const db = await getDb();
+  return db.getAllAsync<TransactionWithCategory>(
+    `SELECT t.id, t.amount, t.type, t.category_id AS categoryId,
+            t.account_id AS accountId, t.note, t.date,
+            t.receipt_uri AS receiptUri,
+            COALESCE(t.currency, a.currency) AS currency,
+            a.name AS accountName,
+            c.name  AS categoryName,
+            c.emoji AS categoryEmoji,
+            c.color AS categoryColor
+     FROM transactions t
+     LEFT JOIN accounts a ON a.id = t.account_id
+     LEFT JOIN categories c ON c.id = t.category_id
+     ORDER BY t.date DESC, t.id DESC`
+  );
+}
