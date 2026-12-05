@@ -18,7 +18,7 @@ import { getCategories, type Category } from "../db/categories";
 import { getAccounts, type Account } from "../db/accounts";
 import { getRecentTransactions, type TxType } from "../db/transactions";
 import { extractTags, hasTag } from "../utils/tags";
-import { parseLocalDate, toLocalYmd } from "../utils/dates";
+import { parseLocalDate, toLocalYmd, todayYmd } from "../utils/dates";
 import { symbolFor } from "../utils/currencies";
 import CategoryPicker from "./CategoryPicker";
 
@@ -159,6 +159,17 @@ export default function TransactionForm({
       setSaving(false);
     }
   };
+
+  const yesterdayYmd = () => {
+    const d = new Date();
+    d.setDate(d.getDate() - 1);
+    return toLocalYmd(d);
+  };
+
+  const todayStr = toLocalYmd(date);
+  const isToday = todayStr === todayYmd();
+  const isYesterday = todayStr === yesterdayYmd();
+  const isOther = !isToday && !isYesterday;
 
   const fmtDate = useMemo(
     () =>
@@ -313,17 +324,61 @@ export default function TransactionForm({
 
         <Text style={styles.sectionTitle}>Дата</Text>
         <View style={styles.dateReceiptRow}>
-          <Pressable
-            style={styles.dateField}
-            onPress={() => setShowPicker(true)}
-          >
-            <Ionicons
-              name="calendar-outline"
-              size={18}
-              color={colors.textSecondary}
-            />
-            <Text style={styles.dateText}>{fmtDate}</Text>
-          </Pressable>
+          <View style={styles.dateChipsRow}>
+            <Pressable
+              style={[styles.dateChip, isToday && styles.dateChipActive]}
+              onPress={() => setDate(new Date())}
+            >
+              <Text
+                style={[
+                  styles.dateChipText,
+                  isToday && styles.dateChipTextActive,
+                ]}
+              >
+                Сегодня
+              </Text>
+            </Pressable>
+            <Pressable
+              style={[styles.dateChip, isYesterday && styles.dateChipActive]}
+              onPress={() => {
+                const d = new Date();
+                d.setDate(d.getDate() - 1);
+                setDate(d);
+              }}
+            >
+              <Text
+                style={[
+                  styles.dateChipText,
+                  isYesterday && styles.dateChipTextActive,
+                ]}
+              >
+                Вчера
+              </Text>
+            </Pressable>
+            <Pressable
+              style={[
+                styles.dateChip,
+                styles.dateChipOther,
+                isOther && styles.dateChipActive,
+              ]}
+              onPress={() => setShowPicker(true)}
+            >
+              <Ionicons
+                name="calendar-outline"
+                size={14}
+                color={isOther ? colors.onAccent : colors.textSecondary}
+              />
+              <Text
+                style={[
+                  styles.dateChipText,
+                  isOther && styles.dateChipTextActive,
+                ]}
+                numberOfLines={1}
+              >
+                {isOther ? fmtDate : "Другая"}
+              </Text>
+            </Pressable>
+          </View>
           <Pressable
             style={styles.receiptSquare}
             onPress={receiptUri ? () => setReceiptUri(null) : pickReceipt}
@@ -556,16 +611,39 @@ const makeStyles = (colors: ThemeColors) =>
     },
     hint: { ...typeStyles.caption, color: colors.textMuted, marginTop: 8 },
 
-    dateField: {
+    dateChipsRow: {
+      flex: 1,
+      flexDirection: "row",
+      gap: 6,
+    },
+    dateChip: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 10,
-      backgroundColor: colors.surface,
+      justifyContent: "center",
+      gap: 6,
+      paddingHorizontal: 12,
+      height: 46,
       borderRadius: radius.m,
-      padding: 14,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    dateChipOther: {
       flex: 1,
     },
-    dateText: { ...typeStyles.body, color: colors.textPrimary },
+    dateChipActive: {
+      backgroundColor: colors.iceDeep,
+      borderColor: colors.ice,
+    },
+    dateChipText: {
+      ...typeStyles.caption,
+      color: colors.textSecondary,
+      fontWeight: "600",
+    },
+    dateChipTextActive: {
+      color: colors.onAccent,
+      fontWeight: "700",
+    },
 
     noteInput: {
       ...typeStyles.body,
