@@ -110,13 +110,13 @@ export default function HomeScreen() {
       }
       const now = new Date();
       const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-      const upcomingRules = await getUpcomingRules(7);
 
       // Страницы отдельных счетов — суммы в валюте самого счёта
       const built: Page[] = await Promise.all(
         accs.map(async (a) => {
           const base = await getMonthlyTotals(month, a.id);
           const balance = await getAccountBalance(a.id);
+          const upcoming = await getUpcomingRules(7, a.id);
           return {
             key: `acc-${a.id}`,
             accountId: a.id,
@@ -125,19 +125,18 @@ export default function HomeScreen() {
             totals: { ...base, balance },
             recent: await getRecentTransactions(RECENT_LIMIT, a.id),
             incomplete: 0,
-            upcoming: upcomingRules.filter(
-              (r) => r.accountId === a.id || r.accountId == null
-            ),
+            upcoming,
           };
         })
       );
 
       // Сводная страница — всё в валюте отображения
       if (accs.length > 1) {
-        const [summary, totals, recent] = await Promise.all([
+        const [summary, totals, recent, upcomingAll] = await Promise.all([
           getBalanceSummary(currencyCode),
           getMonthTotalsConverted(month, currencyCode),
           getRecentTransactions(RECENT_LIMIT, null),
+          getUpcomingRules(7),
         ]);
         built.unshift({
           key: "all",
@@ -151,7 +150,7 @@ export default function HomeScreen() {
           },
           recent,
           incomplete: summary.incomplete,
-          upcoming: upcomingRules,
+          upcoming: upcomingAll,
         });
       }
 
@@ -441,7 +440,10 @@ export default function HomeScreen() {
       </ScrollView>
 
       <View style={styles.templatesBottom}>
-        <QuickTemplates onAdded={load} />
+        <QuickTemplates
+          onAdded={load}
+          accountId={pages[safeIndex]?.accountId ?? null}
+        />
       </View>
     </View>
   );

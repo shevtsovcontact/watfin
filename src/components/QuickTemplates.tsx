@@ -22,11 +22,13 @@ import {
   type Template,
 } from "../db/templates";
 import { addTransaction } from "../db/transactions";
+import { getAccounts, getDefaultAccount, type Account } from "../db/accounts";
+import { symbolFor } from "../utils/currencies";
 import CategoryPicker from "./CategoryPicker";
 import ConfirmDialog from "./ConfirmDialog";
 import { useToast, humanError } from "./Toast";
 
-type Props = { onAdded?: () => void };
+type Props = { onAdded?: () => void; accountId?: number | null };
 
 const fmt = (n: number) =>
   n.toLocaleString("ru-RU", { maximumFractionDigits: 2 });
@@ -36,7 +38,7 @@ const todayYmd = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-export default function QuickTemplates({ onAdded }: Props) {
+export default function QuickTemplates({ onAdded, accountId }: Props) {
   const { colors, currency } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const toast = useToast();
@@ -50,18 +52,22 @@ export default function QuickTemplates({ onAdded }: Props) {
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [categoryId, setCategoryId] = useState<number | null>(null);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [formAccountId, setFormAccountId] = useState<number | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [saving, setSaving] = useState(false);
 
   const [toDelete, setToDelete] = useState<Template | null>(null);
 
   const load = useCallback(async () => {
-    const [tpls, expCats, incCats] = await Promise.all([
+    const [tpls, expCats, incCats, accs] = await Promise.all([
       getTemplates(),
       getCategories("expense"),
       getCategories("income"),
+      getAccounts(),
     ]);
     setTemplates(tpls);
+    setAccounts(accs);
     const m = new Map<number, Category>();
     for (const c of [...expCats, ...incCats]) m.set(c.id, c);
     setCatMap(m);
@@ -73,16 +79,31 @@ export default function QuickTemplates({ onAdded }: Props) {
     }, [load])
   );
 
+  const visibleTemplates = useMemo(
+    () =>
+      accountId == null
+        ? templates
+        : templates.filter(
+            (t) => t.accountId === accountId || t.accountId == null
+          ),
+    [templates, accountId]
+  );
+
   const loadCategories = useCallback(async (t: "income" | "expense") => {
     setCategories(await getCategories(t));
     setCategoryId(null);
   }, []);
 
-  const openForm = () => {
+  const openForm = async () => {
     setTxType("expense");
     setAmount("");
     setNote("");
     loadCategories("expense");
+    let id = accountId;
+    if (id == null) {
+      id = (await getDefaultAccount()).id;
+    }
+    setFormAccountId(id);
     setFormOpen(true);
   };
 
@@ -130,7 +151,7 @@ export default function QuickTemplates({ onAdded }: Props) {
         amount: parsedAmount,
         type: txType,
         categoryId,
-        accountId: null,
+        accountId: formAccountId,
         note: note.trim() || null,
       });
       setFormOpen(false);
@@ -174,7 +195,7 @@ export default function QuickTemplates({ onAdded }: Props) {
           </TouchableOpacity>
         </View>
 
-        {templates.length === 0 ? (
+        {visibleTemplates.length === 0 ? (
           <TouchableOpacity
             style={styles.emptyPill}
             onPress={openForm}
@@ -195,7 +216,7 @@ export default function QuickTemplates({ onAdded }: Props) {
             style={{ flexGrow: 0 }}
             contentContainerStyle={styles.scroll}
           >
-            {templates.map((t) => {
+            {visibleTemplates.map((t) => {
               const cat =
                 t.categoryId !== null ? catMap.get(t.categoryId) : null;
               const isIncome = t.type === "income";
@@ -337,9 +358,43 @@ export default function QuickTemplates({ onAdded }: Props) {
                   },
                 ]}
               >
-                {currency}
+                {symbolFor(
+                  accounts.find((a) => a.id === formAccountId)?.currency ??
+                    currency
+                )}
               </Text>
             </View>
+
+            {accounts.length > 1 && (
+              <>
+                <Text style={styles.label}>Счёт</Text>
+                <View style={styles.accountRow}>
+                  {accounts.map((a) => {
+                    const active = formAccountId === a.id;
+                    return (
+                      <TouchableOpacity
+                        key={a.id}
+                        style={[
+                          styles.accountChip,
+                          active && styles.accountChipActive,
+                        ]}
+                        onPress={() => setFormAccountId(a.id)}
+                        activeOpacity={0.7}
+                      >
+                        <Text
+                          style={[
+                            styles.accountChipText,
+                            active && styles.accountChipTextActive,
+                          ]}
+                        >
+                          {a.name}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </>
+            )}
 
             <Text style={styles.label}>Категория</Text>
             <CategoryPicker
@@ -556,4 +611,23 @@ const makeStyles = (colors: ThemeColors) =>
       color: colors.onAccent,
       fontWeight: "700",
     },
+    accountRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+    accountChip: {
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: radius.pill,
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    accountChipActive: {
+      backgroundColor: colors.iceDeep,
+      borderColor: colors.ice,
+    },
+    accountChipText: {
+      ...typeStyles.caption,
+      color: colors.textPrimary,
+      fontWeight: "600",
+    },
+    accountChipTextActive: { color: colors.onAccent, fontWeight: "700" },
   });

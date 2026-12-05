@@ -207,13 +207,20 @@ export interface UpcomingRule {
  * (включая сегодня: если запуск processRecurringRules ещё не пройдёт,
  * пользователю полезно знать, что списание случится сегодня).
  */
-export async function getUpcomingRules(days = 7): Promise<UpcomingRule[]> {
+export async function getUpcomingRules(
+  days = 7,
+  accountId?: number | null
+): Promise<UpcomingRule[]> {
   const db = await getDb();
   const today = todayYmd();
   const limit = advanceDate(today, "daily", days, parseYmd(today).getDate());
+  const accFilter = accountId != null ? "AND r.account_id = ?" : "";
+  const params: (string | number)[] =
+    accountId != null ? [today, limit, accountId] : [today, limit];
   return db.getAllAsync<UpcomingRule>(
     `SELECT r.id, r.amount, r.type,
             r.note, r.category_id AS categoryId,
+            r.account_id AS accountId,
             r.next_date AS nextDate,
             c.emoji AS categoryEmoji,
             a.name AS accountName,
@@ -222,7 +229,8 @@ export async function getUpcomingRules(days = 7): Promise<UpcomingRule[]> {
      LEFT JOIN accounts a ON a.id = r.account_id
      LEFT JOIN categories c ON c.id = r.category_id
      WHERE r.is_active = 1 AND r.next_date >= ? AND r.next_date <= ?
+     ${accFilter}
      ORDER BY r.next_date ASC`,
-    [today, limit]
+    params
   );
 }
