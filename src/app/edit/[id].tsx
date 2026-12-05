@@ -1,20 +1,31 @@
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 
 import { useTheme, type ThemeColors } from "../../theme/theme";
 import { type as typeStyles } from "../../theme/fonts";
 import {
+  addTransaction,
   getTransactionById,
   updateTransaction,
   type TransactionWithCategory,
 } from "../../db/transactions";
+import { todayYmd } from "../../utils/dates";
+import { useToast, humanError } from "../../components/Toast";
 import TransactionForm from "../../components/TransactionForm";
 import { emitRefreshStats } from "../../utils/refreshBus";
 
 export default function EditScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const toast = useToast();
   const { id } = useLocalSearchParams<{ id: string }>();
   const txId = Number(id);
 
@@ -54,10 +65,42 @@ export default function EditScreen() {
       </View>
     );
   }
+  const duplicate = async () => {
+    try {
+      await addTransaction({
+        amount: tx.amount,
+        type: tx.type,
+        categoryId: tx.categoryId,
+        accountId: tx.accountId ?? undefined,
+        note: tx.note,
+        date: todayYmd(),
+        receiptUri: null,
+      });
+      emitRefreshStats();
+      toast.show("Создана копия на сегодня", "success");
+      router.back();
+    } catch (e) {
+      console.error(e);
+      toast.show(humanError(e, "Не удалось дублировать"), "error");
+    }
+  };
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Редактировать</Text>
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => router.back()} hitSlop={8}>
+          <Ionicons name="chevron-back" size={26} color={colors.textPrimary} />
+        </TouchableOpacity>
+        <Text style={styles.title}>Редактировать</Text>
+        <TouchableOpacity
+          onPress={duplicate}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Дублировать на сегодня"
+        >
+          <Ionicons name="copy-outline" size={22} color={colors.gold} />
+        </TouchableOpacity>
+      </View>
       <TransactionForm
         submitLabel="Сохранить"
         initialValues={{
@@ -82,11 +125,16 @@ export default function EditScreen() {
 const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
+    header: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: 16,
+      marginBottom: 16,
+    },
     title: {
       ...typeStyles.h1,
       color: colors.textPrimary,
-      marginBottom: 16,
-      paddingHorizontal: 16,
     },
     centered: {
       flex: 1,
