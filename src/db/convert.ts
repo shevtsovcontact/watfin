@@ -1,5 +1,6 @@
 import { getRates } from "./rates";
 import { convert } from "../utils/currencies";
+import { getDb } from "./connection";
 
 export type RatesOrNull = Record<string, number> | null;
 
@@ -26,4 +27,14 @@ export function convertValue(
   } catch {
     return amount;
   }
+}
+
+/** Есть ли счета в валюте, отличной от `target`. Если нет — конвертация не нужна. */
+export async function needsConversion(target: string): Promise<boolean> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ n: number }>(
+    "SELECT COUNT(*) AS n FROM accounts WHERE currency != ?",
+    [target]
+  );
+  return (row?.n ?? 0) > 0;
 }

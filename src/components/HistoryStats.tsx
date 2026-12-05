@@ -33,6 +33,7 @@ import {
   type BudgetWithCategory,
 } from "../db/budgets";
 import { useToast, humanError } from "./Toast";
+import { getRatesOrNull, needsConversion } from "../db/convert";
 import MonthlyChart from "./MonthlyChart";
 import CategoryDonut from "./CategoryDonut";
 import { isValidCode, codeForSymbol } from "../utils/currencies";
@@ -92,6 +93,7 @@ export default function HistoryStats({
   const [budgets, setBudgets] = useState<BudgetWithCategory[]>([]);
   const [range, setRange] = useState<MonthlyTotal[]>([]);
   const [avgs, setAvgs] = useState<CategoryAvg[]>([]);
+  const [ratesMissing, setRatesMissing] = useState(false);
 
   const [editor, setEditor] = useState<BudgetEditorState>(null);
   const [limitInput, setLimitInput] = useState("");
@@ -106,7 +108,9 @@ export default function HistoryStats({
       getBudgetsForMonth(month, target),
       getMonthlyTotalsRange(12, undefined, accountId, target),
       getCategoryAverages(month, accountId, target),
-    ]).then(([s, t, p, b, r, av]) => {
+      getRatesOrNull(),
+      needsConversion(target),
+    ]).then(([s, t, p, b, r, av, rates, mixed]) => {
       if (!alive) return;
       setStats(s);
       setTotals(t);
@@ -114,6 +118,7 @@ export default function HistoryStats({
       setBudgets(b);
       setRange(r);
       setAvgs(av);
+      setRatesMissing(rates === null && mixed);
     });
     return () => {
       alive = false;
@@ -187,6 +192,19 @@ export default function HistoryStats({
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
+      {ratesMissing && (
+        <View style={styles.ratesBanner}>
+          <Ionicons
+            name="cloud-offline-outline"
+            size={20}
+            color={colors.gold}
+          />
+          <Text style={styles.ratesBannerText}>
+            Курсы не загружены — суммы в разных валютах не конвертируются.
+            Обнови в Настройки → Данные.
+          </Text>
+        </View>
+      )}
       {/* Баланс месяца */}
       <View style={styles.balanceCard}>
         <Text style={styles.balanceMonth}>{monthLabel(month)}</Text>
@@ -869,5 +887,21 @@ const makeStyles = (colors: ThemeColors) =>
       ...typeStyles.body,
       color: colors.onAccent,
       fontWeight: "700",
+    },
+    ratesBanner: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: 10,
+      padding: 12,
+      borderRadius: radius.m,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.gold,
+    },
+    ratesBannerText: {
+      ...typeStyles.caption,
+      color: colors.textSecondary,
+      flex: 1,
+      lineHeight: 18,
     },
   });
