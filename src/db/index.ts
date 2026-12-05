@@ -6,7 +6,7 @@ import { registerInitializer } from "./connection";
 // index.ts поднимет и его, так что ленивое поведение сохраняется.
 registerInitializer(initDb);
 
-export const DB_VERSION = 12;
+export const DB_VERSION = 13;
 
 // Гарантированное добавление колонок — безусловно при каждом запуске,
 // идемпотентно (есть колонка → ALTER бросит ошибку, молча пропускаем).
@@ -97,6 +97,7 @@ async function initDb() {
       next_date TEXT NOT NULL,
       end_date TEXT,
       is_active INTEGER NOT NULL DEFAULT 1,
+      anchor_day INTEGER,
       created_at TEXT DEFAULT (datetime('now'))
     );
     CREATE TABLE IF NOT EXISTS templates (
@@ -401,6 +402,16 @@ async function migrate(db: SQLite.SQLiteDatabase, fromVersion: number) {
        ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
       [code]
     );
+  }
+  if (fromVersion < 13) {
+    const cols = await db.getAllAsync<{ name: string }>(
+      "PRAGMA table_info(recurring_rules)"
+    );
+    if (!cols.some((c) => c.name === "anchor_day")) {
+      await db.execAsync(
+        "ALTER TABLE recurring_rules ADD COLUMN anchor_day INTEGER"
+      );
+    }
   }
 
   await db.execAsync(`PRAGMA user_version = ${DB_VERSION}`);

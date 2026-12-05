@@ -73,6 +73,7 @@ export default function RecurringScreen() {
   const [frequency, setFrequency] = useState<RecurringFrequency>("monthly");
   const [interval, setIntervalStr] = useState("1");
   const [startDate, setStartDate] = useState(todayYmd());
+  const [anchorDay, setAnchorDay] = useState("");
   const [endDate, setEndDate] = useState<string | null>(null);
   const [showStartPicker, setShowStartPicker] = useState(false);
   const [showEndPicker, setShowEndPicker] = useState(false);
@@ -88,7 +89,7 @@ export default function RecurringScreen() {
   useFocusEffect(
     useCallback(() => {
       load();
-    }, [load]),
+    }, [load])
   );
 
   const loadCategories = useCallback(async (t: "income" | "expense") => {
@@ -103,6 +104,7 @@ export default function RecurringScreen() {
     setFrequency("monthly");
     setIntervalStr("1");
     setStartDate(todayYmd());
+    setAnchorDay("");
     setEndDate(null);
     loadCategories("expense");
     getDefaultAccount().then((def) => setAccountId(def.id));
@@ -116,11 +118,11 @@ export default function RecurringScreen() {
 
   const parsedAmount = useMemo(
     () => Number(amount.replace(",", ".")),
-    [amount],
+    [amount]
   );
   const intervalNum = useMemo(
     () => Number(interval.replace(/[^\d]/g, "")),
-    [interval],
+    [interval]
   );
   const canSave =
     !Number.isNaN(parsedAmount) &&
@@ -142,6 +144,12 @@ export default function RecurringScreen() {
         interval: intervalNum,
         startDate,
         endDate,
+        anchorDay:
+          (frequency === "monthly" || frequency === "yearly") &&
+          Number(anchorDay) >= 1 &&
+          Number(anchorDay) <= 31
+            ? Number(anchorDay)
+            : null,
       });
       setFormOpen(false);
       await load();
@@ -383,7 +391,7 @@ export default function RecurringScreen() {
                         {FREQ_LABELS[f]}
                       </Text>
                     </TouchableOpacity>
-                  ),
+                  )
                 )}
               </View>
 
@@ -404,6 +412,23 @@ export default function RecurringScreen() {
               >
                 <Text style={styles.inputText}>{fmtDate(startDate)}</Text>
               </TouchableOpacity>
+
+              {(frequency === "monthly" || frequency === "yearly") && (
+                <>
+                  <Text style={styles.label}>День месяца (1–31)</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={anchorDay}
+                    onChangeText={(t) =>
+                      setAnchorDay(t.replace(/[^\d]/g, "").slice(0, 2))
+                    }
+                    placeholder="Из даты начала"
+                    placeholderTextColor={colors.textMuted}
+                    keyboardType="number-pad"
+                    maxLength={2}
+                  />
+                </>
+              )}
 
               <Text style={styles.label}>Окончание</Text>
               <TouchableOpacity
@@ -440,7 +465,7 @@ export default function RecurringScreen() {
                     setShowStartPicker(false);
                     if (d) {
                       setStartDate(
-                        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`,
+                        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
                       );
                     }
                   }}
@@ -454,7 +479,7 @@ export default function RecurringScreen() {
                     setShowEndPicker(false);
                     if (d) {
                       setEndDate(
-                        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`,
+                        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
                       );
                     }
                   }}

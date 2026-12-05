@@ -24,6 +24,8 @@ export interface RecurringRule {
   nextDate: string; // YYYY-MM-DD
   endDate: string | null;
   isActive: number; // 0 | 1
+  /** День месяца для monthly/yearly. null → из startDate. */
+  anchorDay: number | null;
 }
 
 type RuleRow = Omit<RecurringRule, "isActive"> & { isActive: number };
@@ -34,7 +36,8 @@ export async function getRecurringRules(): Promise<RecurringRule[]> {
     `SELECT id, amount, type, category_id AS categoryId,
             account_id AS accountId, note,
             frequency, interval, start_date AS startDate, next_date AS nextDate,
-            end_date AS endDate, is_active AS isActive
+            end_date AS endDate, is_active AS isActive,
+            anchor_day AS anchorDay
      FROM recurring_rules
      ORDER BY is_active DESC, next_date ASC`
   );
@@ -50,12 +53,13 @@ export async function createRecurringRule(input: {
   interval: number;
   startDate: string;
   endDate: string | null;
+  anchorDay: number | null;
 }): Promise<number> {
   const db = await getDb();
   const result = await db.runAsync(
     `INSERT INTO recurring_rules
-       (amount, type, category_id, account_id, note, frequency, interval, start_date, next_date, end_date, is_active)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+    (amount, type, category_id, account_id, note, frequency, interval, start_date, next_date, end_date, anchor_day, is_active)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
     [
       input.amount,
       input.type,
@@ -67,6 +71,7 @@ export async function createRecurringRule(input: {
       input.startDate,
       input.startDate,
       input.endDate,
+      input.anchorDay,
     ]
   );
   return result.lastInsertRowId;
@@ -84,13 +89,14 @@ export async function updateRecurringRule(
     interval: number;
     endDate: string | null;
     isActive: number;
+    anchorDay: number | null;
   }
 ): Promise<void> {
   const db = await getDb();
   await db.runAsync(
     `UPDATE recurring_rules
      SET amount = ?, type = ?, category_id = ?, account_id = ?, note = ?,
-         frequency = ?, interval = ?, end_date = ?, is_active = ?
+         frequency = ?, interval = ?, end_date = ?, is_active = ?, anchor_day = ?
      WHERE id = ?`,
     [
       patch.amount,
@@ -102,6 +108,7 @@ export async function updateRecurringRule(
       patch.interval,
       patch.endDate,
       patch.isActive,
+      patch.anchorDay,
       id,
     ]
   );
@@ -140,7 +147,8 @@ export async function processRecurringRules(): Promise<number> {
     `SELECT id, amount, type, category_id AS categoryId,
             account_id AS accountId, note,
             frequency, interval, start_date AS startDate, next_date AS nextDate,
-            end_date AS endDate, is_active AS isActive
+            end_date AS endDate, is_active AS isActive,
+            anchor_day AS anchorDay
      FROM recurring_rules
      WHERE is_active = 1 AND next_date <= ?`,
     [today]
@@ -154,7 +162,7 @@ export async function processRecurringRules(): Promise<number> {
     for (const rule of rules) {
       let next = rule.nextDate;
       let safety = 0;
-      const anchorDay = parseYmd(rule.startDate).getDate();
+      const anchorDay = rule.anchorDay ?? parseYmd(rule.startDate).getDate();
 
       while (next <= today && safety < 365) {
         // если есть end_date и next перевалил за него — стоп
