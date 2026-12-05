@@ -6,7 +6,6 @@ import {
   Text,
   TextInput,
   View,
-  TouchableOpacity
 } from "react-native";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { Ionicons } from "@expo/vector-icons";
@@ -20,6 +19,7 @@ import { getAccounts, type Account } from "../db/accounts";
 import { getRecentTransactions, type TxType } from "../db/transactions";
 import { extractTags, hasTag } from "../utils/tags";
 import { parseLocalDate, toLocalYmd } from "../utils/dates";
+import { symbolFor } from "../utils/currencies";
 import CategoryPicker from "./CategoryPicker";
 
 export type TransactionFormValues = {
@@ -49,26 +49,30 @@ export default function TransactionForm({
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const [txType, setTxType] = useState<TxType>(
-    initialValues?.type ?? "expense",
+    initialValues?.type ?? "expense"
   );
   const [amount, setAmount] = useState(
-    initialValues?.amount ? String(initialValues.amount) : "",
+    initialValues?.amount ? String(initialValues.amount) : ""
   );
   const [categories, setCategories] = useState<Category[]>([]);
   const [categoryId, setCategoryId] = useState<number | null>(
-    initialValues?.categoryId ?? null,
+    initialValues?.categoryId ?? null
   );
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [accountId, setAccountId] = useState<number | null>(
-    initialValues?.accountId ?? null,
+    initialValues?.accountId ?? null
   );
+  const selectedAcc = accounts.find((a) => a.id === accountId);
+  const displaySymbol = selectedAcc?.currency
+    ? symbolFor(selectedAcc.currency)
+    : currency;
   const [note, setNote] = useState(initialValues?.note ?? "");
-    const [receiptUri, setReceiptUri] = useState<string | null>(
-    initialValues?.receiptUri ?? null,
+  const [receiptUri, setReceiptUri] = useState<string | null>(
+    initialValues?.receiptUri ?? null
   );
   const [recentTags, setRecentTags] = useState<string[]>([]);
   const [date, setDate] = useState<Date>(() =>
-    initialValues?.date ? parseLocalDate(initialValues.date) : new Date(),
+    initialValues?.date ? parseLocalDate(initialValues.date) : new Date()
   );
   const [showPicker, setShowPicker] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -79,7 +83,7 @@ export default function TransactionForm({
       if (!alive) return;
       setCategories(rows);
       setCategoryId((prev) =>
-        prev !== null && rows.some((r) => r.id === prev) ? prev : null,
+        prev !== null && rows.some((r) => r.id === prev) ? prev : null
       );
     });
     return () => {
@@ -120,7 +124,7 @@ export default function TransactionForm({
         [...counter.values()]
           .sort((a, b) => b.count - a.count)
           .slice(0, 12)
-          .map((e) => e.tag),
+          .map((e) => e.tag)
       );
     });
     return () => {
@@ -130,7 +134,7 @@ export default function TransactionForm({
 
   const parsedAmount = useMemo(
     () => Number(amount.replace(",", ".")),
-    [amount],
+    [amount]
   );
   const isAmountValid = !Number.isNaN(parsedAmount) && parsedAmount > 0;
   const canSave = isAmountValid && categoryId !== null && !saving;
@@ -161,7 +165,7 @@ export default function TransactionForm({
         month: "long",
         year: "numeric",
       }),
-    [date],
+    [date]
   );
 
   const addTag = (tag: string) => {
@@ -170,7 +174,7 @@ export default function TransactionForm({
     setNote(trimmed ? `${trimmed} #${tag}` : `#${tag}`);
   };
 
-    const pickReceipt = async () => {
+  const pickReceipt = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) return;
     const res = await ImagePicker.launchImageLibraryAsync({
@@ -246,13 +250,13 @@ export default function TransactionForm({
           keyboardType="decimal-pad"
           multiline={false}
         />
-         <Text
+        <Text
           style={[
             styles.currency,
             { color: amount.length > 0 ? amountColor : colors.textMuted },
           ]}
         >
-          {currency}
+          {displaySymbol}
         </Text>
       </View>
 
@@ -294,20 +298,43 @@ export default function TransactionForm({
       />
 
       {categories.length === 0 && (
-        <Text style={styles.hint}>
-          Категории пустые — добавь в настройках
-        </Text>
+        <Text style={styles.hint}>Категории пустые — добавь в настройках</Text>
       )}
 
       <Text style={styles.sectionTitle}>Дата</Text>
-      <Pressable style={styles.dateField} onPress={() => setShowPicker(true)}>
-        <Ionicons
-          name="calendar-outline"
-          size={18}
-          color={colors.textSecondary}
-        />
-        <Text style={styles.dateText}>{fmtDate}</Text>
-      </Pressable>
+      <View style={styles.dateReceiptRow}>
+        <Pressable style={styles.dateField} onPress={() => setShowPicker(true)}>
+          <Ionicons
+            name="calendar-outline"
+            size={18}
+            color={colors.textSecondary}
+          />
+          <Text style={styles.dateText}>{fmtDate}</Text>
+        </Pressable>
+        <Pressable
+          style={styles.receiptSquare}
+          onPress={receiptUri ? () => setReceiptUri(null) : pickReceipt}
+        >
+          {receiptUri ? (
+            <>
+              <Image
+                source={{ uri: receiptUri }}
+                style={styles.receiptThumb}
+                contentFit="cover"
+              />
+              <View style={styles.receiptRemoveBadge}>
+                <Ionicons name="close" size={10} color={colors.onAccent} />
+              </View>
+            </>
+          ) : (
+            <Ionicons
+              name="camera-outline"
+              size={20}
+              color={colors.textSecondary}
+            />
+          )}
+        </Pressable>
+      </View>
       {showPicker && (
         <DateTimePicker
           value={date}
@@ -329,25 +356,6 @@ export default function TransactionForm({
         placeholderTextColor={colors.textMuted}
         multiline
       />
-
-            <Text style={styles.sectionTitle}>Чек</Text>
-      {receiptUri ? (
-        <View style={styles.receiptWrap}>
-          <Image source={{ uri: receiptUri }} style={styles.receiptImg} contentFit="cover" />
-          <TouchableOpacity
-            style={styles.receiptRemove}
-            onPress={() => setReceiptUri(null)}
-            hitSlop={8}
-          >
-            <Ionicons name="close" size={18} color={colors.onAccent} />
-          </TouchableOpacity>
-        </View>
-      ) : (
-        <Pressable style={styles.receiptBtn} onPress={pickReceipt}>
-          <Ionicons name="camera-outline" size={18} color={colors.textSecondary} />
-          <Text style={styles.receiptBtnText}>Прикрепить фото</Text>
-        </Pressable>
-      )}
 
       {recentTags.length > 0 && (
         <>
@@ -406,7 +414,7 @@ const makeStyles = (colors: ThemeColors) =>
       backgroundColor: colors.surface,
       borderRadius: radius.pill,
       padding: 4,
-      marginBottom: 20,
+      marginBottom: 12,
     },
     segmentBtn: {
       flex: 1,
@@ -430,7 +438,7 @@ const makeStyles = (colors: ThemeColors) =>
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
-      paddingVertical: 24,
+      paddingVertical: 16,
       gap: 8,
     },
     amountInput: {
@@ -452,8 +460,8 @@ const makeStyles = (colors: ThemeColors) =>
     sectionTitle: {
       ...typeStyles.caption,
       color: colors.textSecondary,
-      marginTop: 16,
-      marginBottom: 8,
+      marginTop: 10,
+      marginBottom: 6,
       textTransform: "uppercase",
       letterSpacing: 0.5,
       fontWeight: "600",
@@ -530,6 +538,7 @@ const makeStyles = (colors: ThemeColors) =>
       backgroundColor: colors.surface,
       borderRadius: radius.m,
       padding: 14,
+      flex: 1,
     },
     dateText: { ...typeStyles.body, color: colors.textPrimary },
 
@@ -539,7 +548,7 @@ const makeStyles = (colors: ThemeColors) =>
       backgroundColor: colors.surface,
       borderRadius: radius.m,
       padding: 14,
-      minHeight: 80,
+      minHeight: 56,
       textAlignVertical: "top",
     },
 
@@ -585,18 +594,47 @@ const makeStyles = (colors: ThemeColors) =>
       fontFamily: fonts.bold,
       color: colors.onAccent,
     },
-        receiptBtn: {
-      flexDirection: "row", alignItems: "center", gap: 8,
-      paddingVertical: 12, paddingHorizontal: 14,
-      borderRadius: radius.m, backgroundColor: colors.surface,
-      borderWidth: 1, borderColor: colors.border, borderStyle: "dashed",
+    receiptBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      paddingVertical: 12,
+      paddingHorizontal: 14,
+      borderRadius: radius.m,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderStyle: "dashed",
     },
-    receiptBtnText: { ...typeStyles.body, color: colors.textSecondary },
-    receiptWrap: { position: "relative", alignSelf: "flex-start" },
-    receiptImg: { width: 120, height: 120, borderRadius: radius.m },
-    receiptRemove: {
-      position: "absolute", top: 6, right: 6,
-      width: 26, height: 26, borderRadius: 13,
-      backgroundColor: colors.expense, alignItems: "center", justifyContent: "center",
+    dateReceiptRow: {
+      flexDirection: "row",
+      gap: 8,
+      alignItems: "stretch",
+    },
+    receiptSquare: {
+      width: 46,
+      height: 46,
+      borderRadius: radius.m,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: "center",
+      justifyContent: "center",
+      overflow: "hidden",
+    },
+    receiptThumb: {
+      width: 46,
+      height: 46,
+    },
+    receiptRemoveBadge: {
+      position: "absolute",
+      top: 2,
+      right: 2,
+      width: 16,
+      height: 16,
+      borderRadius: 8,
+      backgroundColor: colors.expense,
+      alignItems: "center",
+      justifyContent: "center",
     },
   });

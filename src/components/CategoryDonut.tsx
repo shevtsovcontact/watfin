@@ -7,11 +7,6 @@ import { radius, useTheme, type ThemeColors } from "../theme/theme";
 import { type as typeStyles } from "../theme/fonts";
 import type { CategoryStat, TxType } from "../db/transactions";
 
-const SIZE = 180;
-const STROKE = 22;
-const R = (SIZE - STROKE) / 2;
-const C = 2 * Math.PI * R;
-
 const FALLBACK_COLORS = [
   "#3B82F6",
   "#8B5CF6",
@@ -23,22 +18,30 @@ const FALLBACK_COLORS = [
   "#64748B",
 ];
 
-const MAX_SLICES = 5;
-
 const fmt = (n: number) =>
   n.toLocaleString("ru-RU", { maximumFractionDigits: 2 });
+
+type Props = {
+  stats: CategoryStat[];
+  type: TxType;
+  compact?: boolean;
+  hideTitle?: boolean;
+};
 
 export default function CategoryDonut({
   stats,
   type,
+  compact = false,
   hideTitle = false,
-}: {
-  stats: CategoryStat[];
-  type: TxType;
-  hideTitle?: boolean;
-}) {
+}: Props) {
   const { colors, currency } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const styles = useMemo(() => makeStyles(colors, compact), [colors, compact]);
+
+  const size = compact ? 130 : 180;
+  const stroke = compact ? 14 : 22;
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const maxSlices = compact ? 3 : 5;
 
   const total = useMemo(
     () => stats.reduce((acc, s) => acc + s.total, 0),
@@ -48,8 +51,8 @@ export default function CategoryDonut({
   const slices = useMemo(() => {
     if (total <= 0) return [];
     const sorted = [...stats].sort((a, b) => b.total - a.total);
-    const top = sorted.slice(0, MAX_SLICES);
-    const rest = sorted.slice(MAX_SLICES);
+    const top = sorted.slice(0, maxSlices);
+    const rest = sorted.slice(maxSlices);
     const base = top.map((s, i) => ({
       key: String(s.categoryId ?? `none-${i}`),
       label: s.categoryName ?? "Без категории",
@@ -66,17 +69,17 @@ export default function CategoryDonut({
         color: colors.textMuted,
       });
     }
-    // precompute dasharray/dashoffset, чтобы не мутировать в JSX
     let acc = 0;
     return base.map((s) => {
-      const len = (s.value / total) * C;
+      const len = (s.value / total) * c;
       const dashOffset = -acc;
       acc += len;
       return { ...s, len, dashOffset };
     });
-  }, [stats, total, colors.textMuted]);
+  }, [stats, total, colors.textMuted, c, maxSlices]);
 
   if (total <= 0) {
+    if (compact) return null;
     return (
       <View style={styles.card}>
         {!hideTitle && <Text style={styles.title}>По категориям</Text>}
@@ -92,43 +95,42 @@ export default function CategoryDonut({
             {type === "expense" ? "Расходов нет" : "Доходов нет"}
           </Text>
           <Text style={styles.emptyHint}>
-            Добавь операции, чтобы увидеть распределение по категориям
+            Добавь операции, чтобы увидеть распределение
           </Text>
         </View>
       </View>
     );
   }
 
-  return (
-    <View style={styles.card}>
-      {!hideTitle && <Text style={styles.title}>По категориям</Text>}
-      <View style={styles.row}>
-        <View style={styles.donutWrap}>
-          <View style={{ transform: [{ rotate: "-90deg" }] }}>
-            <Svg width={SIZE} height={SIZE}>
+  const content = (
+    <View style={styles.row}>
+      <View style={styles.donutWrap}>
+        <View style={{ transform: [{ rotate: "-90deg" }] }}>
+          <Svg width={size} height={size}>
+            <Circle
+              cx={size / 2}
+              cy={size / 2}
+              r={r}
+              stroke={colors.surfaceLight}
+              strokeWidth={stroke}
+              fill="none"
+            />
+            {slices.map((s) => (
               <Circle
-                cx={SIZE / 2}
-                cy={SIZE / 2}
-                r={R}
-                stroke={colors.surfaceLight}
-                strokeWidth={STROKE}
+                key={s.key}
+                cx={size / 2}
+                cy={size / 2}
+                r={r}
+                stroke={s.color}
+                strokeWidth={stroke}
                 fill="none"
+                strokeDasharray={`${s.len} ${c - s.len}`}
+                strokeDashoffset={s.dashOffset}
               />
-              {slices.map((s) => (
-                <Circle
-                  key={s.key}
-                  cx={SIZE / 2}
-                  cy={SIZE / 2}
-                  r={R}
-                  stroke={s.color}
-                  strokeWidth={STROKE}
-                  fill="none"
-                  strokeDasharray={`${s.len} ${C - s.len}`}
-                  strokeDashoffset={s.dashOffset}
-                />
-              ))}
-            </Svg>
-          </View>
+            ))}
+          </Svg>
+        </View>
+        {!compact && (
           <View style={styles.center} pointerEvents="none">
             <Text style={styles.centerLabel}>
               {type === "expense" ? "Расход" : "Доход"}
@@ -137,28 +139,37 @@ export default function CategoryDonut({
               {fmt(total)} {currency}
             </Text>
           </View>
-        </View>
-
-        <View style={styles.legend}>
-          {slices.map((s) => (
-            <View key={s.key} style={styles.legendItem}>
-              <View style={[styles.dot, { backgroundColor: s.color }]} />
-              <Text style={styles.legendName} numberOfLines={1}>
-                {s.emoji ? `${s.emoji} ` : ""}
-                {s.label}
-              </Text>
-              <Text style={styles.legendPct}>
-                {((s.value / total) * 100).toFixed(0)}%
-              </Text>
-            </View>
-          ))}
-        </View>
+        )}
       </View>
+
+      <View style={styles.legend}>
+        {slices.map((s) => (
+          <View key={s.key} style={styles.legendItem}>
+            <View style={[styles.dot, { backgroundColor: s.color }]} />
+            <Text style={styles.legendName} numberOfLines={1}>
+              {s.emoji ? `${s.emoji} ` : ""}
+              {s.label}
+            </Text>
+            <Text style={styles.legendPct}>
+              {((s.value / total) * 100).toFixed(0)}%
+            </Text>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+
+  if (compact) return content;
+
+  return (
+    <View style={styles.card}>
+      {!hideTitle && <Text style={styles.title}>По категориям</Text>}
+      {content}
     </View>
   );
 }
 
-const makeStyles = (colors: ThemeColors) =>
+const makeStyles = (colors: ThemeColors, compact: boolean) =>
   StyleSheet.create({
     card: {
       backgroundColor: colors.surface,
@@ -167,8 +178,16 @@ const makeStyles = (colors: ThemeColors) =>
       gap: 12,
     },
     title: { ...typeStyles.h2, color: colors.textPrimary },
-    row: { flexDirection: "row", alignItems: "center", gap: 12 },
-    donutWrap: { width: SIZE, height: SIZE, justifyContent: "center" },
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+    },
+    donutWrap: {
+      width: compact ? 130 : 180,
+      height: compact ? 130 : 180,
+      justifyContent: "center",
+    },
     center: {
       position: "absolute",
       top: 0,
@@ -188,9 +207,9 @@ const makeStyles = (colors: ThemeColors) =>
       color: colors.textPrimary,
       fontWeight: "700",
     },
-    legend: { flex: 1, gap: 6 },
+    legend: { flex: 1, gap: compact ? 6 : 8 },
     legendItem: { flexDirection: "row", alignItems: "center", gap: 6 },
-    dot: { width: 10, height: 10, borderRadius: 5 },
+    dot: { width: 8, height: 8, borderRadius: 4 },
     legendName: {
       ...typeStyles.caption,
       color: colors.textPrimary,
@@ -200,6 +219,7 @@ const makeStyles = (colors: ThemeColors) =>
       ...typeStyles.caption,
       color: colors.textMuted,
       fontVariant: ["tabular-nums"],
+      fontWeight: "600",
     },
     emptyWrap: {
       alignItems: "center",
