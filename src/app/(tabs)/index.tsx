@@ -25,6 +25,8 @@ import {
   getAccountBalance,
   type TransactionWithCategory,
 } from "../../db/transactions";
+import { getUpcomingRules, type UpcomingRule } from "../../db/recurring";
+import { parseLocalDate } from "../../utils/dates";
 import { getAccounts, getDefaultAccount } from "../../db/accounts";
 import { getBalanceSummary, getMonthTotalsConverted } from "../../db/balance"; // v11
 import { symbolFor } from "../../utils/currencies"; // v11
@@ -39,12 +41,30 @@ type Page = {
   totals: { income: number; expense: number; balance: number };
   recent: TransactionWithCategory[];
   incomplete: number; // v11: счетов без курса (только для сводной страницы)
+  upcoming: UpcomingRule[];
 };
 
 const fmt = (n: number) =>
   n.toLocaleString("ru-RU", { maximumFractionDigits: 2 });
 
 const RECENT_LIMIT = 7;
+
+const daysUntil = (ymd: string) => {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return Math.round(
+    (parseLocalDate(ymd).getTime() - today.getTime()) / 86400000
+  );
+};
+
+const relLabel = (n: number) => {
+  if (n <= 0) return "сегодня";
+  if (n === 1) return "завтра";
+  if (n === 2) return "послезавтра";
+  const mod10 = n % 10;
+  const word = mod10 >= 2 && mod10 <= 4 && (n < 12 || n > 14) ? "дня" : "дней";
+  return `через ${n} ${word}`;
+};
 
 export default function HomeScreen() {
   const { colors, currencyCode } = useTheme(); // v11: символ теперь из symbolFor()
@@ -67,6 +87,7 @@ export default function HomeScreen() {
       }
       const now = new Date();
       const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+      const upcomingRules = await getUpcomingRules(7);
 
       // Страницы отдельных счетов — суммы в валюте самого счёта
       const built: Page[] = await Promise.all(
@@ -81,6 +102,9 @@ export default function HomeScreen() {
             totals: { ...base, balance },
             recent: await getRecentTransactions(RECENT_LIMIT, a.id),
             incomplete: 0,
+            upcoming: upcomingRules.filter(
+              (r) => r.accountId === a.id || r.accountId == null
+            ),
           };
         })
       );
@@ -104,6 +128,7 @@ export default function HomeScreen() {
           },
           recent,
           incomplete: summary.incomplete,
+          upcoming: upcomingRules,
         });
       }
 
@@ -242,6 +267,52 @@ export default function HomeScreen() {
                         неполный. Обновить курсы
                       </Text>
                     </TouchableOpacity>
+                  )}
+
+                  {page.upcoming.length > 0 && (
+                    <View style={styles.upcomingCard}>
+                      <Text style={styles.upcomingTitle}>По расписанию</Text>
+                      {page.upcoming.map((r) => (
+                        <TouchableOpacity
+                          key={r.id}
+                          style={styles.upcomingRow}
+                          onPress={() => router.push("/recurring")}
+                          activeOpacity={0.7}
+                          accessibilityRole="button"
+                          accessibilityLabel="Открыть регулярные операции"
+                        >
+                          <Text style={styles.upcomingEmoji}>
+                            {r.categoryEmoji || "🔁"}
+                          </Text>
+                          <View style={styles.upcomingText}>
+                            <Text style={styles.upcomingName} numberOfLines={1}>
+                              {r.note || "Регулярная операция"}
+                            </Text>
+                            <Text style={styles.upcomingDate}>
+                              {relLabel(daysUntil(r.nextDate))}
+                              {page.accountId == null && r.accountName
+                                ? ` · ${r.accountName}`
+                                : ""}
+                            </Text>
+                          </View>
+                          <Text
+                            style={[
+                              styles.upcomingAmount,
+                              {
+                                color:
+                                  r.type === "income"
+                                    ? colors.income
+                                    : colors.expense,
+                              },
+                            ]}
+                          >
+                            {r.type === "income" ? "+" : "−"}
+                            {fmt(r.amount)}{" "}
+                            {symbolFor(r.accountCurrency ?? page.currency)}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
                   )}
 
                   <View style={styles.sectionHeader}>
@@ -503,4 +574,37 @@ const makeStyles = (colors: ThemeColors) =>
     },
     balanceCol: { alignItems: "center", gap: 2 },
     balanceSub: { ...type.caption, color: colors.textMuted, fontSize: 11 },
+    upcomingCard: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.l,
+      padding: 14,
+      marginBottom: 24,
+    },
+    upcomingTitle: {
+      ...type.caption,
+      color: colors.textSecondary,
+      fontWeight: "700",
+      textTransform: "uppercase",
+      letterSpacing: 0.5,
+      marginBottom: 8,
+    },
+    upcomingRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      paddingVertical: 6,
+    },
+    upcomingEmoji: { fontSize: 20 },
+    upcomingText: { flex: 1 },
+    upcomingName: {
+      ...type.body,
+      color: colors.textPrimary,
+      fontWeight: "600",
+    },
+    upcomingDate: {
+      ...type.caption,
+      color: colors.textMuted,
+      marginTop: 1,
+    },
+    upcomingAmount: { ...type.amount, fontVariant: ["tabular-nums"] },
   });

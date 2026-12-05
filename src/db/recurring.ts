@@ -189,3 +189,40 @@ export async function processRecurringRules(): Promise<number> {
 
   return created;
 }
+
+export interface UpcomingRule {
+  id: number;
+  amount: number;
+  type: "income" | "expense";
+  note: string | null;
+  accountId: number | null;
+  categoryEmoji: string | null;
+  nextDate: string; // YYYY-MM-DD
+  accountName: string | null;
+  accountCurrency: string | null;
+}
+
+/**
+ * Активные правила, у которых next_date в ближайшие `days` календарных дней
+ * (включая сегодня: если запуск processRecurringRules ещё не пройдёт,
+ * пользователю полезно знать, что списание случится сегодня).
+ */
+export async function getUpcomingRules(days = 7): Promise<UpcomingRule[]> {
+  const db = await getDb();
+  const today = todayYmd();
+  const limit = advanceDate(today, "daily", days, parseYmd(today).getDate());
+  return db.getAllAsync<UpcomingRule>(
+    `SELECT r.id, r.amount, r.type,
+            r.note, r.category_id AS categoryId,
+            r.next_date AS nextDate,
+            c.emoji AS categoryEmoji,
+            a.name AS accountName,
+            a.currency AS accountCurrency
+     FROM recurring_rules r
+     LEFT JOIN accounts a ON a.id = r.account_id
+     LEFT JOIN categories c ON c.id = r.category_id
+     WHERE r.is_active = 1 AND r.next_date >= ? AND r.next_date <= ?
+     ORDER BY r.next_date ASC`,
+    [today, limit]
+  );
+}
