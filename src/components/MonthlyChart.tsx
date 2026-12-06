@@ -123,7 +123,9 @@ export default function MonthlyChart({
                     {
                       height: hasData ? `${incomePct}%` : "30%",
                       backgroundColor: hasData
-                        ? colors.income
+                        ? d.incomplete
+                          ? colors.textMuted
+                          : colors.income
                         : colors.surfaceLight,
                     },
                   ]}
@@ -134,7 +136,9 @@ export default function MonthlyChart({
                     {
                       height: hasData ? `${expensePct}%` : "50%",
                       backgroundColor: hasData
-                        ? colors.expense
+                        ? d.incomplete
+                          ? colors.textMuted
+                          : colors.expense
                         : colors.surfaceLight,
                     },
                   ]}

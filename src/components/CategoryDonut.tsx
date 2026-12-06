@@ -59,7 +59,9 @@ export default function CategoryDonut({
       label: s.categoryName ?? "Без категории",
       emoji: s.categoryEmoji,
       value: s.total,
-      color: s.categoryColor ?? FALLBACK_COLORS[i % FALLBACK_COLORS.length],
+      color: s.incomplete
+        ? colors.textMuted
+        : (s.categoryColor ?? FALLBACK_COLORS[i % FALLBACK_COLORS.length]),
     }));
     if (rest.length > 0) {
       base.push({
@@ -158,6 +160,9 @@ export default function CategoryDonut({
               {s.emoji ? `${s.emoji} ` : ""}
               {s.label}
             </Text>
+            {s.color === colors.textMuted && (
+              <Text style={styles.legendApprox}>≈</Text>
+            )}
             <Text style={styles.legendPct}>
               {((s.value / total) * 100).toFixed(0)}%
             </Text>
@@ -282,5 +287,11 @@ const makeStyles = (colors: ThemeColors, compact: boolean) =>
       lineHeight: 14,
       color: colors.gold,
       fontWeight: "700",
+    },
+    legendApprox: {
+      ...typeStyles.caption,
+      color: colors.textMuted,
+      fontWeight: "700",
+      marginRight: 4,
     },
   });
