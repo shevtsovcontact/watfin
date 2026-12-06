@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 
 import { radius, useTheme, type ThemeColors } from "../theme/theme";
@@ -32,7 +32,8 @@ const fmtDate = (ymd: string) => {
 export default function SearchScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const [query, setQuery] = useState("");
+  const params = useLocalSearchParams<{ q?: string }>();
+  const [query, setQuery] = useState(params.q ?? "");
   const [results, setResults] = useState<TransactionWithCategory[]>([]);
   const [resultsQuery, setResultsQuery] = useState("");
 

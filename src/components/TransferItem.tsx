@@ -1,5 +1,7 @@
 import { useMemo, useRef } from "react";
+import { router } from "expo-router";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { splitNoteByTags } from "../utils/tags";
 import { Ionicons } from "@expo/vector-icons";
 import ReanimatedSwipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import { radius, useTheme, type ThemeColors } from "../theme/theme";
@@ -66,7 +68,25 @@ export default function TransferItem({
         </Text>
         {transfer.note ? (
           <Text style={styles.note} numberOfLines={1}>
-            {transfer.note}
+            {splitNoteByTags(transfer.note).map((p, i) =>
+              p.type === "tag" ? (
+                <Text
+                  key={i}
+                  style={styles.noteTag}
+                  onPress={(e) => {
+                    e.stopPropagation();
+                    router.push({
+                      pathname: "/search",
+                      params: { q: p.value },
+                    });
+                  }}
+                >
+                  #{p.value}
+                </Text>
+              ) : (
+                <Text key={i}>{p.value}</Text>
+              )
+            )}
           </Text>
         ) : null}
       </View>
@@ -145,6 +165,10 @@ const makeStyles = (colors: ThemeColors) =>
       ...typeStyles.caption,
       color: colors.textMuted,
       marginTop: 2,
+    },
+    noteTag: {
+      color: colors.gold,
+      fontWeight: "600",
     },
     amount: {
       ...typeStyles.amount,

@@ -36,7 +36,7 @@ const escapeRegex = (s: string): string =>
 export function renameTagInNote(
   note: string,
   from: string,
-  to: string,
+  to: string
 ): string {
   const re = new RegExp(`#${escapeRegex(from)}(?![\\p{L}\\p{N}_])`, "giu");
   return note.replace(re, `#${to}`);
@@ -49,4 +49,27 @@ export function renameTagInNote(
 export function removeTagFromNote(note: string, tag: string): string {
   const re = new RegExp(`#${escapeRegex(tag)}(?![\\p{L}\\p{N}_])`, "giu");
   return note.replace(re, "").replace(/\s+/g, " ").trim();
+}
+
+export type NotePart =
+  | { type: "text"; value: string }
+  | { type: "tag"; value: string };
+
+/** Разбивает заметку на текст и теги для тапабельного рендера. */
+export function splitNoteByTags(note: string | null | undefined): NotePart[] {
+  if (!note) return [];
+  const parts: NotePart[] = [];
+  let lastIndex = 0;
+  for (const match of note.matchAll(/#([\p{L}\p{N}_]+)/gu)) {
+    const idx = match.index ?? 0;
+    if (idx > lastIndex) {
+      parts.push({ type: "text", value: note.slice(lastIndex, idx) });
+    }
+    parts.push({ type: "tag", value: match[1] });
+    lastIndex = idx + match[0].length;
+  }
+  if (lastIndex < note.length) {
+    parts.push({ type: "text", value: note.slice(lastIndex) });
+  }
+  return parts;
 }
