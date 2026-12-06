@@ -46,7 +46,6 @@ import { parseLocalDate, toLocalYmd } from "../../utils/dates";
 import { getAccounts, getDefaultAccount } from "../../db/accounts";
 import { getBalanceSummary, getMonthTotalsConverted } from "../../db/balance";
 import { symbolFor } from "../../utils/currencies";
-import { setSetting } from "../../db/settings";
 
 /** Тип ссылки на горизонтальный пейджер страниц. */
 type ScrollViewInstance = ComponentRef<typeof ScrollView>;
@@ -136,7 +135,7 @@ export default function HomeScreen() {
   const [loading, setLoading] = useState(true);
   const [pageIndex, setPageIndex] = useState(0);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
-  const [balanceHidden, setBalanceHidden] = useState(false);
+  const [balanceHidden, setBalanceHidden] = useState(true);
 
   /**
    * Сборка страниц.
@@ -270,9 +269,7 @@ export default function HomeScreen() {
     ]);
 
   const toggleBalance = () => {
-    const next = !balanceHidden;
-    setBalanceHidden(next);
-    setSetting("balance_hidden", next ? "1" : "0");
+    setBalanceHidden((v) => !v);
   };
 
   return (
