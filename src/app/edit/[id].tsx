@@ -113,9 +113,19 @@ export default function EditScreen() {
           receiptUri: tx.receiptUri ?? null,
         }}
         onSave={async (values) => {
-          await updateTransaction(tx.id, values);
-          emitRefreshStats();
-          router.back();
+          try {
+            await updateTransaction(tx.id, values);
+            // Сообщаем остальным экранам (статистика, история),
+            // что данные изменились.
+            emitRefreshStats();
+            // Тост живёт в глобальном провайдере, поэтому переживает
+            // уход с экрана и показывается поверх предыдущего.
+            toast.show("Изменения сохранены", "success");
+            router.back();
+          } catch (e) {
+            console.error("Не удалось сохранить:", e);
+            toast.show(humanError(e, "Не удалось сохранить"), "error");
+          }
         }}
       />
     </View>
