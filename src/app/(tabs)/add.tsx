@@ -25,6 +25,7 @@ import { getBudgetProgress } from "../../db/budgets";
 import TransactionForm from "../../components/TransactionForm";
 import { useToast } from "../../components/Toast";
 import { emitRefreshStats } from "../../utils/refreshBus";
+import { humanError } from "../../components/Toast";
 
 export default function AddScreen() {
   const { colors, currency } = useTheme();
@@ -84,10 +85,16 @@ export default function AddScreen() {
         submitLabel="Сохранить"
         saveBottomOffset={88}
         onSave={async (values) => {
-          await addTransaction(values);
-          // Сообщаем остальным экранам (статистика, история), что данные изменились.
-          emitRefreshStats();
-          setFormKey((k) => k + 1);
+          try {
+            await addTransaction(values);
+            emitRefreshStats();
+            toast.show("Операция сохранена", "success");
+            setFormKey((k) => k + 1);
+          } catch (e) {
+            console.error("Не удалось сохранить:", e);
+            toast.show(humanError(e, "Не удалось сохранить"), "error");
+            return; // Не уходим с экрана — данные не сохранились.
+          }
 
           // Для расходов проверяем месячный бюджет по выбранной категории:
           // если лимит превышен — показываем предупреждение перед уходом на главный.
