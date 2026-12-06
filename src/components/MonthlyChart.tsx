@@ -43,6 +43,7 @@ export default function MonthlyChart({
     [visible]
   );
   const hasData = visible.some((d) => d.income > 0 || d.expense > 0);
+  const hasIncomplete = visible.some((d) => d.incomplete);
   const lastIdx = visible.length - 1;
 
   const totalIncome = visible.reduce((acc, d) => acc + d.income, 0);
@@ -51,28 +52,39 @@ export default function MonthlyChart({
   return (
     <View style={styles.card}>
       <View style={styles.header}>
-        {!hideTitle && <Text style={styles.title}>Динамика</Text>}
-        <View style={styles.toggle}>
-          {([6, 12] as const).map((r) => (
-            <TouchableOpacity
-              key={r}
-              style={[styles.toggleBtn, range === r && styles.toggleBtnActive]}
-              onPress={() => setRange(r)}
-              activeOpacity={0.7}
-            >
-              <Text
+        <View style={styles.header}>
+          <View style={styles.headerLeft}>
+            {!hideTitle && <Text style={styles.title}>Динамика</Text>}
+            {hasIncomplete && (
+              <View style={styles.incompleteBadge}>
+                <Text style={styles.incompleteText}>≈</Text>
+              </View>
+            )}
+          </View>
+          <View style={styles.toggle}>
+            {([6, 12] as const).map((r) => (
+              <TouchableOpacity
+                key={r}
                 style={[
-                  styles.toggleText,
-                  range === r && styles.toggleTextActive,
+                  styles.toggleBtn,
+                  range === r && styles.toggleBtnActive,
                 ]}
+                onPress={() => setRange(r)}
+                activeOpacity={0.7}
               >
-                {r} мес
-              </Text>
-            </TouchableOpacity>
-          ))}
+                <Text
+                  style={[
+                    styles.toggleText,
+                    range === r && styles.toggleTextActive,
+                  ]}
+                >
+                  {r} мес
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
         </View>
       </View>
-
       <View style={styles.legend}>
         <View style={styles.legendItem}>
           <View
@@ -225,5 +237,25 @@ const makeStyles = (colors: ThemeColors) =>
       color: colors.textMuted,
       textAlign: "center",
       paddingTop: 4,
+    },
+    headerLeft: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+    },
+    incompleteBadge: {
+      paddingHorizontal: 6,
+      paddingVertical: 1,
+      borderRadius: radius.pill,
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.gold,
+    },
+    incompleteText: {
+      ...typeStyles.caption,
+      fontSize: 11,
+      lineHeight: 14,
+      color: colors.gold,
+      fontWeight: "700",
     },
   });

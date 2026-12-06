@@ -36,6 +36,7 @@ export default function CategoryDonut({
 }: Props) {
   const { colors, currency } = useTheme();
   const styles = useMemo(() => makeStyles(colors, compact), [colors, compact]);
+  const hasIncomplete = stats.some((s) => s.incomplete);
 
   const size = compact ? 130 : 180;
   const stroke = compact ? 14 : 22;
@@ -82,7 +83,14 @@ export default function CategoryDonut({
     if (compact) return null;
     return (
       <View style={styles.card}>
-        {!hideTitle && <Text style={styles.title}>По категориям</Text>}
+        <View style={styles.titleRow}>
+          {!hideTitle && <Text style={styles.title}>По категориям</Text>}
+          {hasIncomplete && (
+            <View style={styles.incompleteBadge}>
+              <Text style={styles.incompleteText}>≈ нет курсов</Text>
+            </View>
+          )}
+        </View>
         <View style={styles.emptyWrap}>
           <View style={styles.emptyIcon}>
             <Ionicons
@@ -163,7 +171,14 @@ export default function CategoryDonut({
 
   return (
     <View style={styles.card}>
-      {!hideTitle && <Text style={styles.title}>По категориям</Text>}
+      <View style={styles.titleRow}>
+        {!hideTitle && <Text style={styles.title}>По категориям</Text>}
+        {hasIncomplete && (
+          <View style={styles.incompleteBadge}>
+            <Text style={styles.incompleteText}>≈ нет курсов</Text>
+          </View>
+        )}
+      </View>
       {content}
     </View>
   );
@@ -245,5 +260,27 @@ const makeStyles = (colors: ThemeColors, compact: boolean) =>
       color: colors.textMuted,
       textAlign: "center",
       paddingHorizontal: 16,
+    },
+    titleRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      minHeight: 22,
+    },
+    incompleteBadge: {
+      marginLeft: "auto",
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+      borderRadius: radius.pill,
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.gold,
+    },
+    incompleteText: {
+      ...typeStyles.caption,
+      fontSize: 10,
+      lineHeight: 14,
+      color: colors.gold,
+      fontWeight: "700",
     },
   });
