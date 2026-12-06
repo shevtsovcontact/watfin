@@ -46,6 +46,7 @@ import { parseLocalDate, toLocalYmd } from "../../utils/dates";
 import { getAccounts, getDefaultAccount } from "../../db/accounts";
 import { getBalanceSummary, getMonthTotalsConverted } from "../../db/balance";
 import { symbolFor } from "../../utils/currencies";
+import { getSetting, setSetting } from "../../db/settings";
 
 /** Тип ссылки на горизонтальный пейджер страниц. */
 type ScrollViewInstance = ComponentRef<typeof ScrollView>;
@@ -135,6 +136,7 @@ export default function HomeScreen() {
   const [loading, setLoading] = useState(true);
   const [pageIndex, setPageIndex] = useState(0);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [balanceHidden, setBalanceHidden] = useState(false);
 
   /**
    * Сборка страниц.
@@ -267,6 +269,12 @@ export default function HomeScreen() {
       ...g.data.map((t) => ({ kind: "tx" as const, data: t })),
     ]);
 
+  const toggleBalance = () => {
+    const next = !balanceHidden;
+    setBalanceHidden(next);
+    setSetting("balance_hidden", next ? "1" : "0");
+  };
+
   return (
     <View style={styles.screen}>
       {/* Индикатор страниц пейджера. */}
@@ -312,11 +320,31 @@ export default function HomeScreen() {
                 <>
                   {/* Карточка баланса с доходами/расходами за месяц. */}
                   <View style={styles.balanceCard}>
-                    <Text style={styles.balanceLabel}>
-                      {showPager ? `Баланс · ${page.label}` : "Баланс"}
-                    </Text>
+                    <View style={styles.balanceHeader}>
+                      <Text style={styles.balanceLabel}>
+                        {showPager ? `Баланс · ${page.label}` : "Баланс"}
+                      </Text>
+                      <TouchableOpacity
+                        onPress={toggleBalance}
+                        hitSlop={8}
+                        accessibilityRole="button"
+                        accessibilityLabel={
+                          balanceHidden ? "Показать баланс" : "Скрыть баланс"
+                        }
+                      >
+                        <Ionicons
+                          name={
+                            balanceHidden ? "eye-off-outline" : "eye-outline"
+                          }
+                          size={18}
+                          color={colors.textMuted}
+                        />
+                      </TouchableOpacity>
+                    </View>
                     <Text style={styles.balance}>
-                      {fmt(page.totals.balance)} {symbolFor(page.currency)}
+                      {balanceHidden
+                        ? "•••••"
+                        : `${fmt(page.totals.balance)} ${symbolFor(page.currency)}`}
                     </Text>
                     <View style={styles.balanceRow}>
                       <View style={styles.balanceCol}>
@@ -563,6 +591,11 @@ const makeStyles = (colors: ThemeColors) =>
       ...typeStyles.caption,
       color: colors.textSecondary,
       marginBottom: 8,
+    },
+    balanceHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
     },
     balance: { ...typeStyles.balance, color: colors.goldBright },
     balanceRow: { flexDirection: "row", gap: 24, marginTop: 12 },
