@@ -1,3 +1,18 @@
+/**
+ * Экран «Настройки».
+ *
+ * Разделы:
+ *   - внешний вид: тема (светлая/тёмная/системная) и валюта отображения
+ *     (bottom sheet с выбором из CURRENCIES);
+ *   - курсы валют: ручное обновление курсов конвертации;
+ *   - управление: категории, счета, теги, регулярные операции;
+ *   - данные: экспорт (полный JSON-бэкап через системный шаринг,
+ *     CSV-таблица) и импорт (JSON-бэкап с заменой всех данных,
+ *     CSV/OFX — заглушки без обработчиков);
+ *   - о приложении: версия и счётчик операций в базе;
+ *   - опасная зона: полный сброс данных с подтверждением.
+ */
+
 import { useCallback, useMemo, useState } from "react";
 import {
   Modal,
@@ -14,10 +29,10 @@ import Constants from "expo-constants";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import * as DocumentPicker from "expo-document-picker";
+
 import { CURRENCIES } from "../../utils/currencies";
 import { getRates, refreshRates, type RatesInfo } from "../../db/rates";
 import { getSetting, setSetting } from "../../db/settings";
-
 import {
   radius,
   useTheme,
@@ -38,6 +53,7 @@ import { getAllTransfersForExport } from "../../db/transfers";
 import ConfirmDialog from "../../components/ConfirmDialog";
 import { useToast, humanError } from "../../components/Toast";
 
+/** Варианты темы для сегментного переключателя. */
 const THEME_OPTIONS: {
   value: ThemeMode;
   label: string;
@@ -51,26 +67,37 @@ const THEME_OPTIONS: {
 export default function SettingsScreen() {
   const { colors, mode, setMode, currency, currencyCode, setCurrencyCode } =
     useTheme();
+  // Стили пересобираются только при смене темы.
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const toast = useToast();
   const router = useRouter();
 
+  // --- Модалки ---
   const [currencyPickerOpen, setCurrencyPickerOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  /** Файл, выбранный для импорта, — до подтверждения в диалоге. */
   const [pendingImport, setPendingImport] = useState<{
     payload: BackupPayload;
     fileName: string;
   } | null>(null);
   const [importing, setImporting] = useState(false);
+
+  // --- Статистика, сброс ---
   const [stats, setStats] = useState<AppStats | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [resetting, setResetting] = useState(false);
+
+  // --- Экспорт и бэкапы ---
+  /** Идёт системный диалог шаринга (защита от двойного вызова). */
   const [isSharing, setIsSharing] = useState(false);
-  const [rates, setRates] = useState<RatesInfo>(null);
-  const [refreshingRates, setRefreshingRates] = useState(false);
   const [lastBackup, setLastBackup] = useState<string | null>(null);
 
+  // --- Курсы валют ---
+  const [rates, setRates] = useState<RatesInfo>(null);
+  const [refreshingRates, setRefreshingRates] = useState(false);
+
+  // Загрузка статистики, курсов и даты последнего бэкапа при каждом фокусе.
   useFocusEffect(
     useCallback(() => {
       getAppStats()
@@ -85,6 +112,7 @@ export default function SettingsScreen() {
     }, [])
   );
 
+  /** Ручное обновление курсов конвертации валют. */
   const handleRefreshRates = async () => {
     setRefreshingRates(true);
     try {
@@ -106,6 +134,7 @@ export default function SettingsScreen() {
     }
   };
 
+  /** Подпись «когда был последний бэкап» — с русскими склонениями. */
   const lastBackupLabel = useMemo(() => {
     if (!lastBackup) return "никогда";
     const ts = Date.parse(lastBackup);
@@ -113,6 +142,7 @@ export default function SettingsScreen() {
     // eslint-disable-next-line react-hooks/purity
     const days = Math.floor((Date.now() - ts) / 86_400_000);
     if (days <= 0) return "сегодня";
+    // 1 день / 2–4 дня (кроме 12–14) / 5+ дней.
     const d10 = days % 10;
     const d100 = days % 100;
     if (d10 === 1 && d100 !== 11) return `${days} день назад`;
@@ -121,8 +151,17 @@ export default function SettingsScreen() {
     return `${days} дней назад`;
   }, [lastBackup]);
 
+  /**
+   * Экспорт полного бэкапа (JSON) через системный диалог шаринга.
+   *
+   * Нюанс: API шаринга не различает успех и отмену пользователем.
+   * Поэтому бэкап считается сделанным, если файл дошёл до системного
+   * диалога, — дата обновляется после завершения Promise.race.
+   * На Android shareAsync иногда «зависает», поэтому добавлен
+   * 30-секундный таймаут-предохранитель.
+   */
   const handleExport = async () => {
-    // 1. Защита от повторного вызова, если предыдущий шаринг ещё "висит"
+    // Защита от повторного вызова, пока предыдущий шаринг не завершился.
     if (isSharing) return;
 
     try {
@@ -135,12 +174,10 @@ export default function SettingsScreen() {
       });
 
       if (await Sharing.isAvailableAsync()) {
-        setIsSharing(true); // Блокируем повторные вызовы
-
-        // 2. Устанавливаем таймаут-предохранитель на случай, если промис "зависнет" (баг Android)
-        const timeoutPromise = new Promise(
-          (_, reject) =>
-            setTimeout(() => reject(new Error("Share timeout")), 30000) // 30 секунд
+        setIsSharing(true);
+        // Таймаут на случай зависшего системного диалога (баг Android).
+        const timeoutPromise = new Promise((_, reject) =>
+          setTimeout(() => reject(new Error("Share timeout")), 30000)
         );
 
         try {
@@ -151,23 +188,22 @@ export default function SettingsScreen() {
             }),
             timeoutPromise,
           ]);
-          // Сюда попадаем, если шаринг завершился (успех или отмена) в течение 30 сек.
-          // API не различает успех и отмену, но файл дошёл до системного диалога —
-          // считаем бэкап сделанным и обновляем дату.
+          // Файл дошёл до системного диалога — фиксируем дату бэкапа.
           await setSetting("last_backup_at", new Date().toISOString());
           setLastBackup(new Date().toISOString());
           toast.show("Диалог экспорта закрыт", "info");
         } catch (shareError) {
-          // Сюда попадаем, если сработал таймаут или произошла другая ошибка шаринга
+          // Сработал таймаут или ошибка шаринга.
           console.warn("Sharing finished with error/timeout:", shareError);
           toast.show(
             "Не удалось завершить экспорт. Попробуйте ещё раз.",
             "error"
           );
         } finally {
-          setIsSharing(false); // В любом случае снимаем блокировку
+          setIsSharing(false);
         }
       } else {
+        // Шаринг недоступен — считаем бэкап сделанным (файл в кэше).
         await setSetting("last_backup_at", new Date().toISOString());
         setLastBackup(new Date().toISOString());
         toast.show(`Файл сохранён: ${path}`, "info");
@@ -175,10 +211,11 @@ export default function SettingsScreen() {
     } catch (e) {
       console.error("Ошибка экспорта:", e);
       toast.show(humanError(e, "Ошибка экспорта"), "error");
-      // Если ошибка произошла до вызова shareAsync, isSharing остаётся false
+      // isSharing остаётся false: ошибка произошла до вызова shareAsync.
     }
   };
 
+  /** Экспорт всех операций и переводов в CSV (с BOM для Excel). */
   const handleExportCsv = async () => {
     try {
       const [txs, transfers] = await Promise.all([
@@ -191,6 +228,7 @@ export default function SettingsScreen() {
       }
       const stamp = new Date().toISOString().slice(0, 10);
       const path = `${FileSystem.cacheDirectory}watfin-${stamp}.csv`;
+      // BOM (\uFEFF) — чтобы Excel корректно открыл кириллицу.
       await FileSystem.writeAsStringAsync(
         path,
         "\uFEFF" + toCsv(txs, transfers),
@@ -212,6 +250,11 @@ export default function SettingsScreen() {
     }
   };
 
+  /**
+   * Выбор JSON-файла бэкапа и чтение его содержимого.
+   * Файл копируется в документ-директорию, читается и удаляется;
+   * до подтверждения диалогом ничего не импортируется.
+   */
   const handleImportPick = async () => {
     try {
       const result = await DocumentPicker.getDocumentAsync({
@@ -236,6 +279,7 @@ export default function SettingsScreen() {
     }
   };
 
+  /** Полный импорт бэкапа: заменяет все текущие данные. */
   const confirmImport = async () => {
     if (!pendingImport) return;
     setImporting(true);
@@ -254,6 +298,7 @@ export default function SettingsScreen() {
     }
   };
 
+  /** Полный сброс данных приложения. */
   const doReset = async () => {
     if (resetting) return;
     setResetting(true);
@@ -270,6 +315,7 @@ export default function SettingsScreen() {
     }
   };
 
+  /** Строки раздела «Управление». */
   const managementRows = [
     {
       icon: "pricetags-outline" as const,
@@ -293,6 +339,7 @@ export default function SettingsScreen() {
     },
   ];
 
+  /** Строки раздела «Данные». */
   const dataRows = [
     {
       icon: "download-outline" as const,
@@ -314,8 +361,10 @@ export default function SettingsScreen() {
     >
       <Text style={styles.screenTitle}>Настройки</Text>
 
+      {/* --- Внешний вид --- */}
       <Text style={styles.sectionLabel}>Внешний вид</Text>
 
+      {/* Переключатель темы. */}
       <View style={styles.card}>
         <Text style={styles.cardRowLabel}>Тема</Text>
         <View style={styles.themeSegment}>
@@ -347,6 +396,7 @@ export default function SettingsScreen() {
         </View>
       </View>
 
+      {/* Валюта отображения. */}
       <View style={styles.card}>
         <TouchableOpacity
           style={styles.row}
@@ -369,6 +419,7 @@ export default function SettingsScreen() {
         </TouchableOpacity>
       </View>
 
+      {/* Ручное обновление курсов конвертации. */}
       <View style={styles.card}>
         <TouchableOpacity
           style={styles.row}
@@ -395,6 +446,7 @@ export default function SettingsScreen() {
         </TouchableOpacity>
       </View>
 
+      {/* --- Управление --- */}
       <Text style={styles.sectionLabel}>Управление</Text>
       <View style={styles.card}>
         {managementRows.map((item, i) => (
@@ -418,8 +470,10 @@ export default function SettingsScreen() {
         ))}
       </View>
 
+      {/* --- Данные: бэкапы, экспорт, импорт --- */}
       <Text style={styles.sectionLabel}>Данные</Text>
       <View style={styles.card}>
+        {/* Дата последнего бэкапа — не интерактивная строка. */}
         <View style={[styles.row, styles.rowBorder]}>
           <Ionicons
             name="shield-checkmark-outline"
@@ -435,7 +489,7 @@ export default function SettingsScreen() {
             style={[styles.row, i < dataRows.length - 1 && styles.rowBorder]}
             onPress={item.onPress}
             activeOpacity={0.6}
-            disabled={importing && item.label === "Импорт JSON"}
+            disabled={importing && item.label === "Импорт"}
           >
             <Ionicons name={item.icon} size={20} color={colors.textSecondary} />
             <Text style={styles.rowLabel}>{item.label}</Text>
@@ -451,6 +505,7 @@ export default function SettingsScreen() {
         JSON — для переноса на другое устройство, CSV — для таблиц.
       </Text>
 
+      {/* --- О приложении --- */}
       <Text style={styles.sectionLabel}>О приложении</Text>
       <View style={styles.card}>
         <View style={[styles.row, styles.rowBorder]}>
@@ -477,6 +532,7 @@ export default function SettingsScreen() {
         </View>
       </View>
 
+      {/* --- Опасная зона --- */}
       <TouchableOpacity
         style={styles.dangerRow}
         onPress={() => setConfirmReset(true)}
@@ -487,6 +543,7 @@ export default function SettingsScreen() {
         <Text style={styles.dangerText}>Сбросить все данные</Text>
       </TouchableOpacity>
 
+      {/* Шторка выбора валюты. */}
       <Modal
         visible={currencyPickerOpen}
         transparent
@@ -535,6 +592,7 @@ export default function SettingsScreen() {
         </View>
       </Modal>
 
+      {/* Шторка экспорта. */}
       <Modal
         visible={exportOpen}
         transparent
@@ -549,6 +607,7 @@ export default function SettingsScreen() {
           <View style={styles.sheet}>
             <View style={styles.handle} />
             <Text style={styles.sheetTitle}>Экспорт</Text>
+            {/* Полный бэкап — JSON через системный шаринг. */}
             <TouchableOpacity
               style={styles.sheetItem}
               onPress={() => {
@@ -569,6 +628,7 @@ export default function SettingsScreen() {
                 </Text>
               </View>
             </TouchableOpacity>
+            {/* Таблица — CSV. */}
             <TouchableOpacity
               style={styles.sheetItem}
               onPress={() => {
@@ -593,6 +653,7 @@ export default function SettingsScreen() {
         </View>
       </Modal>
 
+      {/* Шторка импорта. */}
       <Modal
         visible={importOpen}
         transparent
@@ -607,6 +668,7 @@ export default function SettingsScreen() {
           <View style={styles.sheet}>
             <View style={styles.handle} />
             <Text style={styles.sheetTitle}>Импорт</Text>
+            {/* JSON-бэкап — полный импорт с заменой данных. */}
             <TouchableOpacity
               style={styles.sheetItem}
               onPress={() => {
@@ -627,10 +689,11 @@ export default function SettingsScreen() {
                 </Text>
               </View>
             </TouchableOpacity>
+            {/* TODO: импорт CSV-выписки не реализован, обработчик отсутствует. */}
             <TouchableOpacity
               style={styles.sheetItem}
               onPress={() => {
-                setImportOpen(false); /* твой onPress CSV */
+                router.push("/settings/import-csv");
               }}
               activeOpacity={0.7}
             >
@@ -644,10 +707,11 @@ export default function SettingsScreen() {
                 <Text style={styles.sheetItemHint}>CSV — добавит операции</Text>
               </View>
             </TouchableOpacity>
+            {/* TODO: импорт OFX из банка не реализован, обработчик отсутствует. */}
             <TouchableOpacity
               style={styles.sheetItem}
               onPress={() => {
-                setImportOpen(false); /* твой onPress OFX */
+                router.push("/settings/import-ofx");
               }}
               activeOpacity={0.7}
             >
@@ -665,6 +729,7 @@ export default function SettingsScreen() {
         </View>
       </Modal>
 
+      {/* Подтверждение импорта с предупреждением о замене данных. */}
       <ConfirmDialog
         visible={pendingImport !== null}
         title="Импортировать данные?"
@@ -675,6 +740,7 @@ export default function SettingsScreen() {
         onCancel={() => setPendingImport(null)}
       />
 
+      {/* Подтверждение полного сброса. */}
       <ConfirmDialog
         visible={confirmReset}
         title="Сбросить все данные?"
@@ -688,11 +754,15 @@ export default function SettingsScreen() {
   );
 }
 
+/**
+ * Стили экрана. Зависят только от палитры темы,
+ * поэтому собираются один раз на тему, а не на каждый рендер.
+ */
 const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
+    /* --- Основа --- */
     screen: { flex: 1, backgroundColor: colors.background },
     content: { paddingHorizontal: 16, paddingBottom: 96 },
-
     screenTitle: {
       ...typeStyles.h1,
       color: colors.textPrimary,
@@ -708,6 +778,8 @@ const makeStyles = (colors: ThemeColors) =>
       marginBottom: 8,
       paddingHorizontal: 4,
     },
+
+    /* --- Карточки-секции --- */
     card: {
       backgroundColor: colors.surface,
       borderRadius: radius.l,
@@ -721,6 +793,7 @@ const makeStyles = (colors: ThemeColors) =>
       paddingTop: 12,
     },
 
+    /* --- Переключатель темы --- */
     themeSegment: {
       flexDirection: "row",
       padding: 8,
@@ -744,6 +817,7 @@ const makeStyles = (colors: ThemeColors) =>
     },
     themeBtnTextActive: { color: colors.onAccent, fontWeight: "700" },
 
+    /* --- Универсальная строка карточки --- */
     row: {
       flexDirection: "row",
       alignItems: "center",
@@ -767,6 +841,7 @@ const makeStyles = (colors: ThemeColors) =>
       textAlign: "right",
     },
 
+    /* --- Подсказка под разделом «Данные» --- */
     hint: {
       ...typeStyles.caption,
       color: colors.textMuted,
@@ -775,6 +850,7 @@ const makeStyles = (colors: ThemeColors) =>
       lineHeight: 18,
     },
 
+    /* --- Опасная зона --- */
     dangerRow: {
       flexDirection: "row",
       alignItems: "center",
@@ -793,6 +869,7 @@ const makeStyles = (colors: ThemeColors) =>
       fontWeight: "700",
     },
 
+    /* --- Общие элементы bottom sheet --- */
     overlay: {
       flex: 1,
       justifyContent: "flex-end",
@@ -818,6 +895,8 @@ const makeStyles = (colors: ThemeColors) =>
       textAlign: "center",
       paddingVertical: 12,
     },
+
+    /* --- Пункт выбора валюты --- */
     currencyItem: {
       flexDirection: "row",
       alignItems: "center",
@@ -838,6 +917,8 @@ const makeStyles = (colors: ThemeColors) =>
       flex: 1,
     },
     currencyNameActive: { fontWeight: "700" },
+
+    /* --- Пункт шторок экспорта/импорта --- */
     sheetItem: {
       flexDirection: "row",
       alignItems: "center",
