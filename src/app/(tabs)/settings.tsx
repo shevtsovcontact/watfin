@@ -689,7 +689,6 @@ export default function SettingsScreen() {
                 </Text>
               </View>
             </TouchableOpacity>
-            {/* TODO: импорт CSV-выписки не реализован, обработчик отсутствует. */}
             <TouchableOpacity
               style={styles.sheetItem}
               onPress={() => {
@@ -707,7 +706,6 @@ export default function SettingsScreen() {
                 <Text style={styles.sheetItemHint}>CSV — добавит операции</Text>
               </View>
             </TouchableOpacity>
-            {/* TODO: импорт OFX из банка не реализован, обработчик отсутствует. */}
             <TouchableOpacity
               style={styles.sheetItem}
               onPress={() => {
