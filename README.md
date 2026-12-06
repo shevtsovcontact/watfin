@@ -8,105 +8,33 @@
 
 **Версия схемы БД:** `DB_VERSION = 12` (`src/db/index.ts`). Миграция v11→v12: `recurring_rules.anchor_day INTEGER`. В UI поле не показывается — дата начала правила **и есть** anchor (`processRecurringRules` берёт `rule.anchorDay ?? parseYmd(rule.startDate).getDate()`).
 
-### Сессия 2026-12-06 (часть 6 — точность, быстрый ввод, UX)
+### Что уже работает (сводно)
 
-- 🎛 **Фильтры истории в bottom sheet.** Кнопка ⚙️ с бейджем активных рядом с типами. Активные фильтры — removable-чипы под типами. `SavedFilters`, категории, теги, счета — всё внутри шита. Свайп: при открытии нового закрывается предыдущий (`onSwipeOpen` + `openSwipeRef`). Красный фон удаления убран (`swipeWrap` с `overflow: hidden`, без `borderColor: transparent`).
-- ⚡ **FlashList** в истории (v2, без `estimatedItemSize`).
-- 🔍 **Глобальный поиск** — `searchTransactions`, `/search`, лупа в шапке истории. Дебаунс 200мс, `loading` производный. Поиск по сумме: `parseAmountQuery` + `searchTransactionsByAmount` — `25`, `>100`, `<50`, `25-50`.
-- 📅 **Годовой срез** — `/yearly`, иконка календаря в шапке карточки баланса `HistoryStats`.
-- 📆 **Группировка последних по дням** на главном — `groupByDate` + `fmtDayHeader`, «Сегодня/Вчера/дата».
-- 🗂 **Статистика — плоский layout.** `CollapsibleSection` удалён. Порядок: Баланс → Сегмент → Структура (донат 130 + топ-3 + «Все →») → График → По категориям → Бюджеты. `CategoryDonut` принимает `compact` и `hideTitle`. Дельта к прошлому месяцу в карточке баланса.
-- 💱 **`tryConvertValue`** в `db/convert.ts` возвращает `null` при пустых курсах. `getMonthlyTotals` → `incomplete: boolean`, `CategoryStat.incomplete`, `MonthlyTotal.incomplete`, `CategoryAvg.incomplete`. В `HistoryStats`: `—` вместо баланса/доход/расход при `totalsIncomplete`, бейдж «≈ нет курсов» в донате, «≈» в заголовке графика, «Средние неполные» в трендах, `≈` перед суммой категории.
-- 🎨 **UX формы операции:** сумма по центру, `CategoryPicker` (bottom sheet с поиском), чек — компактная иконка 46×46 в строке даты, кнопка «Сохранить» прижата над таб-баром (`saveBottomOffset`), footer с непрозрачным фоном. Быстрая дата: чипы «Сегодня / Вчера / Другая» (третья открывает `DateTimePicker`).
-- ⚡ **`QuickAddSheet`** — тап «+» рядом с «Последними операциями» → bottom sheet: сумма + горизонтальный ряд категорий. Тап по категории = сохранение в 1 тап. «Полная форма» → `/add`. Счёт из `pages[safeIndex].accountId`.
-- 📋 **Дублирование операции** — иконка копирования в шапке `edit/[id].tsx`, копия с `date = todayYmd()`, `receipt_uri = null`.
-- 🔁 **Anchor day = start_date.** Поле «День списания» убрано из формы recurring. `minimumDate = new Date()` в `DateTimePicker`. Чтобы правило «31-го», надо выбрать 31-е.
-- 🎨 **Редизайн формы recurring** — сумма по центру с валютой счёта, `CategoryPicker`, частоты 4 равными кнопками, даты с иконками, одна кнопка «Создать».
-- 🎨 **Таб-бар** — `borderWidth: hairline` + `borderColor` вместо `shadow*`/`elevation`.
-- 📤 **CSV-экспорт** — `getAllTransfersForExport`, `toCsv(txs, transfers)`, колонки `To Account / To Amount / To Currency`, `\uFEFF` BOM. В настройках «Экспорт» / «Импорт» — 2 строки + bottom sheets (JSON/CSV, бэкап/CSV/OFX).
-- 🔄 **`utils/refreshBus`** — `emitRefreshStats()` при сохранении операции/перевода/шаблона → `HistoryStats` перечитывает данные без смены вкладки.
-- 🔍 **Тап на `#тег` в заметке** — открывает `/search?q=тег`. `splitNoteByTags` в `utils/tags.ts`. Работает в `TransactionItem` и `TransferItem`, `e.stopPropagation()`.
-- 📅 **Period-фильтр в истории** — «Месяц / 7 дней / Сегодня». `getTransactionsByRange` + `getTransfersByRange`. В period≠month шапка месяца скрыта, `changeMonth` игнорируется.
+**Основа:** операции (доход/расход), категории с эмодзи, темы (dark/light/system), валюта отображения, локализация дат на локальные YMD. Всё в SQLite, без сети.
 
-### Сессия 2026-12-05 (часть 5 — быстрый ввод и точность)
+**Счета и валюты:** мультисчётность, счёт по умолчанию, перенос операций при удалении, свайп между счетами на главном. Мультивалютность (`accounts.currency`), переводы с конвертацией (`transfers.to_amount`), курсы currency-api с кэшем в `app_meta`, авто-обновление. Сводный баланс в валюте отображения. Индикатор `incomplete` при пустом кэше курсов — `—` в UI, серые бары/сегменты в чартах, `≈ нет курсов` в донате.
 
-- ⚡ **Быстрое добавление с главного** — `src/components/QuickAddSheet.tsx`. Тап на «+» рядом с «Последними операциями» → bottom sheet: сумма + горизонтальный ряд категорий. Тап по категории = сохранение в один тап. «Полная форма» перекидывает на `/add`. Счёт берётся с текущей страницы pager (`pages[safeIndex].accountId`).
-- 📅 **Быстрая дата в форме** — чипы «Сегодня / Вчера / Другая» вместо одного поля календаря. «Другая» открывает `DateTimePicker`, чип показывает выбранную дату (`5 дек.`).
-- 📋 **Дублирование операции** — иконка копирования в шапке `edit/[id].tsx`. Создаёт копию с `date = todayYmd()`, `receipt_uri = null`, `id` новый. Тост → back.
-- 🔍 **Поиск по сумме** — `parseAmountQuery` + `searchTransactionsByAmount`. Формат: `25` (точно), `>100`, `<50`, `25-50` (диапазон). Запятая как точка. Не парсится — идёт через текстовый `searchTransactions`.
-- 💱 **Мультивалюта без курсов** — `tryConvertValue` в `db/convert.ts` возвращает `null` при `rates === null` и разных валютах. `getMonthlyTotals` возвращает `incomplete: boolean`. В `HistoryStats` при `totalsIncomplete` баланс и «Доход/Расход» показываются как `—`, дельта скрыта. `convertValue` (silent) остался для `getCategoryStats`, `getMonthlyTotalsRange`, `getCategoryAverages` — следующий шаг.
-- 🔁 **Anchor day для recurring** — `startDate` = anchor day. Поле «День списания» убрано из формы, `minimumDate = new Date()` в `DateTimePicker` (нельзя создать правило в прошлом). Правило «зарплата 31-го»: выбираешь 31-е → повторяется 31-е каждый месяц, не залипает на 28-м.
+**История и поиск:** группировка по датам, period-фильтр «Месяц/7 дней/Сегодня», фильтры (тип, счёт, категория, теги, сохранённые) в bottom sheet с бейджем, removable-чипы активных. Свайп-удаление (`ReanimatedSwipeable`, авто-закрытие предыдущего), long-press → массовый выбор. Глобальный поиск (`/search`, `#тег` → поиск по тегу, поиск по сумме `25/>100/<50/25-50`).
 
-### Сессия 2026-12-05 (часть 4 — UX-полировка и поиск)
+**Статистика:** dashboard — карточка баланса с дельтой, сегмент Расходы/Доходы, донат+топ-3+«Все», график 6/12 мес., категории с трендами «в среднем за 3 месяца», бюджеты. Плоский layout без `CollapsibleSection`. Годовой срез (`/yearly`).
 
-- 🔍 **Глобальный поиск** — `searchTransactions` + `src/app/search.tsx` (modal), лупа в шапке истории. Дебаунс 200мс, `loading` производный (`query !== resultsQuery`), не state.
-- 📅 **Годовой срез** — `src/app/yearly.tsx`, иконка календаря в шапке карточки баланса. `getCategoryStats(yearStr, …)` + `MonthlyChart` + `CategoryDonut` за год.
-- 📆 **Группировка последних по дням** — `groupByDate` + `fmtDayHeader` в `index.tsx`, «Сегодня»/«Вчера»/дата. `// eslint-disable-next-line react-hooks/purity` на `Date.now`.
-- 🗂 **Статистика — плоский layout.** Убран `CollapsibleSection`. Порядок: Баланс → Сегмент → Структура (донат 130px + топ-3 + «Все →») → График → По категориям → Бюджеты. `CategoryDonut` принимает `compact` (без центра, без карточки) и `hideTitle`.
-- 🎛 **Фильтры истории в bottom sheet** — ⚙️ с бейджем активных рядом с типами. Активные фильтры — removable-чипы под типами. `SavedFilters` переехал внутрь шита.
-- 📤 **CSV-экспорт с переводами** — `getAllTransfersForExport`, `toCsv(txs, transfers)`, колонки `To Account / To Amount / To Currency`, `\uFEFF` BOM.
-- ⚙️ **Настройки → Данные** — 2 строки «Экспорт» / «Импорт» + bottom sheets (JSON/CSV, бэкап/CSV/OFX).
-- ⚡ **FlashList** в истории (v2, без `estimatedItemSize`).
-- 🔄 **`utils/refreshBus`** — `emitRefreshStats` при сохранении операции/перевода → `HistoryStats` перечитывает данные без смены вкладки.
-- 🐛 **Фиксы:** `swipeWrap` с `overflow: hidden` (красный фон удаления), закрытие предыдущего swipeable при открытии нового (`onSwipeOpen`), `FlatList.ListEmptyComponent` — `undefined`, `lastBackupLabel` через `useMemo`, форма суммы следует валюте выбранного счёта (`symbolFor(selectedAcc.currency)`).
-- 🎨 **Форма операции** — сумма по центру, `CategoryPicker` (bottom sheet с поиском), чек компактной иконкой в строке даты, кнопка «Сохранить» прижата над таб-баром (`saveBottomOffset`), footer с непрозрачным фоном.
-- 🎨 **Таб-бар** — `borderWidth: hairline` + `borderColor`, без `shadow*`/`elevation` (на тёмной теме выглядели как дублирование).
+**Регулярные и шаблоны:** `recurring_rules` с `anchor_day`, `processRecurringRules` на старте, «По расписанию» на главном. Форма: сумма по центру, `CategoryPicker`, дата = anchor (`minimumDate = new Date()`). Шаблоны (`templates`), счёт привязан, `QuickAddSheet` с быстрыми суммами (5/10/25/50/100) и тапом по категории.
 
-### Сессия 2026-12-05 (часть 3 — поиск и UX)
+**Форма операции:** сумма по центру, `CategoryPicker` (bottom sheet с поиском), валюта счёта, чек 46×46 в строке даты (full-screen в списках), быстрая дата «Сегодня/Вчера/Другая», кнопка «Сохранить» над таб-баром. Дублирование операции (иконка в `edit/[id].tsx`).
 
-- 🔍 **Глобальный поиск** — `searchTransactions(query, limit=200)` в `db/transactions.ts` (LIKE по заметке/категории/счёту, ESCAPE). Экран `src/app/search.tsx` (modal), лупа в шапке `history.tsx`. Дебаунс 200мс, `loading` производный (`query !== resultsQuery`), не state — иначе `react-hooks/set-state-in-effect`.
-- 📅 **Годовой срез** — `src/app/yearly.tsx` (modal): `getCategoryStats(yearStr, type, null, target)` + `getMonthlyTotals` + `getMonthlyTotalsRange(12, '${year}-12')`. Стрелки ← →, вперёд заблокировано на текущем. Кнопка «Срез за год» в `HistoryStats` под баннером курсов.
-- 📆 **Группировка последних по дням** — `groupByDate` + `fmtDayHeader` в `index.tsx`, плоский массив `{kind: 'header'|'tx'}` для FlatList, «Сегодня»/«Вчера»/дата.
-- 🗂 **Сворачиваемые секции статистики** — `CollapsibleSection` (`src/components/CollapsibleSection.tsx`). Обёрнуты «Динамика», «Структура», «По категориям», «Бюджеты» (свёрнуты по умолчанию). `MonthlyChart`/`CategoryDonut` принимают `hideTitle` — заголовок только в шапке коллапса.
-- 📤 **CSV-экспорт с переводами** — `getAllTransactionsForExport` + `getAllTransfersForExport`, `toCsv(txs, transfers)` в `utils/csvExport.ts`. Колонки: Date/Type/Amount/Currency/Category/Account/To Account/To Amount/To Currency/Note. `\uFEFF` BOM для Excel. Переводы — `Type=transfer`, `To Amount=COALESCE(to_amount, amount)`.
-- ⚙️ **Настройки → Данные** — свёрнуты в 2 строки «Экспорт» / «Импорт» + bottom sheets с опциями (JSON/CSV, бэкап/CSV/OFX) вместо 5 строк.
-- 🐛 **Фиксы:** `lastBackupLabel` через `useMemo` + `// eslint-disable-next-line react-hooks/purity` на `Date.now`; `FlatList.ListEmptyComponent` — `undefined` вместо `null`; `Search` — без setState в effect.
+**Данные и защита:** экспорт/импорт JSON (с `accounts` и `transfers`), CSV-экспорт с переводами, CSV-импорт с дедупом, OFX-импорт. Биометрия (`BiometricGate`), онбординг, «О приложении» + сброс. Баланс на главном **скрыт по умолчанию** (глазик, не персистится).
 
-### Сессия 2026-12-05 (часть 2 — тренды и расписание)
+**Архитектура:** `db/connection.ts` (нет require-циклов), `useFocusEffect` для загрузки, `makeStyles(colors)` в `useMemo`, `tryConvertValue` + `incomplete` во всех агрегатах, `utils/refreshBus` для event-driven обновления статистики.
 
-- 📈 **Тренды по категориям** — `getCategoryAverages(month, accountId?, convertTo?)` в `db/transactions.ts`: средние расходы за 3 полных месяца до `month` (без текущего). Месяцы до первой операции в базе в среднее **не входят** (`monthsCounted` отражает реальное число месяцев), месяцы с нулём трат — входят как 0. В `HistoryStats` — строка «В среднем N/мес за M месяцев — +X% к среднему», только для расходов: рост — `colors.expense`, снижение — `colors.income`; у категории без накопленной истории строки нет.
-- 🐛 **Фикс биндов**: лишний `'expense'` в `params` съедал первый плейсхолдер `IN (?,?,?)` — в выборку попадал только первый месяц, средние занижались. Правило: если условие в SQL зашито литералом (`t.type = 'expense'`), его **не пушить** в `params` — только месяцы (+ accountId). Подробности — в «Известных шероховатостях».
-- 📅 **«По расписанию» на главном** — `getUpcomingRules(days = 7)` в `db/recurring.ts`: активные правила с `next_date` в окне [сегодня, сегодня+7] (сегодня включён — до прохождения `processRecurringRules` списание ещё впереди). Секция под карточкой баланса: эмодзи, заметка/название, сумма с символом валюты счёта, относительная дата («сегодня», «завтра», «через N дней»), тап → `/recurring`. Правила с `account_id = NULL` показываются на всех страницах (исполняются на счёте по умолчанию); на сводной — с именем счёта через точку.
-
-### Сессия 2026-12-05 (часть 1 — мультивалютность и переводы)
-
-- 💱 **Мультивалютность счетов** — `accounts.currency` (BYN, RUB, USD, EUR, KZT, UAH, GBP, JPY). Выбор валюты в редакторе счёта — чипы. Валюта **фиксируется после первой операции** (`accountHasOperations`), до этого сменяема. Валюта операции = валюте счёта: `addTransaction`/`updateTransaction` берут её из `accounts`, не от пользователя.
-- 💱 **Курсы** — `src/db/rates.ts`: currency-api (без ключа, база BYN), два источника с фолбэком (jsdelivr → pages.dev), кэш в `app_meta` (`rates_cache`), `refreshRatesIfStale(12)`, ручное обновление в настройках. В кэше хранится **инвертированный** формат «BYN за единицу валюты» (usd ≈ 3.03) — инверсия делается один раз при записи, API отдаёт «units per BYN» (usd ≈ 0.329). Не хранить сырые значения API в кэше!
-- 💱 **Сводный баланс и итоги месяца** — все счета пересчитываются в валюту отображения через `convert` (`utils/currencies.ts`). Смена валюты отображения применяется мгновенно.
-- ⇄ **Переводы с конвертацией** — `transfers.to_amount` (сумма зачисления в валюте получателя). `computeToAmount` конвертирует через кэш курсов; при незагруженных курсах перевод между валютами **отклоняется** (не создаётся мусорных записей). `getTransferDelta` считает построчно в JS. `getAccountBalance` для входящих берёт `COALESCE(to_amount, amount)`.
-- ⇄ **`TransferModal`** (`src/components/TransferModal.tsx`, кнопка в `AccountSettings`) — выбор счетов чипами (смена мест, а не блокировка), предпросмотр зачисления, валидации, тосты.
-- 🔧 **Require cycle `db/index.ts ↔ db/categories.ts` исправлен** — вынесено `src/db/connection.ts` (единственное соединение, ленивый `getDb()`, `registerInitializer`); `index.ts` реэкспортирует `getDb`, `categories.ts` импортирует из `connection`.
-- 🐛 Попутно починено: порядок инициализации на свежей базе, пропущенные колонки в CREATE-схеме, инверсия курсов (симптом: множитель 0.3293 = 1/3.036 вместо курса).
-- Конвертация в статистике и бюджетах (`convertTo`, `db/convert.ts`, деградация при пустом кэше курсов), валюта операции в списках вместо валюты отображения, имя счёта в строках истории и «Последних операций», обе суммы переводов в `TransferItem`, импорт OFX.
-
-### Сессия 2026-12-04
-
-- 🧠 **Биометрия** — `src/components/BiometricGate.tsx`, обёртка в `_layout.tsx`, `expo-local-authentication`. Блокирует при холодном старте и возврате из фона. Онбординг поверх.
-- 📸 **Фото чеков** — `transactions.receipt_uri` (миграция v8→v9, `ALTER TABLE`), `expo-image-picker` + `expo-image`, кнопка «Прикрепить фото» в `TransactionForm`, бейдж на иконке категории в списках, тап → full-screen просмотр.
-- ⚙️ **Настройки — menu-style**: единый скролл, секции «Внешний вид / Управление / Данные / О приложении / Сброс». Подэкраны `src/app/settings/{categories,accounts,tags}.tsx`. Валюта отображения — bottom sheet со списком.
-- 📊 **Статистика — dashboard**: карточка баланса с дельтой к прошлому месяцу, график с «призрачными» барами и суммами в легенде, сегмент Расходы/Доходы с суммами внутри, донат, «По категориям», «Бюджеты».
-- 🏠 **Главная — balance-first**: крупный счёт, «+» у «Последних операций», шаблоны компактными pills внизу.
-- ➕ **Форма операции** — сумма по центру, `CategoryPicker` (bottom sheet с поиском) вместо сетки, дата с иконкой, заметка многострочная.
-- 💱 **Валюта отображения** — `useTheme().currencyCode` (код `"BYN"`/`"USD"`/…, не символ; из `theme.ts` берётся только `DEFAULT_CURRENCY`). Символы — через `symbolFor()` из `utils/currencies.ts`; старая настройка-символ мигрирована через `codeForSymbol`.
-- 📥 **CSV-импорт** — `src/app/settings/import-csv.tsx`, `db/importCsv.ts`, `utils/csv.ts`; маппинг колонок, дедуп по хешу, категории для расходов/доходов. Миграция v9→v10: `transactions.import_hash` + partial UNIQUE INDEX.
-- 🏠 **Главный баланс** = `initial_balance + Σ операций + Σ переводов` (реальный остаток, не netflow месяца). Доходы/расходы под ним — за текущий месяц, подпись «доходы · месяц».
-- ⚙️ В редакторе счёта поле «Текущий баланс» — при сохранении пересчитывается `initial_balance` через дельту.
-- 📜 В истории — фильтр «Без категории» (сентинел `-1`).
-- 🔖 `SavedFilters` поддерживает тип «Переводы».
+**Тесты и CI:** Jest + jest-expo (`utils/*`), GitHub Actions (lint + tsc + test).
 
 ### Следующие шаги (в порядке приоритета)
 
-**Ежедневная польза:**
-
-1. `[ ]` **Индикатор неполноты в `MonthlyChart` и `CategoryDonut`** — сейчас бейдж «≈» показывается, но сами бары/сегменты рендерятся с неполными суммами. Опция: серый цвет баров/сегментов при `incomplete`.
-2. `[ ]` **`getTransferDelta` при пустых курсах** — считает неприведённые суммы как есть, дельта на балансе счёта неточная. После `tryConvertValue` — `null`, «—» на балансе.
-3. `[ ]` **Свайп-навигация между месяцами в `HistoryStats`** — сейчас только через period-фильтр в «Операциях», в «Статистике» переключение месяца через историю.
-4. `[ ]` **Быстрые суммы для `QuickAddSheet`** — кнопки `5 / 10 / 25 / 50` над клавиатурой для мгновенного ввода.
-5. `[ ]` **Скрыть/показать баланс** — глазик в шапке главного, состояние в `app_meta`.
-
-**Точность:** 6. `[ ]` **`transfers.amount` vs `to_amount` в CSV** — при `to_amount = NULL` (переводы до v11) сейчас `COALESCE(to_amount, amount)`. Проверить на реальных данных. 7. `[ ]` **Anchor day для существующих правил** — если правило уже «залипло» на 28-м (создано в феврале), миграция `anchor_day = NULL` сохранит залипание. Пользователю надо отредактировать и выбрать 31-е. Опция: утилита «починить anchor» в настройках.
-
-**Инфраструктура (перед сторами):** 8. `[ ]` Sentry, E2E Maestro, i18n, accessibility, store-ассеты.
+1. `[ ]` **Утилита «Починить anchor»** — для существующих правил, залипших на 28-м (созданы в феврале с start_date=28). Отдельный экран или кнопка в `recurring.tsx`: позволяет задать anchor 31 без пересоздания правила.
+2. `[ ]` **`transfers.amount` vs `to_amount` в CSV** — при `to_amount = NULL` (переводы до v11) сейчас `COALESCE(to_amount, amount)`. Проверить на реальных данных.
+3. `[ ]` **Свайп между месяцами в `HistoryStats`** — технически возможно (в истории нельзя из-за `ReanimatedSwipeable`), но пока покрыто period-фильтром. Делать, если пользователи попросят.
+4. `[ ]` **Инфраструктура перед сторами** — Sentry, E2E Maestro, i18n (ru/en/be), accessibility (`accessibilityLabel` + dynamic type), store-ассеты, deep links `watfin://add?...` после dev build.
+5. `[ ]` **Исторические курсы на дату** — сейчас конвертация по текущему курсу. Нужны снимки `rates_cache` по дням, `convert(amount, from, to, ratesOn(date))`. Самое сложное из оставшегося.
 
 ### Перед стартом новой сессии
 
@@ -248,7 +176,7 @@ src/
     accounts.ts              # CRUD счетов, getDefaultAccount, deleteAccount с переносом
     stats.ts                 # getAppStats для экрана «О приложении»
     reset.ts                 # resetAllData с пересозданием дефолтов
-    transfers.ts             # Переводы с конвертацией (amount + to_amount), getTransferDelta
+    transfers.ts             # Переводы с конвертацией (amount + to_amount)
     importCsv.ts             # Импорт CSV
   utils/
     currencies.ts            # CURRENCIES, CurrencyCode, convert(), formatAmount(), symbolFor(), codeForSymbol()
@@ -318,13 +246,13 @@ const styles = useMemo(() => makeStyles(colors), [colors]);
 
 **Импорт JSON** — `DocumentPicker.getDocumentAsync({ copyToCacheDirectory: false })` + ручное копирование `content://` через `FileSystem.copyAsync` в `documentDirectory` (обход ограничения Expo Go на чтение `file://` из кэша пикера).
 
-**Регулярные операции** (`src/db/recurring.ts`). `processRecurringRules()` вызывается в `_layout.tsx` **только при старте приложения** — не в `useFocusEffect`, иначе дубли. Генерирует транзакции от `next_date` до сегодня, сдвигает `next_date` через `advanceDate()`. Защита от бесконечного цикла — `safety < 365`. Если `next_date > end_date` — правило деактивируется.
+**Регулярные операции** (`src/db/recurring.ts`). `processRecurringRules()` — только в `_layout.tsx` при старте, не в `useFocusEffect`. Генерирует транзакции от `next_date` до сегодня, сдвигает через `advanceDate(next, freq, interval, anchorDay)`, где `anchorDay = rule.anchorDay ?? parseYmd(startDate).getDate()`. `safety < 365` от бесконечного цикла. `next > end_date` → деактивация.
 
 **`advanceDate(ymd, frequency, interval, anchorDay?)`.** Для `monthly`/`yearly` `anchorDay` сохраняет исходное число месяца из `start_date`; `processRecurringRules` передаёт `parseLocalDate(rule.startDate).getDate()`. Без `anchorDay` 31-е «залипает» на 28/29/30 после первого короткого месяца (реальный баг, пойман тестом). Реэкспортируется из `recurring.ts`.
 
 **Бюджеты** (`src/db/budgets.ts`). `UNIQUE (category_id, month)`. Бюджет задаётся в модалке редактирования категории, привязан к календарному месяцу. `HistoryStats`: «Бюджет: X / Y», красный «Превышен» при превышении, пороги 80%/100% для прогресс-бара.
 
-**Миграции БД** (`src/db/index.ts`). Пошаговые через `migrate(db, fromVersion)` с `if (fromVersion < N)`. **Не использовать DROP при `DB_VERSION++`** — только `ALTER TABLE` / `CREATE TABLE IF NOT EXISTS`. Текущая версия — `DB_VERSION = 11`.
+**Миграции БД** (`src/db/index.ts`). ... Текущая версия — `DB_VERSION = 12` (anchor_day).
 
 **Подключение к БД — `src/db/connection.ts`.** Единственное соединение + ленивый `getDb()`. `index.ts` регистрирует инициализатор и реэкспортирует `getDb`. Остальные модули импортируют из `./connection`. Новых require-циклов не заводить.
 
@@ -334,7 +262,7 @@ const styles = useMemo(() => makeStyles(colors), [colors]);
 
 **Курсы — формат «BYN за единицу валюты».** `refreshRates` инвертирует ответ currency-api (usd ≈ 0.329 → в кэш пишется usd ≈ 3.03) **один раз при записи**. `convert(amount, from, to, rates) = amount * rates[from] / rates[to]`, ключи в нижнем регистре. Второй потребитель сырого формата API — инвертировать у него нельзя, хранить два формата тоже нельзя.
 
-**Переводы — две суммы.** `amount` — в валюте отправителя, `to_amount` — в валюте получателя. Читающая сторона берёт свою: `getAccountBalance` — `COALESCE(to_amount, amount)` для входящих; `getTransferDelta` — построчный разбор в JS (SQL не суммирует смешанные валюты). Перевод между разными валютами при незагруженных курсах **отклоняется** — лучше отказать, чем записать мусорную сумму.
+**Переводы — две суммы.** `amount` — в валюте отправителя, `to_amount` — в валюте получателя. Читающая сторона берёт свою: `getAccountBalance` — `COALESCE(to_amount, amount)` для входящих; `getTransferDelta` удалён (не использовался, содержал баг смешивания валют). `getAccountBalance` использует `COALESCE(to_amount, amount)`. Перевод между разными валютами при незагруженных курсах **отклоняется** — лучше отказать, чем записать мусорную сумму.
 
 **`transfers` — отдельная таблица**, не `transactions.type = 'transfer'`: не ломает CHECK в `transactions`, не попадает в доходы/расходы/статистику/бюджеты, не ломает recurring/templates. «Все счёта» → дельта от переводов = 0. Валидации `amount > 0` и `from != to` — CHECK в схеме + дублируются в `addTransfer`/`updateTransfer`. `deleteAccount` удаляет переводы, где счёт участвует (переносить некуда — from и to разные).
 
@@ -416,7 +344,6 @@ const styles = useMemo(() => makeStyles(colors), [colors]);
 - **Правило по биндам (реальный баг).** Значения, зашитые в SQL-строку литералом, не дублировать в `params` — Expo SQLite привязывает параметры по порядку плейсхолдеров, лишний бинд сдвигает все остальные. Симптом был: `IN ('expense', '2026-09', '2026-10')` вместо `IN ('2026-09','2026-10','2026-11')` — тренды занижались вдвое-втрое.
 - **Старые переводы** (до v11) имеют `to_amount = NULL`; `COALESCE` страхует (оба счёта тогда были в BYN). Импорт бэкапов старых версий восстанавливает `to_amount`/`currency` как `NULL` — корректно только для записей до v11. Старые операции получают валюту при первом редактировании.
 - **Ловушка с `DB_VERSION`.** Если версию поднять **после** успешного запуска — блок миграции не выполнится (`user_version` уже равен новой). Лечится повторным `+1` и переименованием `if (fromVersion < N)`. Поэтому сейчас `11`, а не `10`.
-- **`getTransferDelta` при недоступных курсах** считает неприведённые суммы как есть — дельта может быть неточной на смешанной валюте (единственный сценарий: кэш курсов пуст/устарел).
 - **Переводы между валютами при пустом кэше курсов невозможны** (осознанно) — при первом запуске без сети нужен «Обновить курсы» после появления сети.
 - **Переводы не входят в статистику доход/расход** (`getMonthlyTotals`, `getCategoryStats`, `getMonthlyTotalsRange`, `getBudgetsForMonth`) — осознанно: перевод не доход и не расход. Баланс счёта при этом учитывает. «Все счёта» → переводы взаимокомпенсируются.
 - **Тренды по категориям — только для расходов.** Осознанно: у доходов семантика роста/снижения обратная (+38% к среднему — хорошо, а не плохо), цвета пришлось бы инвертировать. Расширение — по запросу.
@@ -427,9 +354,6 @@ const styles = useMemo(() => makeStyles(colors), [colors]);
 - В светлой теме `balance`/`summaryBalance` используют `colors.goldBright` — на белом фоне бледновато. Кандидат на замену на `colors.gold`.
 - `src/hooks/use-color-scheme.web.ts` — остаток шаблона Expo (SSR-гидратация); для iOS/Android-only можно удалить.
 - Метка `balanceLabel` на главном — «Баланс», а не «Баланс за месяц»: семантика изменилась на «остаток счёта».
-- **Свайп месяцев в истории — намеренно не сделано**: конфликт с `ReanimatedSwipeable` на строках (свайп строки = листание месяца). Если понадобится — только через отдельные кнопки-стрелки, не жест.
-- **`Date.now()` / `new Date()` в рендере — правило `react-hooks/purity`.** В `fmtDayHeader` (index.tsx) и `lastBackupLabel` (settings.tsx) — точечные `// eslint-disable-next-line` оправданы: значения зависят от «сейчас», но не от пропсов/состояния.
-- **`convertValue` (silent) vs `tryConvertValue` (явный null).** `getMonthlyTotals` уже на `tryConvertValue` — возвращает `incomplete: true`, карточка баланса показывает `—`. Остальные (`getCategoryStats`, `getMonthlyTotalsRange`, `getCategoryAverages`) пока на `convertValue`: при пустых курсах молча дают 0, статистика занижается. Следующий шаг — перевести.
 - **`tryConvertValue` vs `convertValue`.** `getMonthlyTotals`, `getCategoryStats`, `getMonthlyTotalsRange`, `getCategoryAverages` — на `tryConvertValue`, флаг `incomplete`. `balance.ts` (`getBalanceSummary`, `getMonthTotalsConverted`) уже имел `incomplete` до этого — не трогаем. `convertValue` остался только в старых местах `HistoryStats` (тренды частично) — при следующем касании перевести.
 - **Period-фильтр «7 дней / Сегодня»** в истории: `getTransactionsByRange` и `getTransfersByRange` — отдельные запросы, не через `getTransactionsByMonth`. При добавлении новых полей в `transactions` (например, тегов отдельной колонкой) — обновлять оба метода.
 
