@@ -46,7 +46,7 @@ import { parseLocalDate, toLocalYmd } from "../../utils/dates";
 import { getAccounts, getDefaultAccount } from "../../db/accounts";
 import { getBalanceSummary, getMonthTotalsConverted } from "../../db/balance";
 import { symbolFor } from "../../utils/currencies";
-import { getSetting, setSetting } from "../../db/settings";
+import { setSetting } from "../../db/settings";
 
 /** Тип ссылки на горизонтальный пейджер страниц. */
 type ScrollViewInstance = ComponentRef<typeof ScrollView>;
