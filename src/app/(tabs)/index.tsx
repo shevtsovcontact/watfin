@@ -1,3 +1,18 @@
+/**
+ * Экран «Главное» — сводка и последние операции.
+ *
+ * Устройство:
+ *   - если счетов несколько, страницы собираются в горизонтальный пейджер:
+ *     первая — сводная «Все счета» (суммы в валюте отображения),
+ *     остальные — по одному на счёт (суммы в валюте счёта);
+ *   - на каждой странице: карточка баланса, предупреждение о счетах
+ *     без курса (только на сводной), ближайшие регулярные операции,
+ *     последние транзакции с группировкой по дням;
+ *   - быстрые шаблоны операций (QuickTemplates) и шторка быстрого
+ *     добавления (QuickAddSheet) привязаны к текущей странице пейджера;
+ *   - данные перезагружаются при каждом фокусе на экране.
+ */
+
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { ComponentRef } from "react";
 import {
@@ -16,9 +31,10 @@ import { Ionicons } from "@expo/vector-icons";
 
 import Skeleton from "../../components/Skeleton";
 import QuickTemplates from "../../components/QuickTemplates";
+import QuickAddSheet from "../../components/QuickAddSheet";
 
 import { radius, useTheme, type ThemeColors } from "../../theme/theme";
-import { type } from "../../theme/fonts";
+import { type as typeStyles } from "../../theme/fonts";
 import {
   getMonthlyTotals,
   getRecentTransactions,
@@ -28,28 +44,38 @@ import {
 import { getUpcomingRules, type UpcomingRule } from "../../db/recurring";
 import { parseLocalDate, toLocalYmd } from "../../utils/dates";
 import { getAccounts, getDefaultAccount } from "../../db/accounts";
-import { getBalanceSummary, getMonthTotalsConverted } from "../../db/balance"; // v11
-import { symbolFor } from "../../utils/currencies"; // v11
-import QuickAddSheet from "../../components/QuickAddSheet";
+import { getBalanceSummary, getMonthTotalsConverted } from "../../db/balance";
+import { symbolFor } from "../../utils/currencies";
 
+/** Тип ссылки на горизонтальный пейджер страниц. */
 type ScrollViewInstance = ComponentRef<typeof ScrollView>;
 
+/**
+ * Страница пейджера: один счёт или сводная «Все счета».
+ * Суммы уже приведены к валюте страницы (`currency`).
+ */
 type Page = {
   key: string;
+  /** null — сводная страница по всем счетам. */
   accountId: number | null;
   label: string;
-  currency: string; // v11: код валюты, в которой показываются суммы страницы
+  /** Код валюты, в которой показываются суммы страницы. */
+  currency: string;
   totals: { income: number; expense: number; balance: number };
   recent: TransactionWithCategory[];
-  incomplete: number; // v11: счетов без курса (только для сводной страницы)
+  /** Счетов без курса (актуально только для сводной страницы). */
+  incomplete: number;
   upcoming: UpcomingRule[];
 };
 
+/** Форматирование числа: разделители по локали, без лишних нулей. */
 const fmt = (n: number) =>
   n.toLocaleString("ru-RU", { maximumFractionDigits: 2 });
 
+/** Сколько последних операций показывается на странице. */
 const RECENT_LIMIT = 7;
 
+/** Группировка операций по дате с сохранением порядка появления. */
 const groupByDate = (items: TransactionWithCategory[]) => {
   const groups = new Map<string, TransactionWithCategory[]>();
   for (const t of items) {
@@ -60,6 +86,9 @@ const groupByDate = (items: TransactionWithCategory[]) => {
   return [...groups.entries()].map(([date, data]) => ({ date, data }));
 };
 
+/**
+ * Заголовок дня: «Сегодня» / «Вчера» либо «8 марта, сб».
+ */
 const fmtDayHeader = (ymd: string) => {
   const today = toLocalYmd(new Date());
   const yesterday = toLocalYmd(new Date(Date.now() - 86_400_000));
@@ -73,6 +102,7 @@ const fmtDayHeader = (ymd: string) => {
   });
 };
 
+/** Сколько полных дней осталось до даты (от сегодняшнего полуночи). */
 const daysUntil = (ymd: string) => {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -81,19 +111,23 @@ const daysUntil = (ymd: string) => {
   );
 };
 
+/** Человекочитаемая подпись «через N дней» с учётом склонений. */
 const relLabel = (n: number) => {
   if (n <= 0) return "сегодня";
   if (n === 1) return "завтра";
   if (n === 2) return "послезавтра";
+  // 2–4 (кроме 12–14) — «дня», иначе «дней».
   const mod10 = n % 10;
   const word = mod10 >= 2 && mod10 <= 4 && (n < 12 || n > 14) ? "дня" : "дней";
   return `через ${n} ${word}`;
 };
 
 export default function HomeScreen() {
-  const { colors, currencyCode } = useTheme(); // v11: символ теперь из symbolFor()
+  const { colors, currencyCode } = useTheme();
   const router = useRouter();
+  // Стили пересобираются только при смене темы.
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  // Ширина экрана = ширина страницы пейджера.
   const { width: SCREEN_W } = useWindowDimensions();
   const scrollRef = useRef<ScrollViewInstance>(null);
 
@@ -102,10 +136,17 @@ export default function HomeScreen() {
   const [pageIndex, setPageIndex] = useState(0);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
 
+  /**
+   * Сборка страниц.
+   * Для каждого счёта — итоги месяца, баланс и регулярки в валюте счёта.
+   * Если счетов больше одного, первой добавляется сводная страница,
+   * где всё конвертируется в валюту отображения.
+   */
   const load = useCallback(async () => {
     setLoading(true);
     try {
       let accs = await getAccounts();
+      // На первом запуске счёта нет — создаём счёт по умолчанию.
       if (accs.length === 0) {
         await getDefaultAccount();
         accs = await getAccounts();
@@ -113,7 +154,7 @@ export default function HomeScreen() {
       const now = new Date();
       const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 
-      // Страницы отдельных счетов — суммы в валюте самого счёта
+      // Страницы отдельных счетов — суммы в валюте самого счёта.
       const built: Page[] = await Promise.all(
         accs.map(async (a) => {
           const base = await getMonthlyTotals(month, a.id);
@@ -132,7 +173,7 @@ export default function HomeScreen() {
         })
       );
 
-      // Сводная страница — всё в валюте отображения
+      // Сводная страница — всё в валюте отображения.
       if (accs.length > 1) {
         const [summary, totals, recent, upcomingAll] = await Promise.all([
           getBalanceSummary(currencyCode),
@@ -143,7 +184,7 @@ export default function HomeScreen() {
         built.unshift({
           key: "all",
           accountId: null,
-          label: "Все счёта",
+          label: "Все счета",
           currency: currencyCode,
           totals: {
             income: totals.income,
@@ -157,12 +198,14 @@ export default function HomeScreen() {
       }
 
       setPages(built);
+      // Индекс не должен «улететь», если страниц стало меньше (удалён счёт).
       setPageIndex((prev) => Math.min(prev, Math.max(0, built.length - 1)));
     } finally {
       setLoading(false);
     }
   }, [currencyCode]);
 
+  // Данные перезагружаются при каждом возврате на экран.
   useFocusEffect(
     useCallback(() => {
       load();
@@ -170,18 +213,22 @@ export default function HomeScreen() {
   );
 
   const showPager = pages.length > 1;
+  // Защита на случай рассинхронизации индекса и числа страниц.
   const safeIndex = Math.min(pageIndex, Math.max(0, pages.length - 1));
 
+  /** Определение текущей страницы по моменту окончания прокрутки. */
   const onMomentum = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const idx = Math.round(e.nativeEvent.contentOffset.x / SCREEN_W);
     if (idx !== pageIndex) setPageIndex(idx);
   };
 
+  /** Переход на страницу по тапу на точку-индикатор. */
   const goTo = (idx: number) => {
     setPageIndex(idx);
     scrollRef.current?.scrollTo({ x: idx * SCREEN_W, animated: true });
   };
 
+  // Скелетон: пока данные не загружены или счетов ещё нет.
   if (loading || pages.length === 0) {
     return (
       <View style={styles.screen}>
@@ -211,6 +258,9 @@ export default function HomeScreen() {
     );
   }
 
+  /**
+   * Превращение списка операций в плоскую ленту с заголовками дней.
+   */
   const flatRecent = (items: TransactionWithCategory[]) =>
     groupByDate(items).flatMap((g) => [
       { kind: "header" as const, date: g.date },
@@ -219,6 +269,7 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.screen}>
+      {/* Индикатор страниц пейджера. */}
       {showPager && (
         <View style={styles.dotsRow}>
           {pages.map((p, i) => (
@@ -234,6 +285,8 @@ export default function HomeScreen() {
         </View>
       )}
 
+      {/* Горизонтальный пейджер страниц. Ключ по числу страниц
+          пересоздаёт скролл после добавления/удаления счёта. */}
       <ScrollView
         ref={scrollRef}
         key={pages.length}
@@ -257,6 +310,7 @@ export default function HomeScreen() {
               contentContainerStyle={styles.listContent}
               ListHeaderComponent={
                 <>
+                  {/* Карточка баланса с доходами/расходами за месяц. */}
                   <View style={styles.balanceCard}>
                     <Text style={styles.balanceLabel}>
                       {showPager ? `Баланс · ${page.label}` : "Баланс"}
@@ -280,6 +334,7 @@ export default function HomeScreen() {
                     </View>
                   </View>
 
+                  {/* Предупреждение о счетах без курса — только на сводной. */}
                   {page.incomplete > 0 && (
                     <TouchableOpacity
                       style={styles.incompleteWrap}
@@ -301,6 +356,7 @@ export default function HomeScreen() {
                     </TouchableOpacity>
                   )}
 
+                  {/* Ближайшие регулярные операции (на неделю вперёд). */}
                   {page.upcoming.length > 0 && (
                     <View style={styles.upcomingList}>
                       {page.upcoming.map((r) => (
@@ -345,6 +401,7 @@ export default function HomeScreen() {
                     </View>
                   )}
 
+                  {/* Заголовок секции последних операций + кнопка добавления. */}
                   <View style={styles.sectionHeader}>
                     <Text style={styles.sectionTitle}>Последние операции</Text>
                     <TouchableOpacity
@@ -360,6 +417,7 @@ export default function HomeScreen() {
                 </>
               }
               renderItem={({ item }) => {
+                // Заголовок дня.
                 if (item.kind === "header") {
                   return (
                     <Text style={styles.dayHeader}>
@@ -367,6 +425,7 @@ export default function HomeScreen() {
                     </Text>
                   );
                 }
+                // Строка операции: иконка категории, название, заметка, сумма.
                 const tx = item.data;
                 const isIncome = tx.type === "income";
                 return (
@@ -405,6 +464,7 @@ export default function HomeScreen() {
                         {fmt(tx.amount)}{" "}
                         {symbolFor(tx.currency ?? page.currency)}
                       </Text>
+                      {/* Счёт показывается только на сводной странице. */}
                       {page.accountId == null && tx.accountName && (
                         <Text style={styles.txAccountName}>
                           {tx.accountName}
@@ -415,6 +475,7 @@ export default function HomeScreen() {
                 );
               }}
               ListEmptyComponent={
+                // Совсем пусто — онбординг с кнопкой добавления.
                 <View style={styles.emptyWrap}>
                   <View style={styles.emptyIcon}>
                     <Ionicons
@@ -441,6 +502,8 @@ export default function HomeScreen() {
         ))}
       </ScrollView>
 
+      {/* Быстрые шаблоны и шторка быстрого добавления
+          работают с счётом текущей страницы пейджера. */}
       <View style={styles.templatesBottom}>
         <QuickTemplates
           onAdded={load}
@@ -457,10 +520,18 @@ export default function HomeScreen() {
   );
 }
 
+/**
+ * Стили экрана. Зависят только от палитры темы,
+ * поэтому собираются один раз на тему, а не на каждый рендер.
+ */
 const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
+    /* --- Основа --- */
     screen: { flex: 1, backgroundColor: colors.background },
+    page: { paddingHorizontal: 16 },
+    listContent: { paddingBottom: 8 },
 
+    /* --- Индикатор пейджера --- */
     dotsRow: {
       flexDirection: "row",
       justifyContent: "center",
@@ -480,9 +551,7 @@ const makeStyles = (colors: ThemeColors) =>
       backgroundColor: colors.goldBright,
     },
 
-    page: { paddingHorizontal: 16 },
-    listContent: { paddingBottom: 8 },
-
+    /* --- Карточка баланса --- */
     balanceCard: {
       backgroundColor: colors.surface,
       borderRadius: radius.l,
@@ -491,15 +560,22 @@ const makeStyles = (colors: ThemeColors) =>
       marginBottom: 24,
     },
     balanceLabel: {
-      ...type.caption,
+      ...typeStyles.caption,
       color: colors.textSecondary,
       marginBottom: 8,
     },
-    balance: { ...type.balance, color: colors.goldBright },
+    balance: { ...typeStyles.balance, color: colors.goldBright },
     balanceRow: { flexDirection: "row", gap: 24, marginTop: 12 },
-    income: { ...type.amount, color: colors.income },
-    expense: { ...type.amount, color: colors.expense },
+    balanceCol: { alignItems: "center", gap: 2 },
+    balanceSub: {
+      ...typeStyles.caption,
+      color: colors.textMuted,
+      fontSize: 11,
+    },
+    income: { ...typeStyles.amount, color: colors.income },
+    expense: { ...typeStyles.amount, color: colors.expense },
 
+    /* --- Предупреждение о неполном своде --- */
     incompleteWrap: {
       flexDirection: "row",
       alignItems: "center",
@@ -510,19 +586,52 @@ const makeStyles = (colors: ThemeColors) =>
       paddingHorizontal: 12,
     },
     incompleteHint: {
-      ...type.caption,
+      ...typeStyles.caption,
       color: colors.gold,
       textAlign: "center",
       flexShrink: 1,
     },
 
+    /* --- Регулярные операции --- */
+    upcomingList: {
+      gap: 6,
+      marginBottom: 16,
+    },
+    upcomingRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: radius.m,
+      backgroundColor: colors.surface,
+    },
+    upcomingWhen: {
+      ...typeStyles.caption,
+      fontSize: 12,
+      color: colors.textMuted,
+      fontWeight: "600",
+      minWidth: 52,
+    },
+    upcomingName: {
+      ...typeStyles.caption,
+      color: colors.textSecondary,
+      flex: 1,
+    },
+    upcomingAmount: {
+      ...typeStyles.caption,
+      fontWeight: "700",
+      fontVariant: ["tabular-nums"],
+    },
+
+    /* --- Секция «Последние операции» --- */
     sectionHeader: {
       flexDirection: "row",
       justifyContent: "space-between",
       alignItems: "center",
       marginBottom: 12,
     },
-    sectionTitle: { ...type.h2, color: colors.textPrimary },
+    sectionTitle: { ...typeStyles.h2, color: colors.textPrimary },
     addBtn: {
       width: 30,
       height: 30,
@@ -534,6 +643,7 @@ const makeStyles = (colors: ThemeColors) =>
       borderColor: colors.border,
     },
 
+    /* --- Строка операции --- */
     txRow: {
       flexDirection: "row",
       alignItems: "center",
@@ -553,26 +663,28 @@ const makeStyles = (colors: ThemeColors) =>
     txEmoji: { fontSize: 20 },
     txTextBlock: { flex: 1 },
     txCategory: {
-      ...type.body,
+      ...typeStyles.body,
       color: colors.textPrimary,
       fontWeight: "600",
     },
     txNote: {
-      ...type.caption,
+      ...typeStyles.caption,
       color: colors.textMuted,
       marginTop: 2,
     },
     txAmount: {
-      ...type.amount,
+      ...typeStyles.amount,
       fontVariant: ["tabular-nums"],
     },
     txAmountBlock: { alignItems: "flex-end" },
     txAccountName: {
-      ...type.caption,
+      ...typeStyles.caption,
       color: colors.textMuted,
       fontSize: 10,
       marginTop: 1,
     },
+
+    /* --- Пустое состояние --- */
     emptyWrap: { alignItems: "center", paddingVertical: 24, gap: 6 },
     emptyIcon: {
       width: 56,
@@ -583,9 +695,9 @@ const makeStyles = (colors: ThemeColors) =>
       justifyContent: "center",
       marginBottom: 6,
     },
-    emptyTitle: { ...type.h2, color: colors.textPrimary },
+    emptyTitle: { ...typeStyles.h2, color: colors.textPrimary },
     emptyHint: {
-      ...type.caption,
+      ...typeStyles.caption,
       color: colors.textMuted,
       textAlign: "center",
       marginBottom: 12,
@@ -597,11 +709,22 @@ const makeStyles = (colors: ThemeColors) =>
       backgroundColor: colors.goldBright,
     },
     emptyBtnText: {
-      ...type.body,
+      ...typeStyles.body,
       color: colors.onAccent,
       fontWeight: "700",
     },
 
+    /* --- Заголовки дней --- */
+    dayHeader: {
+      ...typeStyles.caption,
+      color: colors.textSecondary,
+      textTransform: "capitalize",
+      marginTop: 12,
+      marginBottom: 6,
+      paddingHorizontal: 2,
+    },
+
+    /* --- Скелетон загрузки --- */
     skeletonList: { gap: 8 },
     skeletonRow: {
       flexDirection: "row",
@@ -613,71 +736,11 @@ const makeStyles = (colors: ThemeColors) =>
     },
     skeletonTextBlock: { flex: 1, gap: 6 },
 
+    /* --- Контейнер быстрых шаблонов --- */
     templatesBottom: {
       paddingHorizontal: 16,
       paddingTop: 8,
       paddingBottom: 88,
       backgroundColor: colors.background,
-    },
-    balanceCol: { alignItems: "center", gap: 2 },
-    balanceSub: { ...type.caption, color: colors.textMuted, fontSize: 11 },
-    upcomingCard: {
-      backgroundColor: colors.surface,
-      borderRadius: radius.l,
-      padding: 14,
-      marginBottom: 24,
-    },
-    upcomingTitle: {
-      ...type.caption,
-      color: colors.textSecondary,
-      fontWeight: "700",
-      textTransform: "uppercase",
-      letterSpacing: 0.5,
-      marginBottom: 8,
-    },
-    upcomingEmoji: { fontSize: 20 },
-    upcomingText: { flex: 1 },
-    upcomingDate: {
-      ...type.caption,
-      color: colors.textMuted,
-      marginTop: 1,
-    },
-    dayHeader: {
-      ...type.caption,
-      color: colors.textSecondary,
-      textTransform: "capitalize",
-      marginTop: 12,
-      marginBottom: 6,
-      paddingHorizontal: 2,
-    },
-    upcomingList: {
-      gap: 6,
-      marginBottom: 16,
-    },
-    upcomingRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 8,
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      borderRadius: radius.m,
-      backgroundColor: colors.surface,
-    },
-    upcomingWhen: {
-      ...type.caption,
-      fontSize: 12,
-      color: colors.textMuted,
-      fontWeight: "600",
-      minWidth: 52,
-    },
-    upcomingName: {
-      ...type.caption,
-      color: colors.textSecondary,
-      flex: 1,
-    },
-    upcomingAmount: {
-      ...type.caption,
-      fontWeight: "700",
-      fontVariant: ["tabular-nums"],
     },
   });
