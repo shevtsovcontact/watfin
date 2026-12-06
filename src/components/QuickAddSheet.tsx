@@ -200,6 +200,19 @@ export default function QuickAddSheet({
             </Text>
           </View>
 
+          <View style={styles.quickAmounts}>
+            {[5, 10, 25, 50, 100].map((v) => (
+              <TouchableOpacity
+                key={v}
+                style={styles.quickAmountChip}
+                onPress={() => setAmount(String(v))}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.quickAmountText}>{v}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
           <Text style={styles.label}>Категория</Text>
           <ScrollView
             horizontal
@@ -355,6 +368,27 @@ const makeStyles = (colors: ThemeColors) =>
     fullText: {
       ...typeStyles.caption,
       color: colors.gold,
+      fontWeight: "700",
+    },
+    quickAmounts: {
+      flexDirection: "row",
+      gap: 6,
+      paddingHorizontal: 16,
+      marginBottom: 8,
+      justifyContent: "center",
+    },
+    quickAmountChip: {
+      flex: 1,
+      paddingVertical: 8,
+      borderRadius: radius.pill,
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: "center",
+    },
+    quickAmountText: {
+      ...typeStyles.caption,
+      color: colors.textPrimary,
       fontWeight: "700",
     },
   });
