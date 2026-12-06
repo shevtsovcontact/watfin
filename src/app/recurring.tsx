@@ -21,6 +21,7 @@ import {
   createRecurringRule,
   deleteRecurringRule,
   getRecurringRules,
+  setAnchorDay,
   toggleRecurringRule,
   type RecurringFrequency,
   type RecurringRule,
@@ -66,6 +67,8 @@ export default function RecurringScreen() {
   const [accountId, setAccountId] = useState<number | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [toDelete, setToDelete] = useState<RecurringRule | null>(null);
+  const [anchorEditor, setAnchorEditor] = useState<RecurringRule | null>(null);
+  const [anchorInput, setAnchorInput] = useState("");
 
   // form state
   const [txType, setTxType] = useState<"income" | "expense">("expense");
@@ -212,9 +215,17 @@ export default function RecurringScreen() {
             >
               <View style={styles.ruleRow}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.ruleTitle}>
-                    {r.note || (r.type === "income" ? "Доход" : "Расход")}
-                  </Text>
+                  <View style={styles.ruleTitleRow}>
+                    <Text style={styles.ruleTitle}>
+                      {r.note || (r.type === "income" ? "Доход" : "Расход")}
+                    </Text>
+                    {(r.frequency === "monthly" || r.frequency === "yearly") &&
+                      r.anchorDay == null && (
+                        <View style={styles.anchorBadge}>
+                          <Text style={styles.anchorBadgeText}>anchor ?</Text>
+                        </View>
+                      )}
+                  </View>
                   <Text style={styles.ruleMeta}>
                     {fmt(r.amount)} {currency} · каждые {r.interval}{" "}
                     {FREQ_LABELS[r.frequency].toLowerCase()}
@@ -225,6 +236,28 @@ export default function RecurringScreen() {
                   </Text>
                 </View>
                 <View style={styles.ruleActions}>
+                  {(r.frequency === "monthly" || r.frequency === "yearly") && (
+                    <TouchableOpacity
+                      onPress={() => {
+                        setAnchorEditor(r);
+                        setAnchorInput(
+                          r.anchorDay != null ? String(r.anchorDay) : ""
+                        );
+                      }}
+                      hitSlop={8}
+                      style={styles.iconBtn}
+                    >
+                      <Ionicons
+                        name="calendar-outline"
+                        size={22}
+                        color={
+                          r.anchorDay != null
+                            ? colors.textSecondary
+                            : colors.gold
+                        }
+                      />
+                    </TouchableOpacity>
+                  )}
                   <TouchableOpacity
                     onPress={() => onToggle(r)}
                     hitSlop={8}
@@ -547,6 +580,91 @@ export default function RecurringScreen() {
         </View>
       </Modal>
 
+      <Modal
+        visible={anchorEditor !== null}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setAnchorEditor(null)}
+      >
+        <View style={styles.modalOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setAnchorEditor(null)}
+          />
+          <View style={styles.modalCard}>
+            <View style={styles.handle} />
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>День списания</Text>
+              <TouchableOpacity
+                onPress={() => setAnchorEditor(null)}
+                hitSlop={8}
+              >
+                <Ionicons name="close" size={22} color={colors.textMuted} />
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.modalHint}>
+              {anchorEditor?.note || "Правило"} · каждые{" "}
+              {anchorEditor?.interval}{" "}
+              {FREQ_LABELS[anchorEditor?.frequency ?? "monthly"].toLowerCase()}
+            </Text>
+
+            <View style={styles.anchorGrid}>
+              {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => {
+                const active = anchorInput === String(d);
+                return (
+                  <TouchableOpacity
+                    key={d}
+                    style={[
+                      styles.anchorCell,
+                      active && styles.anchorCellActive,
+                    ]}
+                    onPress={() => setAnchorInput(String(d))}
+                    activeOpacity={0.7}
+                  >
+                    <Text
+                      style={[
+                        styles.anchorText,
+                        active && styles.anchorTextActive,
+                      ]}
+                    >
+                      {d}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <Text style={styles.modalHint}>
+              Если дня нет в месяце (31 февраля) — списание в последний день
+              месяца.
+            </Text>
+
+            <View style={styles.modalFooter}>
+              <TouchableOpacity
+                style={styles.saveBtn}
+                onPress={async () => {
+                  if (!anchorEditor) return;
+                  const n = Number(anchorInput);
+                  if (n < 1 || n > 31) return;
+                  try {
+                    await setAnchorDay(anchorEditor.id, n);
+                    setAnchorEditor(null);
+                    await load();
+                    toast.show("День списания обновлён", "success");
+                  } catch (e) {
+                    console.error(e);
+                    toast.show(humanError(e, "Не удалось сохранить"), "error");
+                  }
+                }}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.saveText}>Сохранить</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
       <ConfirmDialog
         visible={toDelete !== null}
         title="Удалить правило?"
@@ -585,6 +703,25 @@ const makeStyles = (colors: ThemeColors) =>
       ...typeStyles.body,
       color: colors.textPrimary,
       fontWeight: "600",
+    },
+    ruleTitleRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+    },
+    anchorBadge: {
+      paddingHorizontal: 6,
+      paddingVertical: 1,
+      borderRadius: radius.pill,
+      borderWidth: 1,
+      borderColor: colors.gold,
+    },
+    anchorBadgeText: {
+      ...typeStyles.caption,
+      fontSize: 10,
+      lineHeight: 14,
+      color: colors.gold,
+      fontWeight: "700",
     },
     ruleMeta: { ...typeStyles.caption, color: colors.textMuted, marginTop: 2 },
     ruleActions: { flexDirection: "row", gap: 4 },
@@ -750,4 +887,38 @@ const makeStyles = (colors: ThemeColors) =>
       color: colors.onAccent,
       fontWeight: "700",
     },
+    modalHint: {
+      ...typeStyles.caption,
+      color: colors.textMuted,
+      textAlign: "center",
+      paddingHorizontal: 16,
+    },
+    anchorGrid: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 6,
+      justifyContent: "center",
+      marginVertical: 16,
+      paddingHorizontal: 16,
+    },
+    anchorCell: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    anchorCellActive: {
+      backgroundColor: colors.iceDeep,
+      borderColor: colors.ice,
+    },
+    anchorText: {
+      ...typeStyles.caption,
+      color: colors.textPrimary,
+      fontWeight: "600",
+    },
+    anchorTextActive: { color: colors.onAccent, fontWeight: "700" },
   });

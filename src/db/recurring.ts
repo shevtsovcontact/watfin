@@ -242,3 +242,14 @@ export async function getUpcomingRules(
     params
   );
 }
+
+export async function setAnchorDay(
+  id: number,
+  anchorDay: number | null
+): Promise<void> {
+  const db = await getDb();
+  await db.runAsync("UPDATE recurring_rules SET anchor_day = ? WHERE id = ?", [
+    anchorDay,
+    id,
+  ]);
+}
