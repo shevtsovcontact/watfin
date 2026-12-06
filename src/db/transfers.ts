@@ -200,60 +200,6 @@ export async function getRecentTransfers(
   );
 }
 
-/**
- * Дельта баланса от переводов за месяц.
- * + если счёт — получатель, − если отправитель.
- * Для `accountId == null` — 0 (переводы не меняют общий баланс).
- */
-export async function getTransferDelta(
-  month: string,
-  accountId?: number | null
-): Promise<number> {
-  if (accountId == null) return 0;
-  const db = await getDb();
-  const acc = await db.getFirstAsync<{ currency: string }>(
-    "SELECT currency FROM accounts WHERE id = ?",
-    [accountId]
-  );
-  if (!acc) return 0;
-
-  const rows = await db.getAllAsync<{
-    amount: number;
-    to_amount: number | null;
-    dir: "in" | "out";
-    fromCurrency: string;
-    toCurrency: string;
-  }>(
-    `SELECT t.amount, t.to_amount,
-            CASE WHEN t.to_account_id = ? THEN 'in' ELSE 'out' END AS dir,
-            a1.currency AS fromCurrency,
-            a2.currency AS toCurrency
-     FROM transfers t
-     LEFT JOIN accounts a1 ON a1.id = t.from_account_id
-     LEFT JOIN accounts a2 ON a2.id = t.to_account_id
-     WHERE t.date LIKE ? || '%'
-       AND (t.from_account_id = ? OR t.to_account_id = ?)`,
-    [accountId, month, accountId, accountId]
-  );
-
-  const rates = (await getRates())?.rates ?? null;
-  let delta = 0;
-  for (const r of rows) {
-    const raw = r.dir === "in" ? (r.to_amount ?? r.amount) : -r.amount;
-    const cur = r.dir === "in" ? r.toCurrency : r.fromCurrency;
-    if (cur === acc.currency || cur == null) {
-      delta += raw;
-    } else if (rates) {
-      delta +=
-        convert(Math.abs(raw), cur, acc.currency, rates) * (raw < 0 ? -1 : 1);
-    } else {
-      // курсы недоступны — не искажаем сумму, считаем как есть
-      delta += raw;
-    }
-  }
-  return delta;
-}
-
 /** Все переводы (для экспорта). */
 export async function getAllTransfers(): Promise<Transfer[]> {
   const db = await getDb();
