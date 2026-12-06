@@ -1,3 +1,18 @@
+/**
+ * Экран «История» — лента операций и переводов со статистикой.
+ *
+ * Возможности:
+ *   - две вкладки: «Операции» (FlashList с группировкой по датам)
+ *     и «Статистика» (HistoryStats за выбранный месяц);
+ *   - периоды: месяц (с перелистыванием) / 7 дней / сегодня;
+ *   - фильтры по типу, счёту, категории и тегам (bottom sheet),
+ *     плюс сохранённые фильтры (SavedFilters);
+ *   - поиск по заметке, категории и счёту;
+ *   - удаление записей: одиночное (свайп) и массовое (режим выбора
+ *     через длинное нажатие), с подтверждением через ConfirmDialog;
+ *   - одновременное раскрытие только одного свайп-элемента списка.
+ */
+
 import { useCallback, useMemo, useRef, useState } from "react";
 import {
   Modal,
@@ -12,6 +27,7 @@ import {
 import { useFocusEffect, useRouter } from "expo-router";
 import { FlashList } from "@shopify/flash-list";
 import { Ionicons } from "@expo/vector-icons";
+
 import { radius, useTheme, type ThemeColors } from "../../theme/theme";
 import { type as typeStyles } from "../../theme/fonts";
 import {
@@ -41,24 +57,34 @@ import type { SavedFilter } from "../../db/savedFilters";
 import { useToast, humanError } from "../../components/Toast";
 import { extractTags, hasTag } from "../../utils/tags";
 
+/* ------------------------------------------------------------------ */
+/* Вспомогательные функции работы с датами                             */
+/* ------------------------------------------------------------------ */
+
+/** Ключ месяца в формате "YYYY-MM". */
 const monthKey = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 
+/** Дата в формате "YYYY-MM-DD" (формат, который ждёт БД). */
 const toYmd = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 const todayYmd = () => toYmd(new Date());
+
+/** Начало недели «последних 7 дней» — 6 дней назад включительно. */
 const weekAgoYmd = () => {
   const d = new Date();
   d.setDate(d.getDate() - 6);
   return toYmd(d);
 };
 
+/** Сдвигает ключ месяца на delta месяцев (безопасно переходит через год). */
 const shiftMonth = (key: string, delta: number) => {
   const [y, m] = key.split("-").map(Number);
   return monthKey(new Date(y, m - 1 + delta, 1));
 };
 
+/** "2025-03" -> "март 2025" для заголовка периода. */
 const formatMonthLabel = (key: string) => {
   const [y, m] = key.split("-").map(Number);
   return new Date(y, m - 1, 1).toLocaleDateString("ru-RU", {
@@ -67,6 +93,7 @@ const formatMonthLabel = (key: string) => {
   });
 };
 
+/** "2025-03-08" -> "8 марта, сб" для заголовка секции списка. */
 const formatDateLabel = (ymd: string) => {
   const [y, m, d] = ymd.split("-").map(Number);
   return new Date(y, m - 1, d).toLocaleDateString("ru-RU", {
@@ -76,28 +103,43 @@ const formatDateLabel = (ymd: string) => {
   });
 };
 
+/* ------------------------------------------------------------------ */
+/* Типы и константы                                                    */
+/* ------------------------------------------------------------------ */
+
 type HistoryTab = "operations" | "stats";
 type TxFilter = "all" | TxType | "transfer";
+
+/** Псевдо-id для виртуального пункта «Без категории». */
 const NO_CATEGORY = -1;
 
+/** Элемент ленты: обычная операция или перевод. */
 type HistoryItem =
   | { kind: "tx"; data: TransactionWithCategory }
   | { kind: "transfer"; data: TransferWithAccounts };
 
+/** Плоский элемент списка FlashList: либо заголовок-разделитель, либо запись. */
 type FlatItem = { kind: "section"; date: string } | HistoryItem;
 
+/** Стабильный ключ элемента (нужен для режима выбора). */
 const itemKey = (item: FlatItem) => {
   if (item.kind === "section") return `sec-${item.date}`;
   if (item.kind === "tx") return `tx-${item.data.id}`;
   return `tr-${item.data.id}`;
 };
 
+/* ------------------------------------------------------------------ */
+/* Экран истории                                                       */
+/* ------------------------------------------------------------------ */
+
 export default function HistoryScreen() {
   const { colors } = useTheme();
+  // Стили пересобираются только при смене темы.
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const router = useRouter();
   const toast = useToast();
 
+  // --- Состояние вкладок и фильтров ---
   const [tab, setTab] = useState<HistoryTab>("operations");
   const [filter, setFilter] = useState<TxFilter>("all");
   const [categoryFilter, setCategoryFilter] = useState<number | null>(null);
@@ -106,12 +148,15 @@ export default function HistoryScreen() {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [query, setQuery] = useState("");
+
+  // --- Состояние периода и данных ---
   const [month, setMonth] = useState(monthKey(new Date()));
   const [period, setPeriod] = useState<"month" | "week" | "today">("month");
   const [txs, setTxs] = useState<TransactionWithCategory[]>([]);
   const [transfers, setTransfers] = useState<TransferWithAccounts[]>([]);
   const [loading, setLoading] = useState(true);
 
+  // --- Режим массового выбора и удаления ---
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<{
@@ -122,11 +167,17 @@ export default function HistoryScreen() {
   const currentMonthKey = monthKey(new Date());
   const isCurrentMonth = month === currentMonthKey;
   const selectionActive = selectedIds.size > 0;
+  // Количество активных доп. фильтров — для бейджа на кнопке «Фильтры».
   const activeFilterCount =
     (accountFilter !== null ? 1 : 0) +
     (categoryFilter !== null ? 1 : 0) +
     (tagFilter !== null ? 1 : 0);
 
+  /**
+   * Загрузка операций и переводов под текущий период.
+   * Ошибки не перехватываются намеренно: вызывающий код (useFocusEffect)
+   * управляет индикатором, а данные остаются предыдущими.
+   */
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -152,6 +203,7 @@ export default function HistoryScreen() {
     }
   }, [month, accountFilter, period]);
 
+  // При каждом фокусе: перезагрузка данных, список счетов и сброс выбора.
   useFocusEffect(
     useCallback(() => {
       load();
@@ -160,6 +212,11 @@ export default function HistoryScreen() {
     }, [load])
   );
 
+  /**
+   * Ссылка на раскрытый свайп-элемент.
+   * Раскрытие нового автоматически закрывает предыдущий —
+   * одновременно открыт максимум один.
+   */
   const openSwipeRef = useRef<{ close: () => void } | null>(null);
 
   const handleSwipeOpen = (handle: { close: () => void } | null) => {
@@ -169,6 +226,7 @@ export default function HistoryScreen() {
     openSwipeRef.current = handle;
   };
 
+  // Категории, доступные для фильтра, — собираются из загруженных операций.
   const activeCategories = useMemo(() => {
     if (filter === "transfer") return [];
     const map = new Map<
@@ -191,16 +249,19 @@ export default function HistoryScreen() {
       }
     }
     const list = [...map.values()];
+    // Операции без категории отображаются отдельным пунктом.
     if (hasNull)
       list.push({ id: NO_CATEGORY, name: "Без категории", emoji: null });
     return list;
   }, [txs, filter]);
 
+  /** Выбранная категория — для отображения её имени в чипе фильтра. */
   const selectedCategory = useMemo(
     () => activeCategories.find((c) => c.id === categoryFilter) ?? null,
     [activeCategories, categoryFilter]
   );
 
+  // Теги из заметок операций (уникальные, в порядке первого появления).
   const allTags = useMemo(() => {
     if (filter === "transfer") return [];
     const seen = new Set<string>();
@@ -218,10 +279,13 @@ export default function HistoryScreen() {
     return out;
   }, [txs, filter]);
 
+  // Применение фильтров и поиска к операциям и переводам.
   const filteredItems = useMemo(() => {
     const q = query.trim().toLowerCase();
     const items: HistoryItem[] = [];
 
+    // Переводы показываются только на «Все» и «Переводы»;
+    // поиск — по заметке и названиям обоих счетов.
     if (filter === "all" || filter === "transfer") {
       for (const tr of transfers) {
         if (q) {
@@ -234,6 +298,8 @@ export default function HistoryScreen() {
       }
     }
 
+    // Операции: фильтры по типу, категории, тегу и поиску
+    // (заметка или название категории).
     if (filter !== "transfer") {
       for (const t of txs) {
         if (filter !== "all" && t.type !== filter) continue;
@@ -255,6 +321,7 @@ export default function HistoryScreen() {
     return items;
   }, [txs, transfers, filter, query, categoryFilter, tagFilter]);
 
+  // Разбиение ленты на секции по датам: новые сверху.
   const flatItems = useMemo<FlatItem[]>(() => {
     const groups: Record<string, HistoryItem[]> = {};
     for (const item of filteredItems) {
@@ -270,6 +337,7 @@ export default function HistoryScreen() {
     return out;
   }, [filteredItems]);
 
+  /** Смена типа операций сбрасывает фильтры категории и тега. */
   const handleSetTypeFilter = (f: TxFilter) => {
     if (f === filter) return;
     setFilter(f);
@@ -292,6 +360,7 @@ export default function HistoryScreen() {
     setSelectedIds(new Set());
   };
 
+  /** Переключение элемента в режиме массового выбора. */
   const toggleSelection = (key: string) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
@@ -301,6 +370,7 @@ export default function HistoryScreen() {
     });
   };
 
+  /** Тап: в режиме выбора — переключение отметки, иначе — переход к правке. */
   const handlePress = (item: HistoryItem) => {
     if (selectionActive) {
       toggleSelection(itemKey(item));
@@ -323,6 +393,7 @@ export default function HistoryScreen() {
     toggleSelection(itemKey(item));
   };
 
+  /** Применение сохранённого фильтра из bottom sheet. */
   const applySavedFilter = (f: SavedFilter) => {
     setFilter(f.type);
     setCategoryFilter(f.categoryId);
@@ -330,6 +401,7 @@ export default function HistoryScreen() {
     setSelectedIds(new Set());
   };
 
+  /** Массовое удаление выбранных операций и переводов. */
   const confirmBulkDeleteAction = async () => {
     const keys = [...selectedIds];
     const txIds: number[] = [];
@@ -354,6 +426,7 @@ export default function HistoryScreen() {
     }
   };
 
+  /** Удаление одной записи (через свайп). */
   const confirmSingleDelete = async () => {
     if (!pendingDelete) return;
     try {
@@ -373,6 +446,7 @@ export default function HistoryScreen() {
     }
   };
 
+  // Текст пустого состояния — отражает, какой именно фильтр дал пусто.
   const hasQuery = query.trim().length > 0;
   const emptyText = hasQuery
     ? "Ничего не найдено"
@@ -396,6 +470,8 @@ export default function HistoryScreen() {
 
   return (
     <View style={styles.container}>
+      {/* Шапка: в режиме выбора — панель выделения, иначе — заголовок, */}
+      {/* вкладки, период, поиск и фильтры. */}
       {selectionActive ? (
         <View style={styles.selectionBar}>
           <TouchableOpacity
@@ -426,6 +502,8 @@ export default function HistoryScreen() {
               <Ionicons name="search" size={22} color={colors.textPrimary} />
             </TouchableOpacity>
           </View>
+
+          {/* Переключатель «Операции / Статистика». */}
           <View style={styles.tabsRow}>
             <TouchableOpacity
               style={[styles.tab, tab === "operations" && styles.tabActive]}
@@ -455,6 +533,7 @@ export default function HistoryScreen() {
             </TouchableOpacity>
           </View>
 
+          {/* Чипы периода — только на вкладке «Операции». */}
           {tab === "operations" && (
             <View style={styles.periodRow}>
               <TouchableOpacity
@@ -511,6 +590,7 @@ export default function HistoryScreen() {
             </View>
           )}
 
+          {/* Период: навигация по месяцам либо статичная подпись. */}
           {period === "month" ? (
             <View style={styles.monthRow}>
               <TouchableOpacity
@@ -519,6 +599,7 @@ export default function HistoryScreen() {
               >
                 <Text style={styles.monthArrow}>‹</Text>
               </TouchableOpacity>
+              {/* Тап по названию месяца возвращает к текущему. */}
               <TouchableOpacity
                 style={styles.monthLabelWrap}
                 onPress={goToToday}
@@ -551,6 +632,7 @@ export default function HistoryScreen() {
 
           {tab === "operations" && (
             <>
+              {/* Поисковая строка с кнопкой очистки. */}
               <View style={styles.searchRow}>
                 <TextInput
                   style={styles.searchInput}
@@ -572,6 +654,7 @@ export default function HistoryScreen() {
                 )}
               </View>
 
+              {/* Чипы типа операций + кнопка «Фильтры» с бейджем. */}
               <View style={styles.filterRow}>
                 <FilterChip
                   label="Все"
@@ -618,6 +701,7 @@ export default function HistoryScreen() {
                 </TouchableOpacity>
               </View>
 
+              {/* Активные доп. фильтры — удаляемые чипы под строкой фильтров. */}
               {(accountFilter !== null ||
                 categoryFilter !== null ||
                 tagFilter !== null) && (
@@ -686,6 +770,7 @@ export default function HistoryScreen() {
         </>
       )}
 
+      {/* Тело экрана: скелетон -> список операций либо блок статистики. */}
       {tab === "operations" ? (
         loading ? (
           <View style={styles.skeletonList}>
@@ -706,6 +791,7 @@ export default function HistoryScreen() {
             keyExtractor={itemKey}
             getItemType={(item) => item.kind}
             renderItem={({ item }) => {
+              // Заголовок-разделитель с датой.
               if (item.kind === "section") {
                 return (
                   <Text style={styles.sectionHeader}>
@@ -744,6 +830,8 @@ export default function HistoryScreen() {
                 />
               );
             }}
+            // Пусто из-за фильтров/поиска — просто текст,
+            // совершенно пустой период — полноценный EmptyState с CTA.
             ListEmptyComponent={
               hasQuery ||
               categoryFilter !== null ||
@@ -774,6 +862,7 @@ export default function HistoryScreen() {
         <HistoryStats month={month} accountId={accountFilter} />
       )}
 
+      {/* Bottom sheet с фильтрами: счёт, категория, теги, сохранённые. */}
       <Modal
         visible={filtersOpen}
         transparent
@@ -781,6 +870,7 @@ export default function HistoryScreen() {
         onRequestClose={() => setFiltersOpen(false)}
       >
         <View style={styles.sheetOverlay}>
+          {/* Закрытие тапом по затемнению. */}
           <Pressable
             style={StyleSheet.absoluteFill}
             onPress={() => setFiltersOpen(false)}
@@ -797,6 +887,7 @@ export default function HistoryScreen() {
               </TouchableOpacity>
             </View>
             <ScrollView contentContainerStyle={styles.sheetContent}>
+              {/* Счёт — показывается, только если счетов больше одного. */}
               {accounts.length > 1 && (
                 <>
                   <Text style={styles.sheetSectionLabel}>Счёт</Text>
@@ -815,7 +906,7 @@ export default function HistoryScreen() {
                           accountFilter === null && styles.sheetChipTextActive,
                         ]}
                       >
-                        Все счёта
+                        Все счета
                       </Text>
                     </TouchableOpacity>
                     {accounts.map((a) => {
@@ -845,6 +936,7 @@ export default function HistoryScreen() {
                 </>
               )}
 
+              {/* Категория — недоступна на вкладке «Переводы». */}
               {filter !== "transfer" && activeCategories.length > 0 && (
                 <>
                   <Text style={styles.sheetSectionLabel}>Категория</Text>
@@ -894,6 +986,7 @@ export default function HistoryScreen() {
                 </>
               )}
 
+              {/* Теги из заметок — недоступны на вкладке «Переводы». */}
               {filter !== "transfer" && allTags.length > 0 && (
                 <>
                   <Text style={styles.sheetSectionLabel}>Теги</Text>
@@ -925,6 +1018,7 @@ export default function HistoryScreen() {
                 </>
               )}
 
+              {/* Сохранённые фильтры — недоступны на вкладке «Переводы». */}
               {filter !== "transfer" && (
                 <>
                   <Text style={styles.sheetSectionLabel}>Сохранённые</Text>
@@ -954,6 +1048,7 @@ export default function HistoryScreen() {
         </View>
       </Modal>
 
+      {/* Подтверждение массового удаления. */}
       <ConfirmDialog
         visible={confirmBulkDelete}
         title={
@@ -967,6 +1062,7 @@ export default function HistoryScreen() {
         onCancel={() => setConfirmBulkDelete(false)}
       />
 
+      {/* Подтверждение удаления одиночной записи (свайп). */}
       <ConfirmDialog
         visible={pendingDelete !== null}
         title={
@@ -983,6 +1079,13 @@ export default function HistoryScreen() {
   );
 }
 
+/**
+ * Чип типа операций («Все», «Расходы», …).
+ * Активный цвет можно переопределить (расходы — красный, доходы — зелёный).
+ *
+ * Стили вынесены в отдельную фабрику: чипу нужен лишь маленький
+ * набор стилей, а не весь makeStyles экрана.
+ */
 function FilterChip({
   label,
   active,
@@ -995,7 +1098,8 @@ function FilterChip({
   onPress: () => void;
 }) {
   const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  // Собираются один раз на тему.
+  const styles = useMemo(() => makeChipStyles(colors), [colors]);
   return (
     <TouchableOpacity
       style={[
@@ -1018,8 +1122,44 @@ function FilterChip({
   );
 }
 
+/**
+ * Стили чипа типа операций. Зависят только от палитры темы.
+ */
+const makeChipStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    filterChip: {
+      flex: 1,
+      minHeight: 32,
+      paddingHorizontal: 4,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    filterText: {
+      ...typeStyles.caption,
+      fontSize: 12,
+      lineHeight: 16,
+      color: colors.textSecondary,
+      fontWeight: "600",
+      textAlign: "center",
+    },
+    filterTextActive: { color: colors.onAccent },
+  });
+
+/* ------------------------------------------------------------------ */
+/* Стили                                                               */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Стили экрана. Зависят только от палитры темы,
+ * поэтому собираются один раз на тему, а не на каждый рендер.
+ */
 const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
+    /* --- Основа --- */
     container: { flex: 1, backgroundColor: colors.background },
     title: {
       ...typeStyles.h1,
@@ -1032,6 +1172,8 @@ const makeStyles = (colors: ThemeColors) =>
       paddingHorizontal: 16,
       marginBottom: 16,
     },
+
+    /* --- Панель массового выбора --- */
     selectionBar: {
       flexDirection: "row",
       alignItems: "center",
@@ -1063,6 +1205,7 @@ const makeStyles = (colors: ThemeColors) =>
       fontWeight: "700",
     },
 
+    /* --- Вкладки «Операции / Статистика» --- */
     tabsRow: {
       flexDirection: "row",
       gap: 8,
@@ -1084,6 +1227,38 @@ const makeStyles = (colors: ThemeColors) =>
     },
     tabTextActive: { color: colors.onAccent },
 
+    /* --- Переключение периода и месяцев --- */
+    periodRow: {
+      flexDirection: "row",
+      gap: 6,
+      paddingHorizontal: 16,
+      marginBottom: 8,
+    },
+    periodChip: {
+      paddingHorizontal: 14,
+      paddingVertical: 6,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    periodChipActive: {
+      backgroundColor: colors.goldBright,
+      borderColor: colors.goldBright,
+    },
+    periodText: {
+      ...typeStyles.caption,
+      color: colors.textSecondary,
+      fontWeight: "600",
+    },
+    periodTextActive: { color: colors.onAccent, fontWeight: "700" },
+    periodLabel: {
+      ...typeStyles.h2,
+      color: colors.textPrimary,
+      textAlign: "center",
+      paddingHorizontal: 16,
+      marginBottom: 12,
+    },
     monthRow: {
       flexDirection: "row",
       alignItems: "center",
@@ -1117,6 +1292,7 @@ const makeStyles = (colors: ThemeColors) =>
       marginTop: 2,
     },
 
+    /* --- Поиск --- */
     searchRow: {
       flexDirection: "row",
       alignItems: "center",
@@ -1147,210 +1323,15 @@ const makeStyles = (colors: ThemeColors) =>
       color: colors.textMuted,
       fontSize: 16,
     },
+
+    /* --- Чипы фильтров --- */
     filterRow: {
       flexDirection: "row",
       gap: 8,
       paddingHorizontal: 16,
       marginBottom: 8,
     },
-    filterChip: {
-      flex: 1,
-      minHeight: 32,
-      paddingHorizontal: 4,
-      borderRadius: radius.pill,
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.border,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    filterText: {
-      ...typeStyles.caption,
-      fontSize: 12,
-      lineHeight: 16,
-      color: colors.textSecondary,
-      fontWeight: "600",
-      textAlign: "center",
-    },
-    filterTextActive: { color: colors.onAccent },
-
-    accountRow: {
-      gap: 6,
-      paddingHorizontal: 16,
-      paddingRight: 24,
-      marginBottom: 8,
-      alignItems: "center",
-    },
-    accountChip: {
-      minHeight: 28,
-      paddingHorizontal: 10,
-      borderRadius: radius.pill,
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.border,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    accountChipActive: {
-      backgroundColor: colors.iceDeep,
-      borderColor: colors.ice,
-    },
-    accountChipText: {
-      ...typeStyles.caption,
-      fontSize: 11,
-      lineHeight: 14,
-      color: colors.textSecondary,
-      fontWeight: "600",
-    },
-    accountChipTextActive: { color: colors.onAccent, fontWeight: "700" },
-
-    tagRow: {
-      gap: 6,
-      paddingHorizontal: 16,
-      paddingRight: 24,
-      marginBottom: 8,
-      alignItems: "center",
-    },
-    tagChip: {
-      minHeight: 26,
-      paddingHorizontal: 10,
-      borderRadius: radius.pill,
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.border,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    tagChipActive: {
-      backgroundColor: colors.goldBright,
-      borderColor: colors.goldBright,
-    },
-    tagText: {
-      ...typeStyles.caption,
-      fontSize: 11,
-      lineHeight: 14,
-      color: colors.textSecondary,
-      fontWeight: "600",
-    },
-    tagTextActive: { color: colors.onAccent, fontWeight: "700" },
-
-    categoryTriggerRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      paddingHorizontal: 16,
-      marginBottom: 8,
-      gap: 8,
-    },
-    categoryTrigger: {
-      flex: 1,
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      paddingHorizontal: 14,
-      paddingVertical: 10,
-      borderRadius: radius.pill,
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.border,
-    },
-    categoryTriggerActive: {
-      backgroundColor: colors.iceDeep,
-      borderColor: colors.ice,
-    },
-    categoryTriggerText: {
-      ...typeStyles.caption,
-      color: colors.textSecondary,
-      fontWeight: "600",
-      flex: 1,
-    },
-    categoryTriggerTextActive: { color: colors.onAccent },
-    categoryTriggerChevron: {
-      ...typeStyles.caption,
-      color: colors.textMuted,
-      marginLeft: 8,
-    },
-    categoryClearBtn: {
-      width: 32,
-      height: 32,
-      borderRadius: 16,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.border,
-    },
-
-    pickerOverlay: {
-      flex: 1,
-      justifyContent: "center",
-      alignItems: "center",
-      backgroundColor: "rgba(0,0,0,0.5)",
-      padding: 24,
-    },
-    pickerCard: {
-      width: "100%",
-      maxWidth: 320,
-      maxHeight: "70%",
-      backgroundColor: colors.surface,
-      borderRadius: radius.l,
-      padding: 16,
-    },
-    pickerTitle: {
-      ...typeStyles.h2,
-      color: colors.textPrimary,
-      marginBottom: 12,
-      textAlign: "center",
-    },
-    pickerList: { flexGrow: 0 },
-    pickerItem: {
-      paddingVertical: 12,
-      paddingHorizontal: 12,
-      borderRadius: radius.m,
-      marginBottom: 4,
-    },
-    pickerItemActive: { backgroundColor: colors.iceDeep },
-    pickerItemText: { ...typeStyles.body, color: colors.textPrimary },
-    pickerItemTextActive: {
-      color: colors.onAccent,
-      fontWeight: "700",
-    },
-
-    sectionHeader: {
-      ...typeStyles.caption,
-      color: colors.textSecondary,
-      textTransform: "capitalize",
-      marginTop: 16,
-      marginBottom: 8,
-      paddingHorizontal: 16,
-    },
-    listContent: {
-      paddingHorizontal: 16,
-      paddingBottom: 96,
-    },
-    empty: {
-      ...typeStyles.body,
-      color: colors.textMuted,
-      textAlign: "center",
-      marginTop: 32,
-    },
-
-    skeletonList: {
-      paddingHorizontal: 16,
-      paddingTop: 8,
-      gap: 8,
-    },
-    skeletonRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      backgroundColor: colors.surface,
-      borderRadius: radius.m,
-      padding: 12,
-      gap: 12,
-    },
-    skeletonTextBlock: {
-      flex: 1,
-      gap: 6,
-    },
+    /* --- Кнопка «Фильтры» с бейджем количества --- */
     filtersBtn: {
       width: 36,
       height: 36,
@@ -1380,6 +1361,8 @@ const makeStyles = (colors: ThemeColors) =>
       color: colors.onAccent,
       fontWeight: "700",
     },
+
+    /* --- Активные фильтры (горизонтальный ряд чипов) --- */
     activeFiltersRow: {
       gap: 6,
       paddingHorizontal: 16,
@@ -1404,6 +1387,46 @@ const makeStyles = (colors: ThemeColors) =>
       fontWeight: "600",
     },
 
+    /* --- Список операций --- */
+    sectionHeader: {
+      ...typeStyles.caption,
+      color: colors.textSecondary,
+      textTransform: "capitalize",
+      marginTop: 16,
+      marginBottom: 8,
+      paddingHorizontal: 16,
+    },
+    listContent: {
+      paddingHorizontal: 16,
+      paddingBottom: 96,
+    },
+    empty: {
+      ...typeStyles.body,
+      color: colors.textMuted,
+      textAlign: "center",
+      marginTop: 32,
+    },
+
+    /* --- Скелетон загрузки --- */
+    skeletonList: {
+      paddingHorizontal: 16,
+      paddingTop: 8,
+      gap: 8,
+    },
+    skeletonRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.surface,
+      borderRadius: radius.m,
+      padding: 12,
+      gap: 12,
+    },
+    skeletonTextBlock: {
+      flex: 1,
+      gap: 6,
+    },
+
+    /* --- Bottom sheet фильтров --- */
     sheetOverlay: {
       flex: 1,
       justifyContent: "flex-end",
@@ -1473,36 +1496,5 @@ const makeStyles = (colors: ThemeColors) =>
       ...typeStyles.body,
       color: colors.onAccent,
       fontWeight: "700",
-    },
-    periodRow: {
-      flexDirection: "row",
-      gap: 6,
-      paddingHorizontal: 16,
-      marginBottom: 8,
-    },
-    periodChip: {
-      paddingHorizontal: 14,
-      paddingVertical: 6,
-      borderRadius: radius.pill,
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.border,
-    },
-    periodChipActive: {
-      backgroundColor: colors.goldBright,
-      borderColor: colors.goldBright,
-    },
-    periodText: {
-      ...typeStyles.caption,
-      color: colors.textSecondary,
-      fontWeight: "600",
-    },
-    periodTextActive: { color: colors.onAccent, fontWeight: "700" },
-    periodLabel: {
-      ...typeStyles.h2,
-      color: colors.textPrimary,
-      textAlign: "center",
-      paddingHorizontal: 16,
-      marginBottom: 12,
     },
   });
