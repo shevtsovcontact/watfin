@@ -596,3 +596,30 @@ export async function searchTransactionsByAmount(
     params
   );
 }
+
+export async function getTransactionsByRange(
+  fromYmd: string,
+  toYmd: string,
+  accountId?: number | null
+): Promise<TransactionWithCategory[]> {
+  const db = await getDb();
+  const accFilter = accountId != null ? "AND t.account_id = ?" : "";
+  const params: SQLiteBindValue[] = [fromYmd, toYmd];
+  if (accountId != null) params.push(accountId);
+  return db.getAllAsync<TransactionWithCategory>(
+    `SELECT t.id, t.amount, t.type, t.category_id AS categoryId,
+            t.account_id AS accountId, t.note, t.date,
+            t.receipt_uri AS receiptUri,
+            COALESCE(t.currency, a.currency) AS currency,
+            a.name AS accountName,
+            c.name  AS categoryName,
+            c.emoji AS categoryEmoji,
+            c.color AS categoryColor
+     FROM transactions t
+     LEFT JOIN accounts a ON a.id = t.account_id
+     LEFT JOIN categories c ON c.id = t.category_id
+     WHERE t.date >= ? AND t.date <= ? ${accFilter}
+     ORDER BY t.date DESC, t.id DESC`,
+    params
+  );
+}

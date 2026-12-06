@@ -300,3 +300,23 @@ export async function getAllTransfersForExport(): Promise<TransferExportRow[]> {
      ORDER BY t.date DESC, t.id DESC`
   );
 }
+
+export async function getTransfersByRange(
+  fromYmd: string,
+  toYmd: string,
+  accountId?: number | null
+): Promise<TransferWithAccounts[]> {
+  const db = await getDb();
+  const base = `${SELECT_WITH_ACC} WHERE t.date >= ? AND t.date <= ?`;
+  if (accountId != null) {
+    return db.getAllAsync<TransferWithAccounts>(
+      `${base} AND (t.from_account_id = ? OR t.to_account_id = ?)
+       ORDER BY t.date DESC, t.id DESC`,
+      [fromYmd, toYmd, accountId, accountId]
+    );
+  }
+  return db.getAllAsync<TransferWithAccounts>(
+    `${base} ORDER BY t.date DESC, t.id DESC`,
+    [fromYmd, toYmd]
+  );
+}

@@ -17,6 +17,7 @@ import { type as typeStyles } from "../../theme/fonts";
 import {
   deleteTransaction,
   deleteTransactions,
+  getTransactionsByRange,
   getTransactionsByMonth,
   type TransactionWithCategory,
   type TxType,
@@ -24,6 +25,7 @@ import {
 import {
   deleteTransfer,
   deleteTransfers,
+  getTransfersByRange,
   getTransfersByMonth,
   type TransferWithAccounts,
 } from "../../db/transfers";
@@ -41,6 +43,16 @@ import { extractTags, hasTag } from "../../utils/tags";
 
 const monthKey = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+
+const toYmd = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+const todayYmd = () => toYmd(new Date());
+const weekAgoYmd = () => {
+  const d = new Date();
+  d.setDate(d.getDate() - 6);
+  return toYmd(d);
+};
 
 const shiftMonth = (key: string, delta: number) => {
   const [y, m] = key.split("-").map(Number);
@@ -95,6 +107,7 @@ export default function HistoryScreen() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [month, setMonth] = useState(monthKey(new Date()));
+  const [period, setPeriod] = useState<"month" | "week" | "today">("month");
   const [txs, setTxs] = useState<TransactionWithCategory[]>([]);
   const [transfers, setTransfers] = useState<TransferWithAccounts[]>([]);
   const [loading, setLoading] = useState(true);
@@ -117,16 +130,27 @@ export default function HistoryScreen() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [t, tr] = await Promise.all([
-        getTransactionsByMonth(month, accountFilter),
-        getTransfersByMonth(month, accountFilter),
-      ]);
+      let t: TransactionWithCategory[];
+      let tr: TransferWithAccounts[];
+      if (period === "month") {
+        [t, tr] = await Promise.all([
+          getTransactionsByMonth(month, accountFilter),
+          getTransfersByMonth(month, accountFilter),
+        ]);
+      } else {
+        const from = period === "today" ? todayYmd() : weekAgoYmd();
+        const to = todayYmd();
+        [t, tr] = await Promise.all([
+          getTransactionsByRange(from, to, accountFilter),
+          getTransfersByRange(from, to, accountFilter),
+        ]);
+      }
       setTxs(t);
       setTransfers(tr);
     } finally {
       setLoading(false);
     }
-  }, [month, accountFilter]);
+  }, [month, accountFilter, period]);
 
   useFocusEffect(
     useCallback(() => {
@@ -254,6 +278,7 @@ export default function HistoryScreen() {
   };
 
   const changeMonth = (delta: number) => {
+    if (period !== "month") return;
     setMonth((k) => shiftMonth(k, delta));
     setCategoryFilter(null);
     setTagFilter(null);
@@ -351,19 +376,23 @@ export default function HistoryScreen() {
   const hasQuery = query.trim().length > 0;
   const emptyText = hasQuery
     ? "Ничего не найдено"
-    : tagFilter !== null
-      ? `Нет операций с тегом #${tagFilter}`
-      : categoryFilter === NO_CATEGORY
-        ? "Нет операций без категории"
-        : categoryFilter !== null
-          ? "Нет операций по этой категории"
-          : filter === "transfer"
-            ? "За этот месяц переводов нет"
-            : filter === "all"
-              ? "За этот месяц операций нет"
-              : filter === "expense"
-                ? "За этот месяц расходов нет"
-                : "За этот месяц доходов нет";
+    : period === "today"
+      ? "За сегодня операций нет"
+      : period === "week"
+        ? "За последние 7 дней операций нет"
+        : tagFilter !== null
+          ? `Нет операций с тегом #${tagFilter}`
+          : categoryFilter === NO_CATEGORY
+            ? "Нет операций без категории"
+            : categoryFilter !== null
+              ? "Нет операций по этой категории"
+              : filter === "transfer"
+                ? "За этот месяц переводов нет"
+                : filter === "all"
+                  ? "За этот месяц операций нет"
+                  : filter === "expense"
+                    ? "За этот месяц расходов нет"
+                    : "За этот месяц доходов нет";
 
   return (
     <View style={styles.container}>
@@ -426,37 +455,99 @@ export default function HistoryScreen() {
             </TouchableOpacity>
           </View>
 
-          <View style={styles.monthRow}>
-            <TouchableOpacity
-              style={styles.monthBtn}
-              onPress={() => changeMonth(-1)}
-            >
-              <Text style={styles.monthArrow}>‹</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.monthLabelWrap}
-              onPress={goToToday}
-              disabled={isCurrentMonth}
-            >
-              <Text
+          {tab === "operations" && (
+            <View style={styles.periodRow}>
+              <TouchableOpacity
                 style={[
-                  styles.monthLabel,
-                  !isCurrentMonth && styles.monthLabelLink,
+                  styles.periodChip,
+                  period === "month" && styles.periodChipActive,
                 ]}
+                onPress={() => setPeriod("month")}
+                activeOpacity={0.7}
               >
-                {formatMonthLabel(month)}
-              </Text>
-              {!isCurrentMonth && (
-                <Text style={styles.monthHint}>вернуться к текущему</Text>
-              )}
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.monthBtn}
-              onPress={() => changeMonth(1)}
-            >
-              <Text style={styles.monthArrow}>›</Text>
-            </TouchableOpacity>
-          </View>
+                <Text
+                  style={[
+                    styles.periodText,
+                    period === "month" && styles.periodTextActive,
+                  ]}
+                >
+                  Месяц
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.periodChip,
+                  period === "week" && styles.periodChipActive,
+                ]}
+                onPress={() => setPeriod("week")}
+                activeOpacity={0.7}
+              >
+                <Text
+                  style={[
+                    styles.periodText,
+                    period === "week" && styles.periodTextActive,
+                  ]}
+                >
+                  7 дней
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.periodChip,
+                  period === "today" && styles.periodChipActive,
+                ]}
+                onPress={() => setPeriod("today")}
+                activeOpacity={0.7}
+              >
+                <Text
+                  style={[
+                    styles.periodText,
+                    period === "today" && styles.periodTextActive,
+                  ]}
+                >
+                  Сегодня
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {period === "month" ? (
+            <View style={styles.monthRow}>
+              <TouchableOpacity
+                style={styles.monthBtn}
+                onPress={() => changeMonth(-1)}
+              >
+                <Text style={styles.monthArrow}>‹</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.monthLabelWrap}
+                onPress={goToToday}
+                disabled={isCurrentMonth}
+              >
+                <Text
+                  style={[
+                    styles.monthLabel,
+                    !isCurrentMonth && styles.monthLabelLink,
+                  ]}
+                >
+                  {formatMonthLabel(month)}
+                </Text>
+                {!isCurrentMonth && (
+                  <Text style={styles.monthHint}>вернуться к текущему</Text>
+                )}
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.monthBtn}
+                onPress={() => changeMonth(1)}
+              >
+                <Text style={styles.monthArrow}>›</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <Text style={styles.periodLabel}>
+              {period === "today" ? "Сегодня" : "Последние 7 дней"}
+            </Text>
+          )}
 
           {tab === "operations" && (
             <>
@@ -663,7 +754,13 @@ export default function HistoryScreen() {
                 <EmptyState
                   icon="list-outline"
                   title="Операций нет"
-                  description={`За ${formatMonthLabel(month).toLowerCase()} ничего не записано. Добавь первую операцию или переключись на другой месяц.`}
+                  description={
+                    period === "month"
+                      ? `За ${formatMonthLabel(month).toLowerCase()} ничего не записано. Добавь первую операцию или переключись на другой месяц.`
+                      : period === "today"
+                        ? "За сегодня ничего не записано."
+                        : "За последние 7 дней ничего не записано."
+                  }
                   actionLabel="Добавить операцию"
                   onAction={() => router.push("/add")}
                 />
@@ -1376,5 +1473,36 @@ const makeStyles = (colors: ThemeColors) =>
       ...typeStyles.body,
       color: colors.onAccent,
       fontWeight: "700",
+    },
+    periodRow: {
+      flexDirection: "row",
+      gap: 6,
+      paddingHorizontal: 16,
+      marginBottom: 8,
+    },
+    periodChip: {
+      paddingHorizontal: 14,
+      paddingVertical: 6,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    periodChipActive: {
+      backgroundColor: colors.goldBright,
+      borderColor: colors.goldBright,
+    },
+    periodText: {
+      ...typeStyles.caption,
+      color: colors.textSecondary,
+      fontWeight: "600",
+    },
+    periodTextActive: { color: colors.onAccent, fontWeight: "700" },
+    periodLabel: {
+      ...typeStyles.h2,
+      color: colors.textPrimary,
+      textAlign: "center",
+      paddingHorizontal: 16,
+      marginBottom: 12,
     },
   });
