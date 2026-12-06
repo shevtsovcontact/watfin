@@ -459,6 +459,7 @@ export default function HistoryStats({
                     </TouchableOpacity>
                   )}
                   <Text style={[styles.amount, { color: accent }]}>
+                    {s.incomplete ? "≈" : ""}
                     {fmt(s.total)} {currency}
                   </Text>
                 </View>
@@ -493,6 +494,18 @@ export default function HistoryStats({
                   (() => {
                     const a = avgMap.get(s.categoryId);
                     if (!a || a.avg <= 0) return null;
+                    if (a.incomplete) {
+                      return (
+                        <Text
+                          style={[
+                            styles.trendLine,
+                            { color: colors.textMuted },
+                          ]}
+                        >
+                          Средние неполные — нет курсов
+                        </Text>
+                      );
+                    }
                     const diff = Math.round(((s.total - a.avg) / a.avg) * 100);
                     return (
                       <Text

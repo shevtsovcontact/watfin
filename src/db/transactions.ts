@@ -2,7 +2,7 @@ import { getDb } from "./connection";
 import { buildMonthRange } from "../utils/dateRange";
 import { getDefaultAccount } from "./accounts";
 import type { SQLiteBindValue } from "expo-sqlite";
-import { convertValue, tryConvertValue, getRatesOrNull } from "./convert";
+import { tryConvertValue, getRatesOrNull } from "./convert";
 
 export type TxType = "income" | "expense";
 
@@ -233,6 +233,7 @@ export interface CategoryStat {
   categoryEmoji: string | null;
   categoryColor: string | null;
   total: number;
+  incomplete?: boolean;
 }
 
 export async function getCategoryStats(
@@ -273,7 +274,9 @@ export async function getCategoryStats(
       };
       merged.set(r.categoryId, entry);
     }
-    entry.total += convertValue(r.total, r.cur, convertTo, rates);
+    const v = tryConvertValue(r.total, r.cur, convertTo, rates);
+    if (v === null) entry.incomplete = true;
+    else entry.total += v;
   }
   return [...merged.values()].sort((a, b) => b.total - a.total);
 }
@@ -292,6 +295,7 @@ export interface MonthlyTotal {
   month: string; // 'YYYY-MM'
   income: number;
   expense: number;
+  incomplete?: boolean;
 }
 
 /**
@@ -330,14 +334,20 @@ export async function getMonthlyTotalsRange(
   );
 
   const rates = convertTo != null ? await getRatesOrNull() : null;
-  const byMonth = new Map<string, { income: number; expense: number }>();
+  const byMonth = new Map<
+    string,
+    { income: number; expense: number; incomplete?: boolean }
+  >();
   for (const m of months) byMonth.set(m, { income: 0, expense: 0 });
   for (const r of rows) {
     const entry = byMonth.get(r.month);
     if (!entry) continue;
     // ВАЖНО: +=, а не = — теперь на месяц приходится несколько валютных частей
-    const v = convertValue(r.total, r.cur, convertTo ?? null, rates);
-    if (r.type === "income") entry.income += v;
+    const v = tryConvertValue(r.total, r.cur, convertTo ?? null, rates);
+    if (v === null) {
+      // запоминаем, что месяц неполный — через отдельный флаг на entry
+      (entry as { incomplete?: boolean }).incomplete = true;
+    } else if (r.type === "income") entry.income += v;
     else entry.expense += v;
   }
 
@@ -388,6 +398,7 @@ export interface CategoryAvg {
   categoryColor: string | null;
   avg: number; // средние траты за полные месяцы до `month`
   monthsCounted: number;
+  incomplete?: boolean;
 }
 
 /**
@@ -459,7 +470,9 @@ export async function getCategoryAverages(
       };
       merged.set(r.categoryId, entry);
     }
-    entry.avg += convertValue(r.total, r.cur, convertTo, rates);
+    const v = tryConvertValue(r.total, r.cur, convertTo, rates);
+    if (v === null) entry.incomplete = true;
+    else entry.avg += v;
   }
   for (const entry of merged.values()) {
     entry.avg = entry.avg / entry.monthsCounted;
