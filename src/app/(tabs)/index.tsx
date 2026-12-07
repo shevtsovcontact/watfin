@@ -25,6 +25,9 @@ import {
   TouchableOpacity,
   useWindowDimensions,
   View,
+  Modal,
+  Pressable,
+  TextInput,
 } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -47,6 +50,7 @@ import { getAccounts, getDefaultAccount } from "../../db/accounts";
 import { getBalanceSummary, getMonthTotalsConverted } from "../../db/balance";
 import { symbolFor } from "../../utils/currencies";
 import { getActiveGoal, type Goal } from "../../db/goals";
+import { adjustGoal } from "../../db/goals";
 
 /** Тип ссылки на горизонтальный пейджер страниц. */
 type ScrollViewInstance = ComponentRef<typeof ScrollView>;
@@ -85,6 +89,21 @@ const groupByDate = (items: TransactionWithCategory[]) => {
     else groups.set(t.date, [t]);
   }
   return [...groups.entries()].map(([date, data]) => ({ date, data }));
+};
+
+const deadlineInfo = (
+  ymd: string
+): { text: string; color: "muted" | "warn" | "error" } => {
+  const [y, m, d] = ymd.split("-").map(Number);
+  const target = new Date(y, m - 1, d);
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  const diff = Math.round((target.getTime() - now.getTime()) / 86400000);
+  if (diff < 0) return { text: "просрочено", color: "error" };
+  if (diff === 0) return { text: "сегодня", color: "warn" };
+  if (diff === 1) return { text: "завтра", color: "warn" };
+  if (diff <= 3) return { text: `через ${diff} дня`, color: "warn" };
+  return { text: `${diff} дн.`, color: "muted" };
 };
 
 /**
@@ -137,6 +156,9 @@ export default function HomeScreen() {
   const [pageIndex, setPageIndex] = useState(0);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [topGoal, setTopGoal] = useState<Goal | null>(null);
+  const [adjustOpen, setAdjustOpen] = useState(false);
+  const [adjustInput, setAdjustInput] = useState("");
+  const [adjustSaving, setAdjustSaving] = useState(false);
   const [balanceHidden, setBalanceHidden] = useState(true);
 
   /**
@@ -270,6 +292,23 @@ export default function HomeScreen() {
       { kind: "header" as const, date: g.date },
       ...g.data.map((t) => ({ kind: "tx" as const, data: t })),
     ]);
+
+  const saveAdjust = async () => {
+    if (!topGoal || adjustSaving) return;
+    const amt = Number(adjustInput.replace(",", "."));
+    if (Number.isNaN(amt) || amt <= 0) return;
+    setAdjustSaving(true);
+    try {
+      await adjustGoal(topGoal.id, amt);
+      setAdjustOpen(false);
+      setAdjustInput("");
+      setTopGoal(await getActiveGoal());
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setAdjustSaving(false);
+    }
+  };
 
   const toggleBalance = () => {
     setBalanceHidden((v) => !v);
@@ -440,6 +479,9 @@ export default function HomeScreen() {
                             )
                           : 0;
                       const sym = symbolFor(topGoal.currency);
+                      const dl = topGoal.deadline
+                        ? deadlineInfo(topGoal.deadline)
+                        : null;
                       return (
                         <TouchableOpacity
                           style={styles.goalCard}
@@ -469,9 +511,23 @@ export default function HomeScreen() {
                               <Text style={styles.goalName} numberOfLines={1}>
                                 {topGoal.name}
                               </Text>
-                              <Text style={styles.goalPct}>
-                                {pct.toFixed(0)}%
-                              </Text>
+                              {dl && (
+                                <Text
+                                  style={[
+                                    styles.goalDeadline,
+                                    {
+                                      color:
+                                        dl.color === "error"
+                                          ? colors.expense
+                                          : dl.color === "warn"
+                                            ? colors.gold
+                                            : colors.textMuted,
+                                    },
+                                  ]}
+                                >
+                                  {dl.text}
+                                </Text>
+                              )}
                             </View>
                             <View style={styles.goalBarBg}>
                               <View
@@ -485,11 +541,31 @@ export default function HomeScreen() {
                                 ]}
                               />
                             </View>
-                            <Text style={styles.goalMeta}>
-                              {fmt(topGoal.savedAmount)} из{" "}
-                              {fmt(topGoal.targetAmount)} {sym}
-                            </Text>
+                            <View style={styles.goalMetaRow}>
+                              <Text style={styles.goalMeta}>
+                                {fmt(topGoal.savedAmount)} из{" "}
+                                {fmt(topGoal.targetAmount)} {sym}
+                              </Text>
+                              <Text style={styles.goalPct}>
+                                {pct.toFixed(0)}%
+                              </Text>
+                            </View>
                           </View>
+                          <TouchableOpacity
+                            style={styles.goalAddBtn}
+                            onPress={() => {
+                              setAdjustInput("");
+                              setAdjustOpen(true);
+                            }}
+                            hitSlop={8}
+                            activeOpacity={0.7}
+                          >
+                            <Ionicons
+                              name="add"
+                              size={18}
+                              color={colors.income}
+                            />
+                          </TouchableOpacity>
                         </TouchableOpacity>
                       );
                     })()}
@@ -609,6 +685,54 @@ export default function HomeScreen() {
         accountId={pages[safeIndex]?.accountId ?? null}
         onAdded={load}
       />
+      <Modal
+        visible={adjustOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setAdjustOpen(false)}
+      >
+        <View style={styles.adjustOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setAdjustOpen(false)}
+          />
+          <View style={styles.adjustSheet}>
+            <View style={styles.adjustHandle} />
+            <Text style={styles.adjustTitle}>
+              Пополнить «{topGoal?.name ?? ""}»
+            </Text>
+            <View style={styles.adjustAmountRow}>
+              <TextInput
+                style={styles.adjustInput}
+                value={adjustInput}
+                onChangeText={(t) => setAdjustInput(t.replace(/[^\d.,]/g, ""))}
+                placeholder="0"
+                placeholderTextColor={colors.textMuted}
+                keyboardType="decimal-pad"
+                autoFocus
+              />
+              <Text style={styles.adjustCurrency}>
+                {topGoal ? symbolFor(topGoal.currency) : ""}
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={[
+                styles.adjustSaveBtn,
+                {
+                  opacity: Number(adjustInput.replace(",", ".")) > 0 ? 1 : 0.4,
+                },
+              ]}
+              onPress={saveAdjust}
+              disabled={
+                !(Number(adjustInput.replace(",", ".")) > 0) || adjustSaving
+              }
+              activeOpacity={0.85}
+            >
+              <Text style={styles.adjustSaveText}>Пополнить</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -886,5 +1010,85 @@ const makeStyles = (colors: ThemeColors) =>
     goalMeta: {
       ...typeStyles.caption,
       color: colors.textMuted,
+    },
+    goalDeadline: {
+      ...typeStyles.caption,
+      fontSize: 11,
+      fontWeight: "700",
+      marginLeft: 8,
+    },
+    goalMetaRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
+    goalAddBtn: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.background,
+      marginLeft: 4,
+    },
+    adjustOverlay: {
+      flex: 1,
+      justifyContent: "flex-end",
+      backgroundColor: "rgba(0,0,0,0.5)",
+    },
+    adjustSheet: {
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: radius.l,
+      borderTopRightRadius: radius.l,
+      paddingHorizontal: 20,
+      paddingBottom: 28,
+      paddingTop: 8,
+    },
+    adjustHandle: {
+      width: 36,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: colors.border,
+      alignSelf: "center",
+      marginBottom: 12,
+    },
+    adjustTitle: {
+      ...typeStyles.h2,
+      color: colors.textPrimary,
+      textAlign: "center",
+      marginBottom: 16,
+    },
+    adjustAmountRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.background,
+      borderRadius: radius.m,
+      paddingHorizontal: 14,
+      marginBottom: 16,
+    },
+    adjustInput: {
+      flex: 1,
+      ...typeStyles.balance,
+      fontSize: 36,
+      color: colors.textPrimary,
+      textAlign: "right",
+      paddingVertical: 12,
+    },
+    adjustCurrency: {
+      ...typeStyles.h2,
+      color: colors.textMuted,
+      marginLeft: 8,
+    },
+    adjustSaveBtn: {
+      paddingVertical: 16,
+      borderRadius: radius.pill,
+      backgroundColor: colors.goldBright,
+      alignItems: "center",
+    },
+    adjustSaveText: {
+      ...typeStyles.body,
+      color: colors.onAccent,
+      fontWeight: "700",
     },
   });
