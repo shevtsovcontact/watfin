@@ -1,5 +1,7 @@
 import { getDb } from "./connection";
 import { convertValue, getRatesOrNull } from "./convert";
+import { getSetting } from "./settings";
+import { getBudgetPeriodBounds } from "../utils/budgetPeriod";
 
 export interface Budget {
   id: number;
@@ -46,13 +48,22 @@ export async function getBudgetProgress(
     [categoryId, month]
   );
   if (!row) return null;
+
+  const startDayRaw = await getSetting("budget_start_day");
+  const startDay = (() => {
+    const n = startDayRaw ? Number(startDayRaw) : 1;
+    return Number.isFinite(n) && n >= 1 && n <= 28 ? n : 1;
+  })();
+  const { from, to } = getBudgetPeriodBounds(month, startDay);
+
   const rows = await db.getAllAsync<{ cur: string | null; total: number }>(
     `SELECT COALESCE(t.currency, a.currency) AS cur, SUM(t.amount) AS total
      FROM transactions t
      LEFT JOIN accounts a ON a.id = t.account_id
-     WHERE t.category_id = ? AND t.type = 'expense' AND t.date LIKE ? || '%'
+     WHERE t.category_id = ? AND t.type = 'expense'
+       AND t.date >= ? AND t.date <= ?
      GROUP BY cur`,
-    [categoryId, month]
+    [categoryId, from, to]
   );
   const rates = convertTo != null ? await getRatesOrNull() : null;
   return {
@@ -70,6 +81,14 @@ export async function getBudgetsForMonth(
   convertTo?: string | null
 ): Promise<BudgetWithCategory[]> {
   const db = await getDb();
+
+  const startDayRaw = await getSetting("budget_start_day");
+  const startDay = (() => {
+    const n = startDayRaw ? Number(startDayRaw) : 1;
+    return Number.isFinite(n) && n >= 1 && n <= 28 ? n : 1;
+  })();
+  const { from, to } = getBudgetPeriodBounds(month, startDay);
+
   const budgets = await db.getAllAsync<BudgetWithCategory>(
     `SELECT b.id, b.category_id AS categoryId, b.month, b.limit_amount AS limitAmount,
             c.name  AS categoryName,
@@ -83,7 +102,6 @@ export async function getBudgetsForMonth(
     [month]
   );
 
-  // Расходы месяца по категориям и валютам — считаем один раз, а не подзапросом на бюджет.
   const rows = await db.getAllAsync<{
     categoryId: number;
     cur: string | null;
@@ -94,9 +112,9 @@ export async function getBudgetsForMonth(
             SUM(t.amount) AS total
      FROM transactions t
      LEFT JOIN accounts a ON a.id = t.account_id
-     WHERE t.type = 'expense' AND t.date LIKE ? || '%'
+     WHERE t.type = 'expense' AND t.date >= ? AND t.date <= ?
      GROUP BY t.category_id, cur`,
-    [month]
+    [from, to]
   );
 
   const rates = convertTo != null ? await getRatesOrNull() : null;
