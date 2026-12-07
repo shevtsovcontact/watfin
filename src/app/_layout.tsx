@@ -189,6 +189,10 @@ export default function RootLayout() {
                 options={{ headerShown: false }}
               />
               <Stack.Screen
+                name="settings/goals"
+                options={{ headerShown: false }}
+              />
+              <Stack.Screen
                 name="settings/tags"
                 options={{ headerShown: false }}
               />

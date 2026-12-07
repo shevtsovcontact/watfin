@@ -333,6 +333,11 @@ export default function SettingsScreen() {
       onPress: () => router.push("/settings/tags"),
     },
     {
+      icon: "flag-outline" as const,
+      label: "Цели",
+      onPress: () => router.push("/settings/goals"),
+    },
+    {
       icon: "repeat-outline" as const,
       label: "Регулярные операции",
       onPress: () => router.push("/recurring"),
