@@ -363,6 +363,12 @@ export default function SettingsScreen() {
     },
   ];
 
+  const formatBytes = (b: number): string => {
+    if (b < 1024) return `${b} Б`;
+    if (b < 1024 * 1024) return `${(b / 1024).toFixed(0)} КБ`;
+    return `${(b / 1024 / 1024).toFixed(1)} МБ`;
+  };
+
   return (
     <ScrollView
       style={styles.screen}
@@ -558,6 +564,17 @@ export default function SettingsScreen() {
           <Text style={styles.rowLabel}>Операций в базе</Text>
           <Text style={styles.rowValue}>
             {stats ? String(stats.transactions) : "—"}
+          </Text>
+        </View>
+        <View style={styles.row}>
+          <Ionicons
+            name="save-outline"
+            size={20}
+            color={colors.textSecondary}
+          />
+          <Text style={styles.rowLabel}>Размер БД</Text>
+          <Text style={styles.rowValue}>
+            {stats ? formatBytes(stats.dbBytes) : "—"}
           </Text>
         </View>
       </View>
