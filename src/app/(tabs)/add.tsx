@@ -23,9 +23,8 @@ import { type as typeStyles } from "../../theme/fonts";
 import { addTransaction } from "../../db/transactions";
 import { getBudgetProgress } from "../../db/budgets";
 import TransactionForm from "../../components/TransactionForm";
-import { useToast } from "../../components/Toast";
+import { useToast, humanError } from "../../components/Toast";
 import { emitRefreshStats } from "../../utils/refreshBus";
-import { humanError } from "../../components/Toast";
 
 export default function AddScreen() {
   const { colors, currency } = useTheme();
