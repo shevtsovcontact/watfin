@@ -358,27 +358,24 @@ export default function HomeScreen() {
               ListHeaderComponent={
                 <>
                   {/* Карточка баланса с доходами/расходами за месяц. */}
-                  <View style={styles.balanceCard}>
+                  <TouchableOpacity
+                    style={styles.balanceCard}
+                    onPress={toggleBalance}
+                    activeOpacity={0.7}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      balanceHidden ? "Показать баланс" : "Скрыть баланс"
+                    }
+                  >
                     <View style={styles.balanceHeader}>
                       <Text style={styles.balanceLabel}>
                         {showPager ? `Баланс · ${page.label}` : "Баланс"}
                       </Text>
-                      <TouchableOpacity
-                        onPress={toggleBalance}
-                        hitSlop={8}
-                        accessibilityRole="button"
-                        accessibilityLabel={
-                          balanceHidden ? "Показать баланс" : "Скрыть баланс"
-                        }
-                      >
-                        <Ionicons
-                          name={
-                            balanceHidden ? "eye-off-outline" : "eye-outline"
-                          }
-                          size={18}
-                          color={colors.textMuted}
-                        />
-                      </TouchableOpacity>
+                      <Ionicons
+                        name={balanceHidden ? "eye-off-outline" : "eye-outline"}
+                        size={18}
+                        color={colors.textMuted}
+                      />
                     </View>
                     <Text style={styles.balance}>
                       {balanceHidden
@@ -388,18 +385,18 @@ export default function HomeScreen() {
                     <View style={styles.balanceRow}>
                       <View style={styles.balanceCol}>
                         <Text style={styles.income}>
-                          +{fmt(page.totals.income)} {symbolFor(page.currency)}
+                          {fmt(page.totals.income)} {symbolFor(page.currency)}
                         </Text>
-                        <Text style={styles.balanceSub}>доходы · месяц</Text>
+                        <Text style={styles.balanceSub}>доходы за месяц</Text>
                       </View>
                       <View style={styles.balanceCol}>
                         <Text style={styles.expense}>
                           −{fmt(page.totals.expense)} {symbolFor(page.currency)}
                         </Text>
-                        <Text style={styles.balanceSub}>расходы · месяц</Text>
+                        <Text style={styles.balanceSub}>расходы за месяц</Text>
                       </View>
                     </View>
-                  </View>
+                  </TouchableOpacity>
 
                   {/* Предупреждение о счетах без курса — только на сводной. */}
                   {page.incomplete > 0 && (
@@ -779,12 +776,13 @@ const makeStyles = (colors: ThemeColors) =>
     balanceLabel: {
       ...typeStyles.caption,
       color: colors.textSecondary,
-      marginBottom: 8,
     },
     balanceHeader: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 8,
+      justifyContent: "space-between",
+      width: "100%",
+      marginBottom: 8,
     },
     balance: { ...typeStyles.balance, color: colors.goldBright },
     balanceRow: { flexDirection: "row", gap: 24, marginTop: 12 },
