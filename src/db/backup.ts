@@ -4,6 +4,7 @@ import type { Category } from "./categories";
 import type { Transaction } from "./transactions";
 import type { Account } from "./accounts";
 import type { Transfer } from "./transfers";
+import type { Goal } from "./goals";
 
 export type BackupPayload = {
   app: "watfin";
@@ -11,6 +12,7 @@ export type BackupPayload = {
   exportedAt: string;
   accounts?: Account[];
   transfers?: Transfer[];
+  goals?: Goal[];
   categories: Category[];
   transactions: Transaction[];
   meta: Record<string, string>;
@@ -28,6 +30,12 @@ export async function exportBackup(): Promise<BackupPayload> {
   const transfers = await db.getAllAsync<Transfer>(
     "SELECT id, amount, from_account_id AS fromAccountId, to_account_id AS toAccountId, note, date FROM transfers ORDER BY id"
   );
+  const goals = await db.getAllAsync<Goal>(
+    `SELECT id, name, target_amount AS targetAmount, saved_amount AS savedAmount,
+            currency, icon, color, deadline,
+            is_completed AS isCompleted, created_at AS createdAt
+     FROM goals ORDER BY id`
+  );
   const transactions = await db.getAllAsync<Transaction>(
     "SELECT id, amount, type, category_id AS categoryId, account_id AS accountId, note, date FROM transactions ORDER BY id"
   );
@@ -44,6 +52,7 @@ export async function exportBackup(): Promise<BackupPayload> {
     exportedAt: new Date().toISOString(),
     accounts,
     transfers,
+    goals,
     categories,
     transactions,
     meta,
@@ -80,6 +89,7 @@ export async function importBackup(
        DELETE FROM recurring_rules;
        DELETE FROM templates;
        DELETE FROM transfers;
+       DELETE FROM goals;
        DELETE FROM categories;
        DELETE FROM accounts;
        DELETE FROM app_meta;`
@@ -111,6 +121,26 @@ export async function importBackup(
       const def =
         payloadAccounts.find((a) => a.isDefault === 1) ?? payloadAccounts[0];
       defaultAccountId = def.id;
+    }
+
+    const payloadGoals = Array.isArray(payload.goals) ? payload.goals : [];
+    for (const g of payloadGoals) {
+      await db.runAsync(
+        `INSERT INTO goals
+           (id, name, target_amount, saved_amount, currency, icon, color, deadline, is_completed)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          g.id,
+          g.name,
+          g.targetAmount,
+          g.savedAmount ?? 0,
+          g.currency,
+          g.icon ?? null,
+          g.color ?? null,
+          g.deadline ?? null,
+          g.isCompleted ?? 0,
+        ]
+      );
     }
 
     for (const c of payload.categories) {

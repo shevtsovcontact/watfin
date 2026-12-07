@@ -16,6 +16,7 @@ export async function resetAllData(): Promise<void> {
       DELETE FROM templates;
       DELETE FROM categories;
       DELETE FROM accounts;
+      DELETE FROM goals;
       DELETE FROM app_meta WHERE key = 'seeded';
     `);
     await db.runAsync(
