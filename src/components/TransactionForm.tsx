@@ -408,7 +408,7 @@ export default function TransactionForm({
             value={date}
             mode="date"
             display="default"
-            onChange={(_, d) => {
+            onValueChange={(_, d) => {
               setShowPicker(false);
               if (d) setDate(d);
             }}

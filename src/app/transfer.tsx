@@ -93,7 +93,7 @@ export default function TransferScreen() {
 
   const parsedAmount = useMemo(
     () => Number(amount.replace(",", ".")),
-    [amount],
+    [amount]
   );
   const canSave =
     !Number.isNaN(parsedAmount) &&
@@ -250,7 +250,7 @@ export default function TransferScreen() {
           <DateTimePicker
             value={parseLocalDate(date)}
             mode="date"
-            onChange={(_, d) => {
+            onValueChange={(_, d) => {
               setShowPicker(false);
               if (d) setDate(toLocalYmd(d));
             }}

@@ -587,7 +587,7 @@ export default function GoalSettings() {
           value={editor.deadline ? parseLocalDate(editor.deadline) : new Date()}
           mode="date"
           minimumDate={new Date()}
-          onChange={(_, d) => {
+          onValueChange={(_, d) => {
             setShowPicker(false);
             if (d) {
               setEditor((prev) =>

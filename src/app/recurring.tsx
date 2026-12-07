@@ -542,7 +542,7 @@ export default function RecurringScreen() {
                   value={new Date(startDate)}
                   mode="date"
                   minimumDate={new Date()}
-                  onChange={(_, d) => {
+                  onValueChange={(_, d) => {
                     setShowStartPicker(false);
                     if (d) {
                       setStartDate(
@@ -556,7 +556,7 @@ export default function RecurringScreen() {
                 <DateTimePicker
                   value={endDate ? new Date(endDate) : new Date()}
                   mode="date"
-                  onChange={(_, d) => {
+                  onValueChange={(_, d) => {
                     setShowEndPicker(false);
                     if (d) {
                       setEndDate(
