@@ -6,7 +6,7 @@ import { registerInitializer } from "./connection";
 // index.ts поднимет и его, так что ленивое поведение сохраняется.
 registerInitializer(initDb);
 
-export const DB_VERSION = 13;
+export const DB_VERSION = 14;
 
 // Гарантированное добавление колонок — безусловно при каждом запуске,
 // идемпотентно (есть колонка → ALTER бросит ошибку, молча пропускаем).
@@ -108,6 +108,18 @@ async function initDb() {
       account_id INTEGER REFERENCES accounts(id),
       note TEXT,
       sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+        CREATE TABLE IF NOT EXISTS goals (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      target_amount REAL NOT NULL CHECK (target_amount > 0),
+      saved_amount REAL NOT NULL DEFAULT 0,
+      currency TEXT NOT NULL,
+      icon TEXT,
+      color TEXT,
+      deadline TEXT,
+      is_completed INTEGER NOT NULL DEFAULT 0,
       created_at TEXT DEFAULT (datetime('now'))
     );
         CREATE UNIQUE INDEX IF NOT EXISTS idx_tx_import_hash
@@ -412,6 +424,23 @@ async function migrate(db: SQLite.SQLiteDatabase, fromVersion: number) {
         "ALTER TABLE recurring_rules ADD COLUMN anchor_day INTEGER"
       );
     }
+  }
+
+  if (fromVersion < 14) {
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS goals (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        target_amount REAL NOT NULL CHECK (target_amount > 0),
+        saved_amount REAL NOT NULL DEFAULT 0,
+        currency TEXT NOT NULL,
+        icon TEXT,
+        color TEXT,
+        deadline TEXT,
+        is_completed INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT DEFAULT (datetime('now'))
+      );
+    `);
   }
 
   await db.execAsync(`PRAGMA user_version = ${DB_VERSION}`);
