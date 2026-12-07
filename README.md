@@ -166,7 +166,6 @@ src/
     BiometricGate.tsx        # Блокировка при старте/возврате
     CategoryPicker.tsx       # Bottom sheet выбора категории с поиском
     QuickAddSheet.tsx        # Быстрое добавление с главного (сумма + категории)
-    BottomSheet.tsx          # (опционально) переиспользуемый шит — если используешь
     settings/CategorySettings.tsx
     settings/TagSettings.tsx
     settings/AccountSettings.tsx  # Счета, валюта счёта, TransferModal
