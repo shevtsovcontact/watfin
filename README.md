@@ -6,7 +6,7 @@
 
 ## Текущее состояние
 
-**Версия схемы БД:** `DB_VERSION = 12` (`src/db/index.ts`). Миграция v11→v12: `recurring_rules.anchor_day INTEGER`. В UI поле не показывается — дата начала правила **и есть** anchor (`processRecurringRules` берёт `rule.anchorDay ?? parseYmd(rule.startDate).getDate()`).
+**Версия схемы БД:** `DB_VERSION = 14` (`src/db/index.ts`). Миграции: v12→v13 `recurring_rules.anchor_day INTEGER` (дата начала правила = anchor), v13→v14 `goals` (цели накоплений).
 
 ### Что уже работает (сводно)
 
@@ -14,9 +14,13 @@
 
 **Счета и валюты:** мультисчётность, счёт по умолчанию, перенос операций при удалении, свайп между счетами на главном. Мультивалютность (`accounts.currency`), переводы с конвертацией (`transfers.to_amount`), курсы currency-api с кэшем в `app_meta`, авто-обновление. Сводный баланс в валюте отображения. Индикатор `incomplete` при пустом кэше курсов — `—` в UI, серые бары/сегменты в чартах, `≈ нет курсов` в донате.
 
+**Бюджетный период:** настройка `budget_start_day` (1–28, дефолт 1). `utils/budgetPeriod.ts` (`getBudgetPeriodBounds`), `getBudgetStartDay()`. `getBudgetProgress` и `getBudgetsForMonth` считают `spent` по периоду `[from, to]` — с 25-го по 24-е следующего месяца, если `startDay = 25`. **История, статистика по категориям, график, годовой срез — календарные** (по best practice: сдвигается только бюджетный цикл). UI — «Настройки → Внешний вид → Начало месяца», сетка 1–28 в bottom sheet, под секцией подсказка о периоде.
+
 **История и поиск:** группировка по датам, period-фильтр «Месяц/7 дней/Сегодня», фильтры (тип, счёт, категория, теги, сохранённые) в bottom sheet с бейджем, removable-чипы активных. Свайп-удаление (`ReanimatedSwipeable`, авто-закрытие предыдущего), long-press → массовый выбор. Глобальный поиск (`/search`, `#тег` → поиск по тегу, поиск по сумме `25/>100/<50/25-50`).
 
 **Статистика:** dashboard — карточка баланса с дельтой, сегмент Расходы/Доходы, донат+топ-3+«Все», график 6/12 мес., категории с трендами «в среднем за 3 месяца», бюджеты. Плоский layout без `CollapsibleSection`. Годовой срез (`/yearly`).
+
+**Цели накоплений:** таблица `goals` (v14), `db/goals.ts` (CRUD + `adjustGoal` + `getActiveGoal`). Экран `/settings/goals` (`GoalSettings.tsx`): список с прогресс-барами, модалки создания/редактирования (иконка, цвет, дедлайн), bottom sheet пополнения/снятия. На главном (только страница «Все счёта») — карточка **активной** цели (первая незавершённая): название, дедлайн («сегодня»/«завтра»/«N дн.»/«просрочено»), прогресс, кнопка `+` → модалка пополнения. Достигла 100% — `is_completed = 1`, `getActiveGoal` переходит к следующей. Цели входят в JSON-бэкап и `resetAllData`.
 
 **Регулярные и шаблоны:** `recurring_rules` с `anchor_day`, `processRecurringRules` на старте, «По расписанию» на главном. Форма: сумма по центру, `CategoryPicker`, дата = anchor (`minimumDate = new Date()`). Шаблоны (`templates`), счёт привязан, `QuickAddSheet` с быстрыми суммами (5/10/25/50/100) и тапом по категории.
 
@@ -26,11 +30,13 @@
 
 **Архитектура:** `db/connection.ts` (нет require-циклов), `useFocusEffect` для загрузки, `makeStyles(colors)` в `useMemo`, `tryConvertValue` + `incomplete` во всех агрегатах, `utils/refreshBus` для event-driven обновления статистики.
 
+**UI-полировка:** тосты — свайп вверх для закрытия (`PanResponder`), длительность 2 сек. Карточка баланса на главном — тап на любую точку тогглит скрытие (глазик — просто индикатор, не кнопка). Модалки-шиты снизу — `statusBarTranslucent` + `navigationBarTranslucent` (прижаты к краю экрана на Android).
+
 **Тесты и CI:** Jest + jest-expo (`utils/*`), GitHub Actions (lint + tsc + test).
 
 ### Следующие шаги (в порядке приоритета)
 
-1. `[ ]` **Утилита «Починить anchor»** — для существующих правил, залипших на 28-м (созданы в феврале с start_date=28). Отдельный экран или кнопка в `recurring.tsx`: позволяет задать anchor 31 без пересоздания правила.
+1. `[x]` **Утилита «Починить anchor»** — bottom sheet с сеткой 1–31 в `recurring.tsx`, `setAnchorDay` в `db/recurring.ts`, бейдж «anchor ?» у правил без `anchor_day`. Сделано.
 2. `[ ]` **`transfers.amount` vs `to_amount` в CSV** — при `to_amount = NULL` (переводы до v11) сейчас `COALESCE(to_amount, amount)`. Проверить на реальных данных.
 3. `[ ]` **Свайп между месяцами в `HistoryStats`** — технически возможно (в истории нельзя из-за `ReanimatedSwipeable`), но пока покрыто period-фильтром. Делать, если пользователи попросят.
 4. `[ ]` **Инфраструктура перед сторами** — Sentry, E2E Maestro, i18n (ru/en/be), accessibility (`accessibilityLabel` + dynamic type), store-ассеты, deep links `watfin://add?...` после dev build.
@@ -72,6 +78,10 @@ npx tsc --noEmit && npm run lint && npm test
 - 🔍 Поиск по сумме: `25`, `>100`, `<50`, `25-50`
 - 📅 Годовой срез статистики + группировка операций по дням
 - 🎛 Фильтры в bottom sheet с бейджем активных
+- 🎯 Цели накоплений: прогресс, дедлайн, пополнение/снятие, карточка активной цели на главном
+- 📅 Бюджетный период с дня зарплаты (`budget_start_day` 1–28), не только календарный месяц
+- 👆 Тосты закрываются свайпом вверх, длительность 2 сек
+- 🖱 Тап на карточку баланса — скрыть/показать, глазик — индикатор
 - ⚡ Быстрое добавление с главного (сумма + тап по категории)
 - 📋 Дублирование операции (копия на сегодня)
 - 📅 Быстрая дата в форме: Сегодня / Вчера / Другое
@@ -135,6 +145,7 @@ src/
       categories.tsx         # Подэкран «Категории»
       accounts.tsx           # Подэкран «Счета»
       tags.tsx               # Подэкран «Теги»
+      goals.tsx              # Подэкран «Цели»
       import-csv.tsx         # Импорт CSV
   components/
     TransactionForm.tsx      # Общая форма add/edit
@@ -155,9 +166,11 @@ src/
     BiometricGate.tsx        # Блокировка при старте/возврате
     CategoryPicker.tsx       # Bottom sheet выбора категории с поиском
     QuickAddSheet.tsx        # Быстрое добавление с главного (сумма + категории)
+    BottomSheet.tsx          # (опционально) переиспользуемый шит — если используешь
     settings/CategorySettings.tsx
     settings/TagSettings.tsx
     settings/AccountSettings.tsx  # Счета, валюта счёта, TransferModal
+    settings/GoalSettings.tsx # Цели: список, create/edit, пополнение/снятие
   db/
     connection.ts            # Единственное соединение, ленивый getDb(), registerInitializer
     index.ts                 # Схема, миграции, DB_VERSION, реэкспорт getDb
@@ -177,6 +190,7 @@ src/
     stats.ts                 # getAppStats для экрана «О приложении»
     reset.ts                 # resetAllData с пересозданием дефолтов
     transfers.ts             # Переводы с конвертацией (amount + to_amount)
+    goals.ts               # CRUD целей, adjustGoal, getActiveGoal
     importCsv.ts             # Импорт CSV
   utils/
     currencies.ts            # CURRENCIES, CurrencyCode, convert(), formatAmount(), symbolFor(), codeForSymbol()
@@ -186,6 +200,7 @@ src/
     csv.ts                   # CSV-парсер: BOM, разделители, кавычки, форматы дат и чисел
     errors.ts                # humanError(e, fallback)
     refreshBus.ts            # emitRefreshStats / onRefreshStats — событие «данные изменились»
+    budgetPeriod.ts          # getBudgetPeriodBounds / formatBudgetPeriod / isInBudgetPeriod
   hooks/                     # use-color-scheme (остаток шаблона Expo, для web)
 __tests__/utils/             # dates.test.ts, dateRange.test.ts, tags.test.ts
 .github/workflows/ci.yml     # lint + tsc + test
@@ -209,6 +224,8 @@ recurring_rules  (id, amount, type, category_id → categories.id, note,
                   end_date, is_active, created_at)
 templates        (id, amount, type, category_id → categories.id,
                   account_id → accounts.id, note, sort_order, created_at)
+goals            (id, name, target_amount, saved_amount, currency,
+                  icon, color, deadline, is_completed, created_at)
 ```
 
 - `transactions.category_id` — `NULL`, если категория удалена (`deleteCategory` обнуляет ссылки вручную в транзакции).
@@ -219,6 +236,9 @@ templates        (id, amount, type, category_id → categories.id,
 - `transactions.currency` — всегда равна валюте счёта; `NULL` только у записей до миграции v11.
 - `transfers.to_amount` — сумма зачисления в валюте получателя; `NULL` у переводов до v11 (оба счёта тогда были в BYN).
 - `rates_cache` в `app_meta` — JSON `{ rates, date, fetchedAt }`; `rates` — «BYN за единицу валюты» (usd ≈ 3.03), ключи в нижнем регистре.
+- `goals.currency` — фиксируется при создании (валюта отображения на тот момент). Не конвертируется при смене `currency` — прогресс в исходной валюте.
+- `goals.is_completed` — 1, если `saved_amount >= target_amount`. Сбрасывается в 0 при снятии ниже цели (`adjustGoal` пересчитывает).
+- `app_meta: budget_start_day` — «1»–«28», дефолт «1». Влияет только на бюджеты, не на историю/график.
 - Изменение схемы → `DB_VERSION++` в `src/db/index.ts`; миграции пошаговые через `ALTER TABLE` / `CREATE TABLE IF NOT EXISTS`.
 
 ## Ключевые архитектурные решения
@@ -283,6 +303,10 @@ const styles = useMemo(() => makeStyles(colors), [colors]);
 - **Свайп месяцев в истории — намеренно не сделано.** Конфликт с `ReanimatedSwipeable` на строках. Если понадобится — только кнопки-стрелки, не жест.
 
 - **`MonthlyChart` v2 FlashList.** В FlashList v2 нет `estimatedItemSize` — Metro/TS ругается, если оставить. Не «возвращать обратно».
+
+- **Бюджетный период ≠ календарный месяц.** `budget_start_day` из `app_meta` (1–28). `getBudgetPeriodBounds('YYYY-MM', startDay)` возвращает `{ from, to }` — например, `'2026-12'` при `startDay=25` → `25 ноя — 24 дек`. **Применяется только в `getBudgetsForMonth` / `getBudgetProgress`** (расход бюджета). `getTransactionsByMonth`, `getCategoryStats`, `getMonthlyTotalsRange`, `getCategoryAverages`, графики — **всегда календарные**. Это осознанное разделение по best practice (MoneyWiz, Outlay): кастомный цикл — у бюджетов, отчёты — календарные, чтобы графики и «декабрь» в статистике не расходились с бюджетом.
+
+- **Цели накоплений.** Отдельная таблица `goals`, не связана с `transactions`. `saved_amount` меняется вручную через `adjustGoal(id, delta)`. `is_completed` — производное от `saved_amount >= target_amount`, пересчитывается при каждом изменении. Валюта фиксируется при создании (`currency` на момент `addGoal`) и **не** конвертируется при смене валюты отображения — прогресс показывается в исходной валюте через `symbolFor(goal.currency)`. На главном — только активная цель (`getActiveGoal`: первая незавершённая по `created_at`), **только на странице «Все счёта»**, на конкретных счетах карточки нет.
 
 ## Roadmap
 
@@ -356,6 +380,8 @@ const styles = useMemo(() => makeStyles(colors), [colors]);
 - Метка `balanceLabel` на главном — «Баланс», а не «Баланс за месяц»: семантика изменилась на «остаток счёта».
 - **`tryConvertValue` vs `convertValue`.** `getMonthlyTotals`, `getCategoryStats`, `getMonthlyTotalsRange`, `getCategoryAverages` — на `tryConvertValue`, флаг `incomplete`. `balance.ts` (`getBalanceSummary`, `getMonthTotalsConverted`) уже имел `incomplete` до этого — не трогаем. `convertValue` остался только в старых местах `HistoryStats` (тренды частично) — при следующем касании перевести.
 - **Period-фильтр «7 дней / Сегодня»** в истории: `getTransactionsByRange` и `getTransfersByRange` — отдельные запросы, не через `getTransactionsByMonth`. При добавлении новых полей в `transactions` (например, тегов отдельной колонкой) — обновлять оба метода.
+- **Бюджеты vs история при `budget_start_day > 1`.** В «Статистике» блок «Бюджеты» показывает `spent` за период (например, 25 ноя – 24 дек), а разбивка «По категориям» и «Динамка» — за календарный декабрь. Числа могут не совпасть (например, крупная трата 20 декабря попадёт в календарный декабрь, но не в бюджет «декабрь 25.11–24.12»). Это осознанно, но требует объяснения в UI — в настройках под «Начало месяца» есть подсказка.
+- **`goals` не входят в `getAppStats`.** Счётчик на «О приложении» показывает только `transactions`. Если нужно — добавить поле `goals: number` в `AppStats` (одна строка в `stats.ts` + `stats.transactions`, `stats.categories` и т.д. в UI).
 
 ## Лицензия
 
