@@ -356,6 +356,8 @@ export default function GoalSettings() {
         visible={editor !== null}
         transparent
         animationType="slide"
+        statusBarTranslucent
+        navigationBarTranslucent
         onRequestClose={() => setEditor(null)}
       >
         <View style={styles.sheetOverlay}>
@@ -511,6 +513,8 @@ export default function GoalSettings() {
         visible={adjustGoalTarget !== null}
         transparent
         animationType="slide"
+        statusBarTranslucent
+        navigationBarTranslucent
         onRequestClose={() => setAdjustGoalTarget(null)}
       >
         <View style={styles.sheetOverlay}>

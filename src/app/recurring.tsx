@@ -292,6 +292,8 @@ export default function RecurringScreen() {
         visible={formOpen}
         transparent
         animationType="slide"
+        statusBarTranslucent
+        navigationBarTranslucent
         onRequestClose={() => setFormOpen(false)}
       >
         <View style={styles.modalOverlay}>
@@ -584,6 +586,8 @@ export default function RecurringScreen() {
         visible={anchorEditor !== null}
         transparent
         animationType="slide"
+        statusBarTranslucent
+        navigationBarTranslucent
         onRequestClose={() => setAnchorEditor(null)}
       >
         <View style={styles.modalOverlay}>

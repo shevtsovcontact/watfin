@@ -129,6 +129,8 @@ export default function TransactionItem({
       visible={receiptOpen}
       transparent
       animationType="fade"
+      statusBarTranslucent
+      navigationBarTranslucent
       onRequestClose={() => setReceiptOpen(false)}
     >
       <View style={styles.modalBackdrop}>

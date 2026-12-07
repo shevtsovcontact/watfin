@@ -85,7 +85,7 @@ export default function CategorySettings() {
         if (!alive) return;
         setExpenseCats(exp);
         setIncomeCats(inc);
-      },
+      }
     );
     return () => {
       alive = false;
@@ -331,6 +331,8 @@ export default function CategorySettings() {
         visible={editing !== null && pickerTarget !== "edit"}
         transparent
         animationType="fade"
+        statusBarTranslucent
+        navigationBarTranslucent
         onRequestClose={() => setEditing(null)}
       >
         <KeyboardAvoidingView
@@ -403,6 +405,8 @@ export default function CategorySettings() {
         visible={pickerTarget !== null}
         transparent
         animationType="slide"
+        statusBarTranslucent
+        navigationBarTranslucent
         onRequestClose={() => setPickerTarget(null)}
       >
         <View style={styles.modalOverlay}>

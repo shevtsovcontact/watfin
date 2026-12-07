@@ -623,6 +623,8 @@ export default function HistoryStats({
         visible={editor !== null}
         transparent
         animationType="fade"
+        statusBarTranslucent
+        navigationBarTranslucent
         onRequestClose={() => setEditor(null)}
       >
         <View style={styles.pickerOverlay}>

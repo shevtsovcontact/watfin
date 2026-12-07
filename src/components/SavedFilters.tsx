@@ -171,6 +171,8 @@ export default function SavedFilters({
         visible={formOpen}
         transparent
         animationType="fade"
+        statusBarTranslucent
+        navigationBarTranslucent
         onRequestClose={() => setFormOpen(false)}
       >
         <View style={styles.overlay}>

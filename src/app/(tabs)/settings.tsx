@@ -32,7 +32,7 @@ import * as DocumentPicker from "expo-document-picker";
 
 import { CURRENCIES } from "../../utils/currencies";
 import { getRates, refreshRates, type RatesInfo } from "../../db/rates";
-import { getSetting, setSetting } from "../../db/settings";
+import { getSetting, setSetting, getBudgetStartDay } from "../../db/settings";
 import {
   radius,
   useTheme,
@@ -74,6 +74,7 @@ export default function SettingsScreen() {
 
   // --- Модалки ---
   const [currencyPickerOpen, setCurrencyPickerOpen] = useState(false);
+  const [monthStartOpen, setMonthStartOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   /** Файл, выбранный для импорта, — до подтверждения в диалоге. */
@@ -92,6 +93,7 @@ export default function SettingsScreen() {
   /** Идёт системный диалог шаринга (защита от двойного вызова). */
   const [isSharing, setIsSharing] = useState(false);
   const [lastBackup, setLastBackup] = useState<string | null>(null);
+  const [monthStartDay, setMonthStartDay] = useState(1);
 
   // --- Курсы валют ---
   const [rates, setRates] = useState<RatesInfo>(null);
@@ -108,6 +110,9 @@ export default function SettingsScreen() {
         .catch(() => {});
       getSetting("last_backup_at")
         .then(setLastBackup)
+        .catch(() => {});
+      getBudgetStartDay()
+        .then(setMonthStartDay)
         .catch(() => {});
     }, [])
   );
@@ -424,6 +429,26 @@ export default function SettingsScreen() {
         </TouchableOpacity>
       </View>
 
+      {/* Начало бюджетного периода. */}
+      <View style={styles.card}>
+        <TouchableOpacity
+          style={styles.row}
+          onPress={() => setMonthStartOpen(true)}
+          activeOpacity={0.6}
+        >
+          <Ionicons
+            name="calendar-outline"
+            size={20}
+            color={colors.textSecondary}
+          />
+          <Text style={styles.rowLabel}>Начало месяца</Text>
+          <Text style={styles.rowValue}>
+            {monthStartDay === 1 ? "1-е число" : `${monthStartDay}-е число`}
+          </Text>
+          <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+        </TouchableOpacity>
+      </View>
+
       {/* Ручное обновление курсов конвертации. */}
       <View style={styles.card}>
         <TouchableOpacity
@@ -553,6 +578,8 @@ export default function SettingsScreen() {
         visible={currencyPickerOpen}
         transparent
         animationType="slide"
+        statusBarTranslucent
+        navigationBarTranslucent
         onRequestClose={() => setCurrencyPickerOpen(false)}
       >
         <View style={styles.overlay}>
@@ -597,11 +624,67 @@ export default function SettingsScreen() {
         </View>
       </Modal>
 
+      {/* Шторка выбора начала месяца. */}
+      <Modal
+        visible={monthStartOpen}
+        transparent
+        animationType="slide"
+        statusBarTranslucent
+        navigationBarTranslucent
+        onRequestClose={() => setMonthStartOpen(false)}
+      >
+        <View style={styles.overlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setMonthStartOpen(false)}
+          />
+          <View style={styles.sheet}>
+            <View style={styles.handle} />
+            <Text style={styles.sheetTitle}>Начало месяца</Text>
+            <Text style={styles.monthStartHint}>
+              С какого числа начинать бюджетный период. Например, если зарплата
+              25-го — выбери 25.
+            </Text>
+            <ScrollView contentContainerStyle={styles.monthStartGrid}>
+              {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => {
+                const active = monthStartDay === d;
+                return (
+                  <TouchableOpacity
+                    key={d}
+                    style={[
+                      styles.monthStartCell,
+                      active && styles.monthStartCellActive,
+                    ]}
+                    onPress={async () => {
+                      await setSetting("budget_start_day", String(d));
+                      setMonthStartDay(d);
+                      setMonthStartOpen(false);
+                    }}
+                    activeOpacity={0.7}
+                  >
+                    <Text
+                      style={[
+                        styles.monthStartText,
+                        active && styles.monthStartTextActive,
+                      ]}
+                    >
+                      {d}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
       {/* Шторка экспорта. */}
       <Modal
         visible={exportOpen}
         transparent
         animationType="slide"
+        statusBarTranslucent
+        navigationBarTranslucent
         onRequestClose={() => setExportOpen(false)}
       >
         <View style={styles.overlay}>
@@ -663,6 +746,8 @@ export default function SettingsScreen() {
         visible={importOpen}
         transparent
         animationType="slide"
+        statusBarTranslucent
+        navigationBarTranslucent
         onRequestClose={() => setImportOpen(false)}
       >
         <View style={styles.overlay}>
@@ -920,6 +1005,42 @@ const makeStyles = (colors: ThemeColors) =>
       flex: 1,
     },
     currencyNameActive: { fontWeight: "700" },
+
+    monthStartHint: {
+      ...typeStyles.caption,
+      color: colors.textMuted,
+      paddingHorizontal: 20,
+      paddingBottom: 12,
+      lineHeight: 18,
+    },
+    monthStartGrid: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
+      justifyContent: "center",
+      paddingHorizontal: 16,
+      paddingBottom: 16,
+    },
+    monthStartCell: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    monthStartCellActive: {
+      backgroundColor: colors.iceDeep,
+      borderColor: colors.ice,
+    },
+    monthStartText: {
+      ...typeStyles.body,
+      color: colors.textPrimary,
+      fontWeight: "600",
+    },
+    monthStartTextActive: { color: colors.onAccent, fontWeight: "700" },
 
     /* --- Пункт шторок экспорта/импорта --- */
     sheetItem: {

@@ -35,7 +35,7 @@ export default function CategoryPicker({
 
   const selected = useMemo(
     () => categories.find((c) => c.id === value) ?? null,
-    [categories, value],
+    [categories, value]
   );
 
   const filtered = useMemo(() => {
@@ -67,17 +67,15 @@ export default function CategoryPicker({
         ) : (
           <Text style={styles.placeholder}>{placeholder}</Text>
         )}
-        <Ionicons
-          name="chevron-down"
-          size={18}
-          color={colors.textMuted}
-        />
+        <Ionicons name="chevron-down" size={18} color={colors.textMuted} />
       </TouchableOpacity>
 
       <Modal
         visible={open}
         transparent
         animationType="slide"
+        statusBarTranslucent
+        navigationBarTranslucent
         onRequestClose={() => setOpen(false)}
       >
         <View style={styles.overlay}>
@@ -90,20 +88,12 @@ export default function CategoryPicker({
             <View style={styles.header}>
               <Text style={styles.title}>Категория</Text>
               <TouchableOpacity onPress={() => setOpen(false)} hitSlop={8}>
-                <Ionicons
-                  name="close"
-                  size={22}
-                  color={colors.textMuted}
-                />
+                <Ionicons name="close" size={22} color={colors.textMuted} />
               </TouchableOpacity>
             </View>
 
             <View style={styles.searchRow}>
-              <Ionicons
-                name="search"
-                size={16}
-                color={colors.textMuted}
-              />
+              <Ionicons name="search" size={16} color={colors.textMuted} />
               <TextInput
                 style={styles.searchInput}
                 value={query}
@@ -145,10 +135,7 @@ export default function CategoryPicker({
                       <Text style={styles.itemEmoji}>{item.emoji || "•"}</Text>
                     </View>
                     <Text
-                      style={[
-                        styles.itemText,
-                        active && styles.itemTextActive,
-                      ]}
+                      style={[styles.itemText, active && styles.itemTextActive]}
                       numberOfLines={1}
                     >
                       {item.name}

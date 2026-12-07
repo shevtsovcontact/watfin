@@ -32,6 +32,7 @@ export default function ConfirmDialog({
       transparent
       animationType="fade"
       statusBarTranslucent
+      navigationBarTranslucent
       onRequestClose={onCancel}
     >
       <View style={styles.backdrop}>

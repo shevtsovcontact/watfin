@@ -261,6 +261,8 @@ export default function QuickTemplates({ onAdded, accountId }: Props) {
         visible={formOpen}
         transparent
         animationType="slide"
+        statusBarTranslucent
+        navigationBarTranslucent
         onRequestClose={() => setFormOpen(false)}
       >
         <View style={styles.modalOverlay}>

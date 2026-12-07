@@ -686,6 +686,8 @@ export default function HomeScreen() {
         visible={adjustOpen}
         transparent
         animationType="slide"
+        statusBarTranslucent
+        navigationBarTranslucent
         onRequestClose={() => setAdjustOpen(false)}
       >
         <View style={styles.adjustOverlay}>

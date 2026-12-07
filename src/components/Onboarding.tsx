@@ -40,7 +40,13 @@ export default function Onboarding({ onDone }: Props) {
   const slide = SLIDES[step];
 
   return (
-    <Modal visible transparent animationType="fade" statusBarTranslucent>
+    <Modal
+      visible
+      transparent
+      animationType="fade"
+      statusBarTranslucent
+      navigationBarTranslucent
+    >
       <View style={styles.backdrop}>
         <View style={styles.card}>
           <TouchableOpacity style={styles.skip} onPress={onDone} hitSlop={8}>

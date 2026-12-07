@@ -867,6 +867,8 @@ export default function HistoryScreen() {
         visible={filtersOpen}
         transparent
         animationType="slide"
+        statusBarTranslucent
+        navigationBarTranslucent
         onRequestClose={() => setFiltersOpen(false)}
       >
         <View style={styles.sheetOverlay}>

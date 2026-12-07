@@ -44,7 +44,7 @@ export default function TagSettings() {
   useFocusEffect(
     useCallback(() => {
       load();
-    }, [load]),
+    }, [load])
   );
 
   const openEdit = (t: TagWithCount) => {
@@ -65,7 +65,7 @@ export default function TagSettings() {
         count === 1
           ? "Тег переименован в 1 операции"
           : `Тег переименован в ${count} операциях`,
-        "success",
+        "success"
       );
     } catch (e) {
       console.error(e);
@@ -85,7 +85,7 @@ export default function TagSettings() {
         count === 1
           ? "Тег удалён из 1 операции"
           : `Тег удалён из ${count} операций`,
-        "success",
+        "success"
       );
     } catch (e) {
       console.error(e);
@@ -158,6 +158,8 @@ export default function TagSettings() {
         visible={editing !== null}
         transparent
         animationType="fade"
+        statusBarTranslucent
+        navigationBarTranslucent
         onRequestClose={() => setEditing(null)}
       >
         <View style={styles.overlay}>

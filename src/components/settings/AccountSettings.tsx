@@ -296,6 +296,8 @@ export default function AccountSettings() {
         visible={editor !== null}
         transparent
         animationType="fade"
+        statusBarTranslucent
+        navigationBarTranslucent
         onRequestClose={() => setEditor(null)}
       >
         <View style={styles.overlay}>
