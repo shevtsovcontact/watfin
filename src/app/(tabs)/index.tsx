@@ -46,6 +46,7 @@ import { parseLocalDate, toLocalYmd } from "../../utils/dates";
 import { getAccounts, getDefaultAccount } from "../../db/accounts";
 import { getBalanceSummary, getMonthTotalsConverted } from "../../db/balance";
 import { symbolFor } from "../../utils/currencies";
+import { getActiveGoal, type Goal } from "../../db/goals";
 
 /** Тип ссылки на горизонтальный пейджер страниц. */
 type ScrollViewInstance = ComponentRef<typeof ScrollView>;
@@ -135,6 +136,7 @@ export default function HomeScreen() {
   const [loading, setLoading] = useState(true);
   const [pageIndex, setPageIndex] = useState(0);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [topGoal, setTopGoal] = useState<Goal | null>(null);
   const [balanceHidden, setBalanceHidden] = useState(true);
 
   /**
@@ -210,6 +212,7 @@ export default function HomeScreen() {
   useFocusEffect(
     useCallback(() => {
       load();
+      getActiveGoal().then(setTopGoal);
     }, [load])
   );
 
@@ -425,6 +428,70 @@ export default function HomeScreen() {
                       ))}
                     </View>
                   )}
+
+                  {topGoal &&
+                    (() => {
+                      const pct =
+                        topGoal.targetAmount > 0
+                          ? Math.min(
+                              100,
+                              (topGoal.savedAmount / topGoal.targetAmount) * 100
+                            )
+                          : 0;
+                      const sym = symbolFor(topGoal.currency);
+                      return (
+                        <TouchableOpacity
+                          style={styles.goalCard}
+                          onPress={() => router.push("/settings/goals")}
+                          activeOpacity={0.7}
+                        >
+                          <View
+                            style={[
+                              styles.goalIcon,
+                              {
+                                backgroundColor:
+                                  topGoal.color ?? colors.surfaceLight,
+                              },
+                            ]}
+                          >
+                            <Ionicons
+                              name={
+                                (topGoal.icon as keyof typeof Ionicons.glyphMap) ??
+                                "flag-outline"
+                              }
+                              size={18}
+                              color={colors.onAccent}
+                            />
+                          </View>
+                          <View style={styles.goalBody}>
+                            <View style={styles.goalTopRow}>
+                              <Text style={styles.goalName} numberOfLines={1}>
+                                {topGoal.name}
+                              </Text>
+                              <Text style={styles.goalPct}>
+                                {pct.toFixed(0)}%
+                              </Text>
+                            </View>
+                            <View style={styles.goalBarBg}>
+                              <View
+                                style={[
+                                  styles.goalBarFill,
+                                  {
+                                    width: `${pct}%`,
+                                    backgroundColor:
+                                      topGoal.color ?? colors.ice,
+                                  },
+                                ]}
+                              />
+                            </View>
+                            <Text style={styles.goalMeta}>
+                              {fmt(topGoal.savedAmount)} из{" "}
+                              {fmt(topGoal.targetAmount)} {sym}
+                            </Text>
+                          </View>
+                        </TouchableOpacity>
+                      );
+                    })()}
 
                   {/* Заголовок секции последних операций + кнопка добавления. */}
                   <View style={styles.sectionHeader}>
@@ -772,5 +839,51 @@ const makeStyles = (colors: ThemeColors) =>
       paddingTop: 8,
       paddingBottom: 88,
       backgroundColor: colors.background,
+    },
+    goalCard: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      padding: 12,
+      borderRadius: radius.m,
+      backgroundColor: colors.surface,
+      marginBottom: 16,
+    },
+    goalIcon: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    goalBody: { flex: 1, gap: 4 },
+    goalTopRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 8,
+    },
+    goalName: {
+      ...typeStyles.body,
+      color: colors.textPrimary,
+      fontWeight: "600",
+      flex: 1,
+    },
+    goalPct: {
+      ...typeStyles.caption,
+      color: colors.textMuted,
+      fontWeight: "700",
+      fontVariant: ["tabular-nums"],
+    },
+    goalBarBg: {
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: colors.surfaceLight,
+      overflow: "hidden",
+    },
+    goalBarFill: { height: "100%", borderRadius: 3 },
+    goalMeta: {
+      ...typeStyles.caption,
+      color: colors.textMuted,
     },
   });

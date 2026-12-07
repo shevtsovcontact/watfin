@@ -103,3 +103,11 @@ export async function adjustGoal(id: number, amount: number): Promise<void> {
     [nextSaved, nextCompleted, id]
   );
 }
+
+/** Первая незавершённая цель (по порядку created_at). Для главного. */
+export async function getActiveGoal(): Promise<Goal | null> {
+  const db = await getDb();
+  return db.getFirstAsync<Goal>(
+    `${SELECT} WHERE is_completed = 0 ORDER BY created_at ASC LIMIT 1`
+  );
+}
