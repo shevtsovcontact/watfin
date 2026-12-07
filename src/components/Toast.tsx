@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Animated, StyleSheet, Text } from "react-native";
+import { Animated, PanResponder, StyleSheet, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { radius, useTheme, type ThemeColors } from "../theme/theme";
@@ -33,13 +33,14 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toast, setToast] = useState<ToastState | null>(null);
   const [opacity] = useState(() => new Animated.Value(0));
   const [translateY] = useState(() => new Animated.Value(-20));
+  const [swipeY] = useState(() => new Animated.Value(0));
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(
     () => () => {
       if (hideTimer.current) clearTimeout(hideTimer.current);
     },
-    [],
+    []
   );
 
   const hide = useCallback(() => {
@@ -54,8 +55,11 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         duration: 180,
         useNativeDriver: true,
       }),
-    ]).start(() => setToast(null));
-  }, [opacity, translateY]);
+    ]).start(() => {
+      setToast(null);
+      swipeY.setValue(0);
+    });
+  }, [opacity, translateY, swipeY]);
 
   const show = useCallback(
     (message: string, type: ToastType = "info") => {
@@ -63,6 +67,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       setToast({ message, type });
       opacity.setValue(0);
       translateY.setValue(-20);
+      swipeY.setValue(0);
       Animated.parallel([
         Animated.timing(opacity, {
           toValue: 1,
@@ -75,9 +80,34 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           useNativeDriver: true,
         }),
       ]).start();
-      hideTimer.current = setTimeout(hide, 2800);
+      hideTimer.current = setTimeout(hide, 2000);
     },
-    [opacity, translateY, hide],
+    [opacity, translateY, swipeY, hide]
+  );
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => false,
+        onMoveShouldSetPanResponder: (_, g) =>
+          g.dy < -5 && Math.abs(g.dy) > Math.abs(g.dx),
+        onPanResponderMove: (_, g) => {
+          if (g.dy < 0) swipeY.setValue(g.dy);
+        },
+        onPanResponderRelease: (_, g) => {
+          if (g.dy < -40) {
+            hide();
+          } else {
+            Animated.spring(swipeY, {
+              toValue: 0,
+              useNativeDriver: true,
+              tension: 200,
+              friction: 15,
+            }).start();
+          }
+        },
+      }),
+    [swipeY, hide]
   );
 
   const value = useMemo(() => ({ show }), [show]);
@@ -99,13 +129,13 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
       {toast && (
         <Animated.View
-          pointerEvents="none"
+          {...panResponder.panHandlers}
           style={[
             styles.container,
             {
               top: insets.top + 8,
               opacity,
-              transform: [{ translateY }],
+              transform: [{ translateY: Animated.add(translateY, swipeY) }],
               backgroundColor: bg,
             },
           ]}

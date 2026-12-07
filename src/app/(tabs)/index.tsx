@@ -430,6 +430,7 @@ export default function HomeScreen() {
                   )}
 
                   {topGoal &&
+                    page.accountId === null &&
                     (() => {
                       const pct =
                         topGoal.targetAmount > 0
