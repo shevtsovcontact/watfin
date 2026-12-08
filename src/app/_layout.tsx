@@ -13,7 +13,6 @@ import {
   Manrope_700Bold,
 } from "@expo-google-fonts/manrope";
 import * as SplashScreen from "expo-splash-screen";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColorScheme } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
@@ -34,10 +33,22 @@ import { processRecurringRules } from "../db/recurring";
 import Onboarding from "../components/Onboarding";
 import BiometricGate from "../components/BiometricGate";
 import BackupReminder from "../components/BackupReminder";
+import {
+  SafeAreaProvider,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  return (
+    <SafeAreaProvider>
+      <RootLayoutInner />
+    </SafeAreaProvider>
+  );
+}
+
+function RootLayoutInner() {
   const [fontsLoaded, fontError] = useFonts({
     Unbounded_700Bold,
     Unbounded_500Medium,
@@ -84,18 +95,24 @@ export default function RootLayout() {
       getSetting("currency"),
       getSetting("display_currency"),
       getSetting("onboarded_v1"),
-    ]).then(([tm, cur, dc, onb]) => {
-      if (tm === "light" || tm === "dark" || tm === "system") setModeState(tm);
-      if (cur) setCurrencyState(cur);
-      // display_currency — новый ключ с кодом; если нет — переносим старый символ
-      if (dc) setCurrencyCodeState(dc);
-      else if (cur) {
-        const c = codeForSymbol(cur);
-        if (c) setCurrencyCodeState(c);
-      }
-      if (onb !== "1") setNeedsOnboarding(true);
-      setSettingsLoaded(true);
-    });
+    ])
+      .then(([tm, cur, dc, onb]) => {
+        if (tm === "light" || tm === "dark" || tm === "system")
+          setModeState(tm);
+        if (cur) setCurrencyState(cur);
+        if (dc) setCurrencyCodeState(dc);
+        else if (cur) {
+          const c = codeForSymbol(cur);
+          if (c) setCurrencyCodeState(c);
+        }
+        if (onb !== "1") setNeedsOnboarding(true);
+      })
+      .catch((e) => {
+        console.error("Ошибка загрузки настроек:", e);
+      })
+      .finally(() => {
+        setSettingsLoaded(true); // <- Всегда скрываем сплэш
+      });
   }, []);
 
   const resolvedMode: ResolvedMode =
