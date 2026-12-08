@@ -12,17 +12,23 @@ import * as FileSystem from "expo-file-system/legacy";
 
 import { radius, useTheme, type ThemeColors } from "../../theme/theme";
 import { fonts, type as typeStyles } from "../../theme/fonts";
-import { parseCsv } from "../../utils/csv";
+import {
+  parseCsv,
+  parseCsvAmount,
+  parseCsvDate,
+  parseCsvType,
+  detectColumns,
+} from "../../utils/csv";
+import {
+  markTempBackground,
+  clearTempBackground,
+} from "../../utils/tempBackground";
 import {
   importCsvRows,
   type ImportMapping,
   type ImportResult,
 } from "../../db/importCsv";
 import { getCategories, type Category } from "../../db/categories";
-import {
-  markTempBackground,
-  clearTempBackground,
-} from "../../utils/tempBackground";
 
 export default function ImportCsvScreen() {
   const { colors } = useTheme();
@@ -38,9 +44,9 @@ export default function ImportCsvScreen() {
   const [mapping, setMapping] = useState<ImportMapping>({
     dateCol: 0,
     amountCol: 1,
-    noteCol: null,
+    noteCols: [],
     typeCol: null,
-    typeMode: "sign",
+    typeMode: "column",
     expenseCategoryId: null,
     incomeCategoryId: null,
   });
@@ -60,6 +66,23 @@ export default function ImportCsvScreen() {
     [rows, hasHeader]
   );
   const preview = useMemo(() => dataRows.slice(0, 5), [dataRows]);
+
+  const previewParsed = useMemo(
+    () =>
+      dataRows.slice(0, 3).map((row) => ({
+        date: parseCsvDate(row[mapping.dateCol] ?? ""),
+        amount: parseCsvAmount(row[mapping.amountCol] ?? ""),
+        type:
+          mapping.typeMode === "column"
+            ? parseCsvType(row[mapping.typeCol ?? -1] ?? "")
+            : null,
+        note: mapping.noteCols
+          .map((i) => row[i] ?? "")
+          .filter(Boolean)
+          .join(" · "),
+      })),
+    [dataRows, mapping]
+  );
 
   const pickFile = async () => {
     setResult(null);
@@ -81,11 +104,18 @@ export default function ImportCsvScreen() {
       const parsed = parseCsv(text);
       setFileName(asset.name ?? "file.csv");
       setRows(parsed);
-      setMapping((m) => ({
-        ...m,
-        dateCol: 0,
-        amountCol: Math.min(1, (parsed[0]?.length ?? 1) - 1),
-      }));
+      if (parsed.length > 0) {
+        const detected = detectColumns(parsed[0]);
+        setMapping((m) => ({
+          ...m,
+          dateCol: detected.dateCol ?? 0,
+          amountCol:
+            detected.amountCol ?? Math.min(1, (parsed[0]?.length ?? 1) - 1),
+          typeCol: detected.typeCol ?? null,
+          noteCols: detected.noteCols ?? [],
+          typeMode: detected.typeCol != null ? "column" : "sign",
+        }));
+      }
     } finally {
       clearTempBackground();
     }
@@ -145,13 +175,10 @@ export default function ImportCsvScreen() {
             value={mapping.amountCol}
             onChange={(v) => setMapping({ ...mapping, amountCol: v })}
           />
-          <ColumnPicker
-            label="Заметка (необязательно)"
-            header={["— не задано —", ...header]}
-            value={mapping.noteCol == null ? 0 : mapping.noteCol + 1}
-            onChange={(v) =>
-              setMapping({ ...mapping, noteCol: v === 0 ? null : v - 1 })
-            }
+          <NoteColumnsPicker
+            header={header}
+            value={mapping.noteCols}
+            onChange={(v) => setMapping({ ...mapping, noteCols: v })}
           />
 
           <Text style={styles.sectionTitle}>Тип операции</Text>
@@ -202,12 +229,24 @@ export default function ImportCsvScreen() {
           <Text style={styles.sectionTitle}>
             Превью ({dataRows.length} строк)
           </Text>
+          <Text style={styles.sectionTitle}>Проверка первых строк</Text>
           <View style={styles.preview}>
-            {preview.map((r, i) => (
-              <Text key={i} style={styles.previewRow} numberOfLines={1}>
-                {r.join(" · ")}
-              </Text>
-            ))}
+            {previewParsed.map((p, i) => {
+              const ok = p.date && p.amount != null;
+              return (
+                <Text
+                  key={i}
+                  style={[
+                    styles.previewRow,
+                    { color: ok ? colors.textPrimary : colors.expense },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {ok ? "✓" : "✗"} {p.date ?? "—"} · {p.amount ?? "—"} ·{" "}
+                  {p.type ?? "—"} · {p.note || "(без заметки)"}
+                </Text>
+              );
+            })}
           </View>
 
           <TouchableOpacity
@@ -228,6 +267,29 @@ export default function ImportCsvScreen() {
                 Пропущено (дубликаты): {result.skipped}
               </Text>
               <Text style={styles.resultLine}>Ошибок: {result.errors}</Text>
+              {result.sampleErrors.length > 0 && (
+                <>
+                  <Text
+                    style={[
+                      styles.resultLine,
+                      { marginTop: 8, fontWeight: "700" },
+                    ]}
+                  >
+                    Примеры ошибок:
+                  </Text>
+                  {result.sampleErrors.map((e, i) => (
+                    <Text
+                      key={i}
+                      style={[
+                        styles.resultLine,
+                        { color: colors.expense, fontSize: 12 },
+                      ]}
+                    >
+                      {e}
+                    </Text>
+                  ))}
+                </>
+              )}
             </View>
           )}
         </>
@@ -323,6 +385,61 @@ function ColumnPicker({
           );
         })}
       </ScrollView>
+    </>
+  );
+}
+
+function NoteColumnsPicker({
+  header,
+  value,
+  onChange,
+}: {
+  header: string[];
+  value: number[];
+  onChange: (v: number[]) => void;
+}) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const toggle = (i: number) => {
+    onChange(value.includes(i) ? value.filter((x) => x !== i) : [...value, i]);
+  };
+  return (
+    <>
+      <Text style={styles.sectionTitle}>Заметка (можно несколько)</Text>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ gap: 6, paddingBottom: 4 }}
+      >
+        {header.map((h, i) => {
+          const active = value.includes(i);
+          return (
+            <TouchableOpacity
+              key={i}
+              style={[styles.chip, active && styles.chipActive]}
+              onPress={() => toggle(i)}
+              activeOpacity={0.7}
+            >
+              <Text
+                style={[styles.chipText, active && styles.chipTextActive]}
+                numberOfLines={1}
+              >
+                {h || `Колонка ${i + 1}`}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+      {value.length > 0 && (
+        <TouchableOpacity
+          onPress={() => onChange([])}
+          style={{ paddingVertical: 6 }}
+        >
+          <Text style={[styles.chipText, { color: colors.textMuted }]}>
+            Очистить
+          </Text>
+        </TouchableOpacity>
+      )}
     </>
   );
 }

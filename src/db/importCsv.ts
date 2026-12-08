@@ -1,20 +1,30 @@
-import { getDb } from "./connection";
+import { getDb } from "./index";
 import { getDefaultAccount } from "./accounts";
-import { parseCsvAmount, parseCsvDate, hashImport } from "../utils/csv";
+import {
+  parseCsvAmount,
+  parseCsvDate,
+  parseCsvType,
+  hashImport,
+} from "../utils/csv";
 
 export type ImportTypeMode = "sign" | "all_expense" | "all_income" | "column";
 
 export type ImportMapping = {
   dateCol: number;
   amountCol: number;
-  noteCol: number | null;
+  noteCols: number[];
   typeCol: number | null;
   typeMode: ImportTypeMode;
   expenseCategoryId: number | null;
   incomeCategoryId: number | null;
 };
 
-export type ImportResult = { added: number; skipped: number; errors: number };
+export type ImportResult = {
+  added: number;
+  skipped: number;
+  errors: number;
+  sampleErrors: string[];
+};
 
 export async function importCsvRows(
   rows: string[][],
@@ -28,18 +38,25 @@ export async function importCsvRows(
   let added = 0,
     skipped = 0,
     errors = 0;
+  const sampleErrors: string[] = [];
 
   await db.withTransactionAsync(async () => {
-    for (const row of rows) {
+    for (let r = 0; r < rows.length; r++) {
+      const row = rows[r];
       const date = parseCsvDate(row[mapping.dateCol] ?? "");
       const amountN = parseCsvAmount(row[mapping.amountCol] ?? "");
       if (!date || amountN == null) {
         errors++;
+        if (sampleErrors.length < 3) {
+          sampleErrors.push(
+            `Строка ${r + 1}: date="${row[mapping.dateCol] ?? ""}" amount="${row[mapping.amountCol] ?? ""}"`
+          );
+        }
         continue;
       }
 
       let type: "income" | "expense" = "expense";
-      let amount = Math.abs(amountN);
+      const amount = Math.abs(amountN);
 
       switch (mapping.typeMode) {
         case "sign":
@@ -51,21 +68,16 @@ export async function importCsvRows(
         case "all_income":
           type = "income";
           break;
-        case "column": {
-          const raw = (row[mapping.typeCol ?? -1] ?? "").toLowerCase();
-          type =
-            raw.includes("доход") ||
-            raw.includes("income") ||
-            raw === "+" ||
-            raw === "credit"
-              ? "income"
-              : "expense";
+        case "column":
+          type = parseCsvType(row[mapping.typeCol ?? -1] ?? "") ?? "expense";
           break;
-        }
       }
 
-      const note =
-        mapping.noteCol != null ? (row[mapping.noteCol] ?? "").trim() : "";
+      const note = mapping.noteCols
+        .map((i) => (row[i] ?? "").trim())
+        .filter(Boolean)
+        .join(" · ");
+
       const h = hashImport(date, amount, type, note);
       const categoryId =
         type === "income"
@@ -74,8 +86,8 @@ export async function importCsvRows(
 
       const res = await db.runAsync(
         `INSERT OR IGNORE INTO transactions
-     (amount, type, category_id, note, date, account_id, receipt_uri, import_hash)
-   VALUES (?, ?, ?, ?, ?, ?, NULL, ?)`,
+           (amount, type, category_id, note, date, account_id, receipt_uri, import_hash)
+         VALUES (?, ?, ?, ?, ?, ?, NULL, ?)`,
         [amount, type, categoryId, note || null, date, acc, h]
       );
       if (res.changes > 0) added++;
@@ -83,5 +95,5 @@ export async function importCsvRows(
     }
   });
 
-  return { added, skipped, errors };
+  return { added, skipped, errors, sampleErrors };
 }
