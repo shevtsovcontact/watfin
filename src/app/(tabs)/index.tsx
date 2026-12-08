@@ -153,6 +153,7 @@ export default function HomeScreen() {
 
   const [pages, setPages] = useState<Page[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [pageIndex, setPageIndex] = useState(0);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [topGoal, setTopGoal] = useState<Goal | null>(null);
@@ -169,6 +170,7 @@ export default function HomeScreen() {
    */
   const load = useCallback(async () => {
     setLoading(true);
+    setError(null); // сбрасываем прошлую ошибку
     try {
       let accs = await getAccounts();
       // На первом запуске счёта нет — создаём счёт по умолчанию.
@@ -225,6 +227,9 @@ export default function HomeScreen() {
       setPages(built);
       // Индекс не должен «улететь», если страниц стало меньше (удалён счёт).
       setPageIndex((prev) => Math.min(prev, Math.max(0, built.length - 1)));
+    } catch (e: any) {
+      console.error("Home load error:", e);
+      setError(e?.message ?? String(e));
     } finally {
       setLoading(false);
     }
@@ -253,6 +258,31 @@ export default function HomeScreen() {
     setPageIndex(idx);
     scrollRef.current?.scrollTo({ x: idx * SCREEN_W, animated: true });
   };
+
+  if (error) {
+    return (
+      <View style={[styles.screen, { padding: 20, justifyContent: "center" }]}>
+        <Text style={{ color: "red", fontSize: 16, textAlign: "center" }}>
+          Ошибка загрузки данных:{"\n"}
+          {error}
+        </Text>
+        <TouchableOpacity
+          style={{
+            marginTop: 20,
+            padding: 12,
+            backgroundColor: colors.surface,
+            borderRadius: 8,
+            alignItems: "center",
+          }}
+          onPress={load}
+        >
+          <Text style={{ color: colors.textPrimary, fontWeight: "600" }}>
+            Повторить
+          </Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
 
   // Скелетон: пока данные не загружены или счетов ещё нет.
   if (loading || pages.length === 0) {
