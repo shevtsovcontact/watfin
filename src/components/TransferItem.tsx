@@ -1,9 +1,8 @@
-import { memo, useMemo, useRef } from "react";
+import { memo, useMemo } from "react";
 import { router } from "expo-router";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { splitNoteByTags } from "../utils/tags";
 import { Ionicons } from "@expo/vector-icons";
-import ReanimatedSwipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import { radius, useTheme, type ThemeColors } from "../theme/theme";
 import { type as typeStyles } from "../theme/fonts";
 import type { TransferWithAccounts } from "../db/transfers";
@@ -13,13 +12,9 @@ type Props = {
   transfer: TransferWithAccounts;
   onPress?: (t: TransferWithAccounts) => void;
   onLongPress?: (t: TransferWithAccounts) => void;
-  onDelete?: (t: TransferWithAccounts) => void;
-  onSwipeOpen?: (handle: SwipeHandle | null) => void;
   selectable?: boolean;
   selected?: boolean;
 };
-
-export type SwipeHandle = { close: () => void };
 
 const fmt = (n: number) =>
   n.toLocaleString("ru-RU", { maximumFractionDigits: 2 });
@@ -28,8 +23,6 @@ export default memo(function TransferItem({
   transfer,
   onPress,
   onLongPress,
-  onDelete,
-  onSwipeOpen,
   selectable = false,
   selected = false,
 }: Props) {
@@ -42,9 +35,8 @@ export default memo(function TransferItem({
       ? ` → ${fmt(transfer.toAmount)} ${toCur}`
       : "";
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const swipeRef = useRef<any>(null);
 
-  const row = (
+  return (
     <TouchableOpacity
       style={[styles.row, selectable && selected && styles.rowSelected]}
       activeOpacity={0.7}
@@ -95,31 +87,6 @@ export default memo(function TransferItem({
         {fromCur} {toPart}
       </Text>
     </TouchableOpacity>
-  );
-
-  if (!onDelete || selectable) return row;
-
-  return (
-    <View style={styles.swipeWrap}>
-      <ReanimatedSwipeable
-        ref={swipeRef}
-        onSwipeableWillOpen={() => onSwipeOpen?.(swipeRef.current)}
-        renderRightActions={() => (
-          <TouchableOpacity
-            style={styles.deleteAction}
-            onPress={onDelete ? () => onDelete(transfer) : undefined}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="trash-outline" size={22} color={colors.onAccent} />
-          </TouchableOpacity>
-        )}
-        rightThreshold={40}
-        overshootRight
-        friction={2}
-      >
-        {row}
-      </ReanimatedSwipeable>
-    </View>
   );
 });
 

@@ -14,9 +14,16 @@ import { Ionicons } from "@expo/vector-icons";
 import { radius, useTheme, type ThemeColors } from "../theme/theme";
 import { type as typeStyles } from "../theme/fonts";
 import { getAccounts, type Account } from "../db/accounts";
-import { addTransfer, getTransferById, updateTransfer } from "../db/transfers";
 import { useToast, humanError } from "../components/Toast";
 import { parseLocalDate, toLocalYmd } from "../utils/dates";
+import {
+  deleteTransfer,
+  addTransfer,
+  getTransferById,
+  updateTransfer,
+} from "../db/transfers";
+import ConfirmDialog from "../components/ConfirmDialog";
+import { emitRefreshStats } from "../utils/refreshBus"; // если у тебя есть такая функция
 
 const fmtDate = (ymd: string) => {
   const [y, m, d] = ymd.split("-").map(Number);
@@ -65,6 +72,8 @@ export default function TransferScreen() {
   const [showPicker, setShowPicker] = useState(false);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -131,6 +140,23 @@ export default function TransferScreen() {
       toast.show(humanError(e, "Не удалось сохранить перевод"), "error");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (editId == null || deleting) return;
+    setDeleting(true);
+    try {
+      await deleteTransfer(editId);
+      setConfirmDelete(false);
+      emitRefreshStats?.(); // если функция есть; иначе просто убери строку
+      toast.show("Перевод удалён", "success");
+      router.back();
+    } catch (e) {
+      console.error("Не удалось удалить перевод:", e);
+      toast.show(humanError(e, "Не удалось удалить"), "error");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -275,6 +301,26 @@ export default function TransferScreen() {
           <Text style={styles.saveText}>Сохранить</Text>
         </TouchableOpacity>
       </ScrollView>
+      {editId != null && (
+        <TouchableOpacity
+          style={styles.deleteBtn}
+          onPress={() => setConfirmDelete(true)}
+          activeOpacity={0.7}
+          disabled={deleting}
+        >
+          <Ionicons name="trash-outline" size={18} color={colors.expense} />
+          <Text style={styles.deleteText}>Удалить перевод</Text>
+        </TouchableOpacity>
+      )}
+
+      <ConfirmDialog
+        visible={confirmDelete}
+        title="Удалить перевод?"
+        message="Отменить это действие будет нельзя"
+        destructive
+        onConfirm={handleDelete}
+        onCancel={() => setConfirmDelete(false)}
+      />
     </View>
   );
 }
@@ -349,6 +395,24 @@ const makeStyles = (colors: ThemeColors) =>
     saveText: {
       ...typeStyles.h2,
       color: colors.onAccent,
+      fontWeight: "700",
+    },
+    deleteBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      marginHorizontal: 16,
+      marginTop: 8,
+      marginBottom: 24,
+      paddingVertical: 14,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.expense,
+    },
+    deleteText: {
+      ...typeStyles.body,
+      color: colors.expense,
       fontWeight: "700",
     },
   });

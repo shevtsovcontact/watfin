@@ -13,7 +13,7 @@
  *   - одновременное раскрытие только одного свайп-элемента списка.
  */
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   Modal,
   Pressable,
@@ -31,7 +31,6 @@ import { Ionicons } from "@expo/vector-icons";
 import { radius, useTheme, type ThemeColors } from "../../theme/theme";
 import { type as typeStyles } from "../../theme/fonts";
 import {
-  deleteTransaction,
   deleteTransactions,
   getTransactionsByRange,
   getTransactionsByMonth,
@@ -39,7 +38,6 @@ import {
   type TxType,
 } from "../../db/transactions";
 import {
-  deleteTransfer,
   deleteTransfers,
   getTransfersByRange,
   getTransfersByMonth,
@@ -168,10 +166,6 @@ export default function HistoryScreen() {
   // --- Режим массового выбора и удаления ---
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
-  const [pendingDelete, setPendingDelete] = useState<{
-    kind: "tx" | "transfer";
-    id: number;
-  } | null>(null);
 
   const currentMonthKey = monthKey(new Date());
   const isCurrentMonth = month === currentMonthKey;
@@ -220,13 +214,6 @@ export default function HistoryScreen() {
       setSelectedIds(new Set());
     }, [load])
   );
-
-  /**
-   * Ссылка на раскрытый свайп-элемент.
-   * Раскрытие нового автоматически закрывает предыдущий —
-   * одновременно открыт максимум один.
-   */
-  const openSwipeRef = useRef<{ close: () => void } | null>(null);
 
   // Категории, доступные для фильтра, — собираются из загруженных операций.
   const activeCategories = useMemo(() => {
@@ -395,26 +382,6 @@ export default function HistoryScreen() {
     }
   };
 
-  /** Удаление одной записи (через свайп). */
-  const confirmSingleDelete = async () => {
-    if (!pendingDelete) return;
-    try {
-      if (pendingDelete.kind === "tx")
-        await deleteTransaction(pendingDelete.id);
-      else await deleteTransfer(pendingDelete.id);
-      setPendingDelete(null);
-      await load();
-      toast.show(
-        pendingDelete.kind === "tx" ? "Операция удалена" : "Перевод удалён",
-        "success"
-      );
-    } catch (e) {
-      console.error("Не удалось удалить:", e);
-      setPendingDelete(null);
-      toast.show(humanError(e, "Не удалось удалить"), "error");
-    }
-  };
-
   // Текст пустого состояния — отражает, какой именно фильтр дал пусто.
   const hasQuery = query.trim().length > 0;
   const emptyText = hasQuery
@@ -464,10 +431,6 @@ export default function HistoryScreen() {
     });
   }, []);
 
-  const handleTxDelete = useCallback((tx: TransactionWithCategory) => {
-    setPendingDelete({ kind: "tx", id: tx.id });
-  }, []);
-
   const handleTransferPress = useCallback(
     (tr: TransferWithAccounts) => {
       if (selectionActive) {
@@ -494,20 +457,6 @@ export default function HistoryScreen() {
       return next;
     });
   }, []);
-
-  const handleTransferDelete = useCallback((tr: TransferWithAccounts) => {
-    setPendingDelete({ kind: "transfer", id: tr.id });
-  }, []);
-
-  const handleSwipeOpen = useCallback(
-    (handle: { close: () => void } | null) => {
-      if (openSwipeRef.current && openSwipeRef.current !== handle) {
-        openSwipeRef.current.close();
-      }
-      openSwipeRef.current = handle;
-    },
-    []
-  );
 
   return (
     <View style={styles.container}>
@@ -851,8 +800,6 @@ export default function HistoryScreen() {
                     selected={selected}
                     onPress={handleTxPress}
                     onLongPress={handleTxLongPress}
-                    onDelete={handleTxDelete}
-                    onSwipeOpen={handleSwipeOpen}
                   />
                 );
               }
@@ -863,8 +810,6 @@ export default function HistoryScreen() {
                   selected={selected}
                   onPress={handleTransferPress}
                   onLongPress={handleTransferLongPress}
-                  onDelete={handleTransferDelete}
-                  onSwipeOpen={handleSwipeOpen}
                 />
               );
             }}
@@ -1100,20 +1045,6 @@ export default function HistoryScreen() {
         destructive
         onConfirm={confirmBulkDeleteAction}
         onCancel={() => setConfirmBulkDelete(false)}
-      />
-
-      {/* Подтверждение удаления одиночной записи (свайп). */}
-      <ConfirmDialog
-        visible={pendingDelete !== null}
-        title={
-          pendingDelete?.kind === "transfer"
-            ? "Удалить перевод?"
-            : "Удалить операцию?"
-        }
-        message="Отменить это действие будет нельзя"
-        destructive
-        onConfirm={confirmSingleDelete}
-        onCancel={() => setPendingDelete(null)}
       />
     </View>
   );

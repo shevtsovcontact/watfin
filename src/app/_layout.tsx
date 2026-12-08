@@ -190,13 +190,25 @@ function RootLayoutInner() {
               <Stack.Screen name="(tabs)" />
               <Stack.Screen
                 name="edit/[id]"
-                options={{ presentation: "modal", headerShown: false }}
+                options={{
+                  presentation: "formSheet",
+                  headerShown: false,
+                  sheetAllowedDetents: [0.9],
+                  sheetGrabberVisible: true,
+                  sheetCornerRadius: 24,
+                }}
               />
-              <Stack.Screen name="recurring" options={{ headerShown: false }} />
               <Stack.Screen
                 name="transfer"
-                options={{ presentation: "modal", headerShown: false }}
+                options={{
+                  presentation: "formSheet",
+                  headerShown: false,
+                  sheetAllowedDetents: [0.9],
+                  sheetGrabberVisible: true,
+                  sheetCornerRadius: 24,
+                }}
               />
+              <Stack.Screen name="recurring" options={{ headerShown: false }} />
               <Stack.Screen
                 name="settings/categories"
                 options={{ headerShown: false }}
