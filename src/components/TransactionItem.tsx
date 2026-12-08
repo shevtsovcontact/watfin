@@ -1,4 +1,4 @@
-import { useMemo, useState, useRef } from "react";
+import { memo, useMemo, useState, useRef } from "react";
 import { router } from "expo-router";
 import { Modal, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { splitNoteByTags } from "../utils/tags";
@@ -12,9 +12,9 @@ import ReanimatedSwipeable from "react-native-gesture-handler/ReanimatedSwipeabl
 
 type Props = {
   tx: TransactionWithCategory;
-  onPress?: () => void;
-  onLongPress?: () => void;
-  onDelete?: () => void;
+  onPress?: (tx: TransactionWithCategory) => void;
+  onLongPress?: (tx: TransactionWithCategory) => void;
+  onDelete?: (tx: TransactionWithCategory) => void;
   onSwipeOpen?: (handle: SwipeHandle | null) => void;
   selectable?: boolean;
   selected?: boolean;
@@ -25,7 +25,7 @@ export type SwipeHandle = { close: () => void };
 const fmt = (n: number) =>
   n.toLocaleString("ru-RU", { maximumFractionDigits: 2 });
 
-export default function TransactionItem({
+export default memo(function TransactionItem({
   tx,
   onPress,
   onLongPress,
@@ -46,8 +46,8 @@ export default function TransactionItem({
     <TouchableOpacity
       style={[styles.row, selectable && selected && styles.rowSelected]}
       activeOpacity={0.7}
-      onPress={onPress}
-      onLongPress={onLongPress}
+      onPress={onPress ? () => onPress(tx) : undefined}
+      onLongPress={onLongPress ? () => onLongPress(tx) : undefined}
       delayLongPress={350}
     >
       {selectable && (
@@ -165,7 +165,7 @@ export default function TransactionItem({
         renderRightActions={() => (
           <TouchableOpacity
             style={styles.deleteAction}
-            onPress={onDelete}
+            onPress={onDelete ? () => onDelete(tx) : undefined}
             activeOpacity={0.8}
           >
             <Ionicons name="trash-outline" size={22} color={colors.onAccent} />
@@ -185,7 +185,7 @@ export default function TransactionItem({
       {receiptModal}
     </>
   );
-}
+});
 
 const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({

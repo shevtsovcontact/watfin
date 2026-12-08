@@ -65,7 +65,6 @@ export default function ImportCsvScreen() {
     () => (rows && hasHeader ? rows.slice(1) : (rows ?? [])),
     [rows, hasHeader]
   );
-  const preview = useMemo(() => dataRows.slice(0, 5), [dataRows]);
 
   const previewParsed = useMemo(
     () =>

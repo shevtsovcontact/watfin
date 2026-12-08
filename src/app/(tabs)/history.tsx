@@ -128,6 +128,15 @@ const itemKey = (item: FlatItem) => {
   return `tr-${item.data.id}`;
 };
 
+const renderKey = (item: FlatItem) =>
+  item.kind === "section"
+    ? `section-${item.date}`
+    : item.kind === "tx"
+      ? `tx-${item.data.id}`
+      : `tr-${item.data.id}`;
+
+const renderItemType = (item: FlatItem) => item.kind;
+
 /* ------------------------------------------------------------------ */
 /* Экран истории                                                       */
 /* ------------------------------------------------------------------ */
@@ -218,13 +227,6 @@ export default function HistoryScreen() {
    * одновременно открыт максимум один.
    */
   const openSwipeRef = useRef<{ close: () => void } | null>(null);
-
-  const handleSwipeOpen = (handle: { close: () => void } | null) => {
-    if (openSwipeRef.current && openSwipeRef.current !== handle) {
-      openSwipeRef.current.close();
-    }
-    openSwipeRef.current = handle;
-  };
 
   // Категории, доступные для фильтра, — собираются из загруженных операций.
   const activeCategories = useMemo(() => {
@@ -360,39 +362,6 @@ export default function HistoryScreen() {
     setSelectedIds(new Set());
   };
 
-  /** Переключение элемента в режиме массового выбора. */
-  const toggleSelection = (key: string) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  };
-
-  /** Тап: в режиме выбора — переключение отметки, иначе — переход к правке. */
-  const handlePress = (item: HistoryItem) => {
-    if (selectionActive) {
-      toggleSelection(itemKey(item));
-      return;
-    }
-    if (item.kind === "tx") {
-      router.push({
-        pathname: "/edit/[id]",
-        params: { id: String(item.data.id) },
-      });
-    } else {
-      router.push({
-        pathname: "/transfer",
-        params: { id: String(item.data.id) },
-      });
-    }
-  };
-
-  const handleLongPress = (item: HistoryItem) => {
-    toggleSelection(itemKey(item));
-  };
-
   /** Применение сохранённого фильтра из bottom sheet. */
   const applySavedFilter = (f: SavedFilter) => {
     setFilter(f.type);
@@ -467,6 +436,78 @@ export default function HistoryScreen() {
                   : filter === "expense"
                     ? "За этот месяц расходов нет"
                     : "За этот месяц доходов нет";
+
+  const handleTxPress = useCallback(
+    (tx: TransactionWithCategory) => {
+      if (selectionActive) {
+        setSelectedIds((prev) => {
+          const next = new Set(prev);
+          const k = `tx-${tx.id}`;
+          if (next.has(k)) next.delete(k);
+          else next.add(k);
+          return next;
+        });
+        return;
+      }
+      router.push({ pathname: "/edit/[id]", params: { id: String(tx.id) } });
+    },
+    [selectionActive, router]
+  );
+
+  const handleTxLongPress = useCallback((tx: TransactionWithCategory) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      const k = `tx-${tx.id}`;
+      if (next.has(k)) next.delete(k);
+      else next.add(k);
+      return next;
+    });
+  }, []);
+
+  const handleTxDelete = useCallback((tx: TransactionWithCategory) => {
+    setPendingDelete({ kind: "tx", id: tx.id });
+  }, []);
+
+  const handleTransferPress = useCallback(
+    (tr: TransferWithAccounts) => {
+      if (selectionActive) {
+        setSelectedIds((prev) => {
+          const next = new Set(prev);
+          const k = `tr-${tr.id}`;
+          if (next.has(k)) next.delete(k);
+          else next.add(k);
+          return next;
+        });
+        return;
+      }
+      router.push({ pathname: "/transfer", params: { id: String(tr.id) } });
+    },
+    [selectionActive, router]
+  );
+
+  const handleTransferLongPress = useCallback((tr: TransferWithAccounts) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      const k = `tr-${tr.id}`;
+      if (next.has(k)) next.delete(k);
+      else next.add(k);
+      return next;
+    });
+  }, []);
+
+  const handleTransferDelete = useCallback((tr: TransferWithAccounts) => {
+    setPendingDelete({ kind: "transfer", id: tr.id });
+  }, []);
+
+  const handleSwipeOpen = useCallback(
+    (handle: { close: () => void } | null) => {
+      if (openSwipeRef.current && openSwipeRef.current !== handle) {
+        openSwipeRef.current.close();
+      }
+      openSwipeRef.current = handle;
+    },
+    []
+  );
 
   return (
     <View style={styles.container}>
@@ -788,8 +829,9 @@ export default function HistoryScreen() {
         ) : (
           <FlashList
             data={flatItems}
-            keyExtractor={itemKey}
-            getItemType={(item) => item.kind}
+            keyExtractor={renderKey}
+            getItemType={renderItemType}
+            extraData={selectedIds}
             renderItem={({ item }) => {
               // Заголовок-разделитель с датой.
               if (item.kind === "section") {
@@ -807,11 +849,9 @@ export default function HistoryScreen() {
                     tx={item.data}
                     selectable={selectionActive}
                     selected={selected}
-                    onPress={() => handlePress(item)}
-                    onLongPress={() => handleLongPress(item)}
-                    onDelete={() =>
-                      setPendingDelete({ kind: "tx", id: item.data.id })
-                    }
+                    onPress={handleTxPress}
+                    onLongPress={handleTxLongPress}
+                    onDelete={handleTxDelete}
                     onSwipeOpen={handleSwipeOpen}
                   />
                 );
@@ -821,11 +861,9 @@ export default function HistoryScreen() {
                   transfer={item.data}
                   selectable={selectionActive}
                   selected={selected}
-                  onPress={() => handlePress(item)}
-                  onLongPress={() => handleLongPress(item)}
-                  onDelete={() =>
-                    setPendingDelete({ kind: "transfer", id: item.data.id })
-                  }
+                  onPress={handleTransferPress}
+                  onLongPress={handleTransferLongPress}
+                  onDelete={handleTransferDelete}
                   onSwipeOpen={handleSwipeOpen}
                 />
               );

@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { memo, useMemo, useRef } from "react";
 import { router } from "expo-router";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { splitNoteByTags } from "../utils/tags";
@@ -11,9 +11,9 @@ import { symbolFor } from "../utils/currencies";
 
 type Props = {
   transfer: TransferWithAccounts;
-  onPress?: () => void;
-  onLongPress?: () => void;
-  onDelete?: () => void;
+  onPress?: (t: TransferWithAccounts) => void;
+  onLongPress?: (t: TransferWithAccounts) => void;
+  onDelete?: (t: TransferWithAccounts) => void;
   onSwipeOpen?: (handle: SwipeHandle | null) => void;
   selectable?: boolean;
   selected?: boolean;
@@ -24,7 +24,7 @@ export type SwipeHandle = { close: () => void };
 const fmt = (n: number) =>
   n.toLocaleString("ru-RU", { maximumFractionDigits: 2 });
 
-export default function TransferItem({
+export default memo(function TransferItem({
   transfer,
   onPress,
   onLongPress,
@@ -48,8 +48,8 @@ export default function TransferItem({
     <TouchableOpacity
       style={[styles.row, selectable && selected && styles.rowSelected]}
       activeOpacity={0.7}
-      onPress={onPress}
-      onLongPress={onLongPress}
+      onPress={onPress ? () => onPress(transfer) : undefined}
+      onLongPress={onLongPress ? () => onLongPress(transfer) : undefined}
       delayLongPress={350}
     >
       {selectable && (
@@ -107,7 +107,7 @@ export default function TransferItem({
         renderRightActions={() => (
           <TouchableOpacity
             style={styles.deleteAction}
-            onPress={onDelete}
+            onPress={onDelete ? () => onDelete(transfer) : undefined}
             activeOpacity={0.8}
           >
             <Ionicons name="trash-outline" size={22} color={colors.onAccent} />
@@ -121,7 +121,7 @@ export default function TransferItem({
       </ReanimatedSwipeable>
     </View>
   );
-}
+});
 
 const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
