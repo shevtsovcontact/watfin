@@ -21,6 +21,10 @@ import { extractTags, hasTag } from "../utils/tags";
 import { parseLocalDate, toLocalYmd, todayYmd } from "../utils/dates";
 import { symbolFor } from "../utils/currencies";
 import CategoryPicker from "./CategoryPicker";
+import {
+  markTempBackground,
+  clearTempBackground,
+} from "../utils/tempBackground";
 
 export type TransactionFormValues = {
   amount: number;
@@ -188,13 +192,18 @@ export default function TransactionForm({
   };
 
   const pickReceipt = async () => {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) return;
-    const res = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      quality: 0.6,
-    });
-    if (!res.canceled) setReceiptUri(res.assets[0].uri);
+    markTempBackground();
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) return;
+      const res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        quality: 0.6,
+      });
+      if (!res.canceled) setReceiptUri(res.assets[0].uri);
+    } finally {
+      clearTempBackground();
+    }
   };
 
   return (

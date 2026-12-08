@@ -52,6 +52,10 @@ import { toCsv } from "../../utils/csvExport";
 import { getAllTransfersForExport } from "../../db/transfers";
 import ConfirmDialog from "../../components/ConfirmDialog";
 import { useToast, humanError } from "../../components/Toast";
+import {
+  markTempBackground,
+  clearTempBackground,
+} from "../../utils/tempBackground";
 
 /** Варианты темы для сегментного переключателя. */
 const THEME_OPTIONS: {
@@ -242,10 +246,15 @@ export default function SettingsScreen() {
         }
       );
       if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(path, {
-          mimeType: "text/csv",
-          dialogTitle: "Сохранить CSV watfin",
-        });
+        markTempBackground();
+        try {
+          await Sharing.shareAsync(path, {
+            mimeType: "text/csv",
+            dialogTitle: "Сохранить CSV watfin",
+          });
+        } finally {
+          clearTempBackground();
+        }
       } else {
         toast.show(`Файл сохранён: ${path}`, "info");
       }

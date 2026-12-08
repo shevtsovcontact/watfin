@@ -5,6 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { AppLifecycle } from "react-native-applifecycle";
 import { radius, useTheme, type ThemeColors } from "../theme/theme";
 import { type as typeStyles } from "../theme/fonts";
+import { isTempBackground } from "../utils/tempBackground";
 
 export default function BiometricGate({
   children,
@@ -37,38 +38,47 @@ export default function BiometricGate({
         tryUnlock();
       }
     })();
-
-    // AppLifecycle.addEventListener — drop-in замена AppState.addEventListener
     const sub = AppLifecycle.addEventListener("change", (s) => {
-      if (s === "active" && supported) {
+      // Не блокируем, если уходили в фон ради пикера/камеры/шеринга
+      if (s === "active" && supported && !isTempBackground()) {
         setLocked(true);
         tryUnlock();
       }
     });
-
     return () => {
       alive = false;
       sub.remove();
     };
   }, [supported, tryUnlock]);
 
-  if (!supported || !locked) return <>{children}</>;
+  if (!supported) return <>{children}</>;
 
   return (
-    <View style={styles.lock}>
-      <View style={styles.icon}>
-        <Ionicons name="lock-closed" size={40} color={colors.gold} />
-      </View>
-      <Text style={styles.title}>watfin заблокирован</Text>
-      <Text style={styles.hint}>Подтверди личность, чтобы продолжить</Text>
-      <TouchableOpacity
-        style={styles.btn}
-        onPress={tryUnlock}
-        activeOpacity={0.8}
-      >
-        <Ionicons name="finger-print" size={20} color={colors.onAccent} />
-        <Text style={styles.btnText}>Разблокировать</Text>
-      </TouchableOpacity>
+    <View style={{ flex: 1 }}>
+      {children}
+      {locked && (
+        <View
+          style={[
+            StyleSheet.absoluteFill,
+            styles.lock,
+            { zIndex: 9999, elevation: 9999 },
+          ]}
+        >
+          <View style={styles.icon}>
+            <Ionicons name="lock-closed" size={40} color={colors.gold} />
+          </View>
+          <Text style={styles.title}>watfin заблокирован</Text>
+          <Text style={styles.hint}>Подтверди личность, чтобы продолжить</Text>
+          <TouchableOpacity
+            style={styles.btn}
+            onPress={tryUnlock}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="finger-print" size={20} color={colors.onAccent} />
+            <Text style={styles.btnText}>Разблокировать</Text>
+          </TouchableOpacity>
+        </View>
+      )}
     </View>
   );
 }

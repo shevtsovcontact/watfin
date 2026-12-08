@@ -1,5 +1,11 @@
 import { useMemo, useState, useEffect } from "react";
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import {
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
@@ -7,8 +13,16 @@ import * as FileSystem from "expo-file-system/legacy";
 import { radius, useTheme, type ThemeColors } from "../../theme/theme";
 import { fonts, type as typeStyles } from "../../theme/fonts";
 import { parseCsv } from "../../utils/csv";
-import { importCsvRows, type ImportMapping, type ImportResult } from "../../db/importCsv";
+import {
+  importCsvRows,
+  type ImportMapping,
+  type ImportResult,
+} from "../../db/importCsv";
 import { getCategories, type Category } from "../../db/categories";
+import {
+  markTempBackground,
+  clearTempBackground,
+} from "../../utils/tempBackground";
 
 export default function ImportCsvScreen() {
   const { colors } = useTheme();
@@ -20,39 +34,61 @@ export default function ImportCsvScreen() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [expenseCategories, setExpenseCategories] = useState<Category[]>([]);
-const [incomeCategories, setIncomeCategories] = useState<Category[]>([]);
-const [mapping, setMapping] = useState<ImportMapping>({
-  dateCol: 0, amountCol: 1, noteCol: null, typeCol: null, typeMode: "sign",
-  expenseCategoryId: null, incomeCategoryId: null,
-});
+  const [incomeCategories, setIncomeCategories] = useState<Category[]>([]);
+  const [mapping, setMapping] = useState<ImportMapping>({
+    dateCol: 0,
+    amountCol: 1,
+    noteCol: null,
+    typeCol: null,
+    typeMode: "sign",
+    expenseCategoryId: null,
+    incomeCategoryId: null,
+  });
 
-useEffect(() => {
-  getCategories("expense").then(setExpenseCategories);
-  getCategories("income").then(setIncomeCategories);
-}, []);
+  useEffect(() => {
+    getCategories("expense").then(setExpenseCategories);
+    getCategories("income").then(setIncomeCategories);
+  }, []);
 
   const header = useMemo(() => {
     if (!rows || rows.length === 0) return [];
     return hasHeader ? rows[0] : rows[0].map((_, i) => `Колонка ${i + 1}`);
   }, [rows, hasHeader]);
 
-  const dataRows = useMemo(() => (rows && hasHeader ? rows.slice(1) : rows ?? []), [rows, hasHeader]);
+  const dataRows = useMemo(
+    () => (rows && hasHeader ? rows.slice(1) : (rows ?? [])),
+    [rows, hasHeader]
+  );
   const preview = useMemo(() => dataRows.slice(0, 5), [dataRows]);
 
   const pickFile = async () => {
     setResult(null);
-    const res = await DocumentPicker.getDocumentAsync({
-      type: ["text/csv", "text/comma-separated-values", "application/vnd.ms-excel", "*/*"],
-      copyToCacheDirectory: true,
-      multiple: false,
-    });
-    if (res.canceled || !res.assets?.[0]) return;
-    const asset = res.assets[0];
-    const text = await FileSystem.readAsStringAsync(asset.uri);
-    const parsed = parseCsv(text);
-    setFileName(asset.name ?? "file.csv");
-    setRows(parsed);
-    setMapping((m) => ({ ...m, dateCol: 0, amountCol: Math.min(1, (parsed[0]?.length ?? 1) - 1) }));
+    markTempBackground();
+    try {
+      const res = await DocumentPicker.getDocumentAsync({
+        type: [
+          "text/csv",
+          "text/comma-separated-values",
+          "application/vnd.ms-excel",
+          "*/*",
+        ],
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+      if (res.canceled || !res.assets?.[0]) return;
+      const asset = res.assets[0];
+      const text = await FileSystem.readAsStringAsync(asset.uri);
+      const parsed = parseCsv(text);
+      setFileName(asset.name ?? "file.csv");
+      setRows(parsed);
+      setMapping((m) => ({
+        ...m,
+        dateCol: 0,
+        amountCol: Math.min(1, (parsed[0]?.length ?? 1) - 1),
+      }));
+    } finally {
+      clearTempBackground();
+    }
   };
 
   const runImport = async () => {
@@ -68,14 +104,25 @@ useEffect(() => {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <TouchableOpacity style={styles.pickBtn} onPress={pickFile} activeOpacity={0.85}>
-        <Ionicons name="document-attach-outline" size={20} color={colors.onAccent} />
-        <Text style={styles.pickBtnText}>{rows ? "Выбрать другой файл" : "Выбрать CSV-файл"}</Text>
+      <TouchableOpacity
+        style={styles.pickBtn}
+        onPress={pickFile}
+        activeOpacity={0.85}
+      >
+        <Ionicons
+          name="document-attach-outline"
+          size={20}
+          color={colors.onAccent}
+        />
+        <Text style={styles.pickBtnText}>
+          {rows ? "Выбрать другой файл" : "Выбрать CSV-файл"}
+        </Text>
       </TouchableOpacity>
 
       {fileName ? <Text style={styles.fileName}>{fileName}</Text> : null}
       <Text style={styles.hint}>
-        Файл должен быть в UTF-8. Если видишь кракозябры — пересохрани выписку в UTF-8.
+        Файл должен быть в UTF-8. Если видишь кракозябры — пересохрани выписку в
+        UTF-8.
       </Text>
 
       {rows && (
@@ -86,13 +133,25 @@ useEffect(() => {
           </Row>
 
           <Text style={styles.sectionTitle}>Колонки</Text>
-          <ColumnPicker label="Дата" header={header} value={mapping.dateCol} onChange={(v) => setMapping({ ...mapping, dateCol: v })} />
-          <ColumnPicker label="Сумма" header={header} value={mapping.amountCol} onChange={(v) => setMapping({ ...mapping, amountCol: v })} />
+          <ColumnPicker
+            label="Дата"
+            header={header}
+            value={mapping.dateCol}
+            onChange={(v) => setMapping({ ...mapping, dateCol: v })}
+          />
+          <ColumnPicker
+            label="Сумма"
+            header={header}
+            value={mapping.amountCol}
+            onChange={(v) => setMapping({ ...mapping, amountCol: v })}
+          />
           <ColumnPicker
             label="Заметка (необязательно)"
             header={["— не задано —", ...header]}
             value={mapping.noteCol == null ? 0 : mapping.noteCol + 1}
-            onChange={(v) => setMapping({ ...mapping, noteCol: v === 0 ? null : v - 1 })}
+            onChange={(v) =>
+              setMapping({ ...mapping, noteCol: v === 0 ? null : v - 1 })
+            }
           />
 
           <Text style={styles.sectionTitle}>Тип операции</Text>
@@ -104,36 +163,45 @@ useEffect(() => {
               { key: "column", label: "Из колонки" },
             ]}
             value={mapping.typeMode}
-            onChange={(v) => setMapping({ ...mapping, typeMode: v as ImportMapping["typeMode"] })}
+            onChange={(v) =>
+              setMapping({
+                ...mapping,
+                typeMode: v as ImportMapping["typeMode"],
+              })
+            }
           />
           {mapping.typeMode === "column" && (
             <ColumnPicker
               label="Колонка типа"
               header={["— не задано —", ...header]}
               value={mapping.typeCol == null ? 0 : mapping.typeCol + 1}
-              onChange={(v) => setMapping({ ...mapping, typeCol: v === 0 ? null : v - 1 })}
+              onChange={(v) =>
+                setMapping({ ...mapping, typeCol: v === 0 ? null : v - 1 })
+              }
             />
           )}
 
           {mapping.typeMode !== "all_income" && (
-  <CategoryChips
-    label="Категория для расходов"
-    categories={expenseCategories}
-    value={mapping.expenseCategoryId}
-    onChange={(v) => setMapping({ ...mapping, expenseCategoryId: v })}
-  />
-)}
+            <CategoryChips
+              label="Категория для расходов"
+              categories={expenseCategories}
+              value={mapping.expenseCategoryId}
+              onChange={(v) => setMapping({ ...mapping, expenseCategoryId: v })}
+            />
+          )}
 
-{mapping.typeMode !== "all_expense" && (
-  <CategoryChips
-    label="Категория для доходов"
-    categories={incomeCategories}
-    value={mapping.incomeCategoryId}
-    onChange={(v) => setMapping({ ...mapping, incomeCategoryId: v })}
-  />
-)}
+          {mapping.typeMode !== "all_expense" && (
+            <CategoryChips
+              label="Категория для доходов"
+              categories={incomeCategories}
+              value={mapping.incomeCategoryId}
+              onChange={(v) => setMapping({ ...mapping, incomeCategoryId: v })}
+            />
+          )}
 
-          <Text style={styles.sectionTitle}>Превью ({dataRows.length} строк)</Text>
+          <Text style={styles.sectionTitle}>
+            Превью ({dataRows.length} строк)
+          </Text>
           <View style={styles.preview}>
             {preview.map((r, i) => (
               <Text key={i} style={styles.previewRow} numberOfLines={1}>
@@ -148,13 +216,17 @@ useEffect(() => {
             disabled={busy}
             activeOpacity={0.85}
           >
-            <Text style={styles.importBtnText}>{busy ? "Импортирую…" : "Импортировать"}</Text>
+            <Text style={styles.importBtnText}>
+              {busy ? "Импортирую…" : "Импортировать"}
+            </Text>
           </TouchableOpacity>
 
           {result && (
             <View style={styles.result}>
               <Text style={styles.resultLine}>Добавлено: {result.added}</Text>
-              <Text style={styles.resultLine}>Пропущено (дубликаты): {result.skipped}</Text>
+              <Text style={styles.resultLine}>
+                Пропущено (дубликаты): {result.skipped}
+              </Text>
               <Text style={styles.resultLine}>Ошибок: {result.errors}</Text>
             </View>
           )}
@@ -165,34 +237,73 @@ useEffect(() => {
 }
 
 function Row({ children }: { children: React.ReactNode }) {
-  return <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>{children}</View>;
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+      }}
+    >
+      {children}
+    </View>
+  );
 }
 
-function Toggle({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
+function Toggle({
+  value,
+  onChange,
+}: {
+  value: boolean;
+  onChange: (v: boolean) => void;
+}) {
   const { colors } = useTheme();
   return (
     <TouchableOpacity
       onPress={() => onChange(!value)}
       style={{
-        width: 46, height: 28, borderRadius: 14, padding: 2,
+        width: 46,
+        height: 28,
+        borderRadius: 14,
+        padding: 2,
         backgroundColor: value ? colors.goldBright : colors.border,
-        alignItems: value ? "flex-end" : "flex-start", justifyContent: "center",
+        alignItems: value ? "flex-end" : "flex-start",
+        justifyContent: "center",
       }}
     >
-      <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: "#fff" }} />
+      <View
+        style={{
+          width: 22,
+          height: 22,
+          borderRadius: 11,
+          backgroundColor: "#fff",
+        }}
+      />
     </TouchableOpacity>
   );
 }
 
 function ColumnPicker({
-  label, header, value, onChange,
-}: { label: string; header: string[]; value: number; onChange: (v: number) => void }) {
+  label,
+  header,
+  value,
+  onChange,
+}: {
+  label: string;
+  header: string[];
+  value: number;
+  onChange: (v: number) => void;
+}) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <>
       <Text style={styles.sectionTitle}>{label}</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingBottom: 4 }}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ gap: 6, paddingBottom: 4 }}
+      >
         {header.map((h, i) => {
           const active = i === value;
           return (
@@ -202,7 +313,10 @@ function ColumnPicker({
               onPress={() => onChange(i)}
               activeOpacity={0.7}
             >
-              <Text style={[styles.chipText, active && styles.chipTextActive]} numberOfLines={1}>
+              <Text
+                style={[styles.chipText, active && styles.chipTextActive]}
+                numberOfLines={1}
+              >
                 {h || `Колонка ${i + 1}`}
               </Text>
             </TouchableOpacity>
@@ -214,7 +328,10 @@ function ColumnPicker({
 }
 
 function CategoryChips({
-  label, categories, value, onChange,
+  label,
+  categories,
+  value,
+  onChange,
 }: {
   label: string;
   categories: Category[];
@@ -236,7 +353,9 @@ function CategoryChips({
           onPress={() => onChange(null)}
           activeOpacity={0.7}
         >
-          <Text style={[styles.chipText, value === null && styles.chipTextActive]}>
+          <Text
+            style={[styles.chipText, value === null && styles.chipTextActive]}
+          >
             Без категории
           </Text>
         </TouchableOpacity>
@@ -264,8 +383,14 @@ function CategoryChips({
 }
 
 function Segmented({
-  options, value, onChange,
-}: { options: { key: string; label: string }[]; value: string; onChange: (v: string) => void }) {
+  options,
+  value,
+  onChange,
+}: {
+  options: { key: string; label: string }[];
+  value: string;
+  onChange: (v: string) => void;
+}) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
@@ -279,7 +404,11 @@ function Segmented({
             onPress={() => onChange(o.key)}
             activeOpacity={0.7}
           >
-            <Text style={[styles.segmentText, active && styles.segmentTextActive]}>{o.label}</Text>
+            <Text
+              style={[styles.segmentText, active && styles.segmentTextActive]}
+            >
+              {o.label}
+            </Text>
           </TouchableOpacity>
         );
       })}
@@ -292,41 +421,101 @@ const makeStyles = (colors: ThemeColors) =>
     screen: { flex: 1, backgroundColor: colors.background },
     content: { padding: 16, paddingBottom: 96 },
     pickBtn: {
-      flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
-      backgroundColor: colors.goldBright, borderRadius: radius.pill, paddingVertical: 14,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      backgroundColor: colors.goldBright,
+      borderRadius: radius.pill,
+      paddingVertical: 14,
     },
-    pickBtnText: { ...typeStyles.body, fontFamily: fonts.bold, color: colors.onAccent },
-    fileName: { ...typeStyles.caption, color: colors.textSecondary, textAlign: "center", marginTop: 8 },
-    hint: { ...typeStyles.caption, color: colors.textMuted, marginTop: 8, lineHeight: 16 },
+    pickBtnText: {
+      ...typeStyles.body,
+      fontFamily: fonts.bold,
+      color: colors.onAccent,
+    },
+    fileName: {
+      ...typeStyles.caption,
+      color: colors.textSecondary,
+      textAlign: "center",
+      marginTop: 8,
+    },
+    hint: {
+      ...typeStyles.caption,
+      color: colors.textMuted,
+      marginTop: 8,
+      lineHeight: 16,
+    },
     sectionTitle: {
-      ...typeStyles.caption, color: colors.textSecondary, marginTop: 16, marginBottom: 8,
-      textTransform: "uppercase", letterSpacing: 0.5, fontWeight: "600",
+      ...typeStyles.caption,
+      color: colors.textSecondary,
+      marginTop: 16,
+      marginBottom: 8,
+      textTransform: "uppercase",
+      letterSpacing: 0.5,
+      fontWeight: "600",
     },
     chip: {
-      paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill,
-      backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
       maxWidth: 180,
     },
     chipActive: { backgroundColor: colors.iceDeep, borderColor: colors.ice },
-    chipText: { ...typeStyles.caption, color: colors.textSecondary, fontWeight: "600" },
+    chipText: {
+      ...typeStyles.caption,
+      color: colors.textSecondary,
+      fontWeight: "600",
+    },
     chipTextActive: { color: colors.onAccent, fontWeight: "700" },
-    segment: { flexDirection: "row", backgroundColor: colors.surface, borderRadius: radius.pill, padding: 4 },
-    segmentBtn: { flex: 1, paddingVertical: 10, borderRadius: radius.pill, alignItems: "center" },
+    segment: {
+      flexDirection: "row",
+      backgroundColor: colors.surface,
+      borderRadius: radius.pill,
+      padding: 4,
+    },
+    segmentBtn: {
+      flex: 1,
+      paddingVertical: 10,
+      borderRadius: radius.pill,
+      alignItems: "center",
+    },
     segmentBtnActive: { backgroundColor: colors.iceDeep },
-    segmentText: { ...typeStyles.caption, color: colors.textSecondary, fontWeight: "600" },
+    segmentText: {
+      ...typeStyles.caption,
+      color: colors.textSecondary,
+      fontWeight: "600",
+    },
     segmentTextActive: { color: colors.onAccent, fontWeight: "700" },
     preview: {
-      backgroundColor: colors.surface, borderRadius: radius.m, padding: 12, gap: 6,
+      backgroundColor: colors.surface,
+      borderRadius: radius.m,
+      padding: 12,
+      gap: 6,
     },
     previewRow: { ...typeStyles.caption, color: colors.textMuted },
     importBtn: {
-      backgroundColor: colors.goldBright, borderRadius: radius.pill, paddingVertical: 14,
-      alignItems: "center", marginTop: 24,
+      backgroundColor: colors.goldBright,
+      borderRadius: radius.pill,
+      paddingVertical: 14,
+      alignItems: "center",
+      marginTop: 24,
     },
     importBtnDisabled: { opacity: 0.5 },
-    importBtnText: { ...typeStyles.body, fontFamily: fonts.bold, color: colors.onAccent },
+    importBtnText: {
+      ...typeStyles.body,
+      fontFamily: fonts.bold,
+      color: colors.onAccent,
+    },
     result: {
-      marginTop: 16, backgroundColor: colors.surface, borderRadius: radius.m, padding: 14, gap: 6,
+      marginTop: 16,
+      backgroundColor: colors.surface,
+      borderRadius: radius.m,
+      padding: 14,
+      gap: 6,
     },
     resultLine: { ...typeStyles.body, color: colors.textPrimary },
   });
