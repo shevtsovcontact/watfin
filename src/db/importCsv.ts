@@ -4,6 +4,7 @@ import {
   parseCsvAmount,
   parseCsvDate,
   parseCsvType,
+  extractCsvTime,
   hashImport,
 } from "../utils/csv";
 
@@ -43,7 +44,9 @@ export async function importCsvRows(
   await db.withTransactionAsync(async () => {
     for (let r = 0; r < rows.length; r++) {
       const row = rows[r];
-      const date = parseCsvDate(row[mapping.dateCol] ?? "");
+      const rawDate = row[mapping.dateCol] ?? "";
+      const date = parseCsvDate(rawDate);
+      const time = extractCsvTime(rawDate);
       const amountN = parseCsvAmount(row[mapping.amountCol] ?? "");
       if (!date || amountN == null) {
         errors++;
@@ -78,7 +81,7 @@ export async function importCsvRows(
         .filter(Boolean)
         .join(" · ");
 
-      const h = hashImport(date, amount, type, note);
+      const h = hashImport(date, amount, type, note, time);
       const categoryId =
         type === "income"
           ? mapping.incomeCategoryId

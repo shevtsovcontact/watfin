@@ -99,6 +99,12 @@ export function parseCsvAmount(s: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+export function extractCsvTime(s: string): string | null {
+  const m = s.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  if (!m) return null;
+  return `${m[1].padStart(2, "0")}:${m[2]}:${m[3] ?? "00"}`;
+}
+
 export function parseCsvType(raw: string): "income" | "expense" | null {
   const v = raw.trim().toLowerCase();
   if (!v) return null;
@@ -146,9 +152,10 @@ export function hashImport(
   date: string,
   amount: number,
   type: string,
-  note: string
+  note: string,
+  time?: string | null
 ): string {
-  const s = `${date}|${amount.toFixed(2)}|${type}|${note.trim()}`;
+  const s = `${date}|${time ?? ""}|${amount.toFixed(2)}|${type}|${note.trim()}`;
   let h = 5381;
   for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
   return (h >>> 0).toString(36);
