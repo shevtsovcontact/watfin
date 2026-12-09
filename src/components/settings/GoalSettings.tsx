@@ -273,6 +273,8 @@ export default function GoalSettings() {
                   <Text style={styles.goalTarget}>
                     из {fmt(g.targetAmount)} {sym}
                   </Text>
+                  <View style={{ flex: 1 }} />
+                  <Text style={styles.pct}>{pct.toFixed(0)}%</Text>
                 </View>
 
                 <View style={styles.barBg}>
@@ -288,7 +290,6 @@ export default function GoalSettings() {
                     ]}
                   />
                 </View>
-                <Text style={styles.pct}>{pct.toFixed(0)}%</Text>
 
                 <View style={styles.goalActions}>
                   <TouchableOpacity
@@ -637,8 +638,8 @@ const makeStyles = (colors: ThemeColors) =>
     goalCard: {
       backgroundColor: colors.surface,
       borderRadius: radius.m,
-      padding: 14,
-      gap: 8,
+      padding: 12,
+      gap: 6,
     },
     goalHeader: {
       flexDirection: "row",
@@ -646,9 +647,9 @@ const makeStyles = (colors: ThemeColors) =>
       gap: 10,
     },
     goalIcon: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
+      width: 36,
+      height: 36,
+      borderRadius: 18,
       alignItems: "center",
       justifyContent: "center",
     },
@@ -681,9 +682,11 @@ const makeStyles = (colors: ThemeColors) =>
       flexDirection: "row",
       alignItems: "baseline",
       gap: 6,
+      marginTop: 2,
     },
     goalSaved: {
       ...typeStyles.h2,
+      fontSize: 18,
       color: colors.textPrimary,
     },
     goalTarget: {
@@ -692,23 +695,26 @@ const makeStyles = (colors: ThemeColors) =>
     },
 
     barBg: {
-      height: 8,
-      borderRadius: 4,
+      height: 6,
+      borderRadius: 3,
+      marginTop: 6,
       backgroundColor: colors.surfaceLight,
       overflow: "hidden",
     },
-    barFill: { height: "100%", borderRadius: 4 },
+    barFill: { height: "100%", borderRadius: 3 },
+    pctLabel: { ...typeStyles.caption, color: colors.textMuted, fontSize: 11 },
     pct: {
       ...typeStyles.caption,
       color: colors.textMuted,
-      textAlign: "right",
+      fontWeight: "700",
+      fontVariant: ["tabular-nums"],
     },
 
     goalActions: {
       flexDirection: "row",
       alignItems: "center",
       gap: 4,
-      marginTop: 4,
+      marginTop: 2,
     },
     actionBtn: {
       flexDirection: "row",
@@ -724,7 +730,15 @@ const makeStyles = (colors: ThemeColors) =>
       color: colors.textSecondary,
       fontWeight: "600",
     },
-    actionIcon: { padding: 6, marginLeft: "auto" },
+    actionIcon: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.background,
+      marginLeft: "auto",
+    },
 
     hint: {
       ...typeStyles.caption,

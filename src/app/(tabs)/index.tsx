@@ -35,6 +35,7 @@ import { Ionicons } from "@expo/vector-icons";
 import Skeleton from "../../components/Skeleton";
 import QuickTemplates from "../../components/QuickTemplates";
 import QuickAddSheet from "../../components/QuickAddSheet";
+import ConfirmDialog from "@/components/ConfirmDialog";
 
 import { radius, useTheme, type ThemeColors } from "../../theme/theme";
 import { type as typeStyles } from "../../theme/fonts";
@@ -42,6 +43,7 @@ import {
   getMonthlyTotals,
   getRecentTransactions,
   getAccountBalance,
+  deleteTransaction,
   type TransactionWithCategory,
 } from "../../db/transactions";
 import { getUpcomingRules, type UpcomingRule } from "../../db/recurring";
@@ -71,6 +73,7 @@ type Page = {
   /** Счетов без курса (актуально только для сводной страницы). */
   incomplete: number;
   upcoming: UpcomingRule[];
+  usdBalance: number | null;
 };
 
 /** Форматирование числа: разделители по локали, без лишних нулей. */
@@ -153,6 +156,10 @@ export default function HomeScreen() {
 
   const [pages, setPages] = useState<Page[]>([]);
   const [loading, setLoading] = useState(true);
+  const [pendingDelete, setPendingDelete] = useState<{
+    kind: "tx";
+    id: number;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pageIndex, setPageIndex] = useState(0);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
@@ -172,6 +179,7 @@ export default function HomeScreen() {
     setLoading(true);
     setError(null); // сбрасываем прошлую ошибку
     try {
+      const usdSummary = await getBalanceSummary("USD");
       let accs = await getAccounts();
       // На первом запуске счёта нет — создаём счёт по умолчанию.
       if (accs.length === 0) {
@@ -196,6 +204,7 @@ export default function HomeScreen() {
             recent: await getRecentTransactions(RECENT_LIMIT, a.id),
             incomplete: 0,
             upcoming,
+            usdBalance: accs.length === 1 ? usdSummary.total : null,
           };
         })
       );
@@ -221,6 +230,7 @@ export default function HomeScreen() {
           recent,
           incomplete: summary.incomplete,
           upcoming: upcomingAll,
+          usdBalance: usdSummary.total,
         });
       }
 
@@ -412,6 +422,13 @@ export default function HomeScreen() {
                         ? "•••••"
                         : `${fmt(page.totals.balance)} ${symbolFor(page.currency)}`}
                     </Text>
+                    {page.usdBalance != null &&
+                      page.currency !== "USD" &&
+                      !balanceHidden && (
+                        <Text style={styles.balanceUsd}>
+                          ≈ {fmt(page.usdBalance)} $
+                        </Text>
+                      )}
                     <View style={styles.balanceRow}>
                       <View style={styles.balanceCol}>
                         <Text style={styles.income}>
@@ -496,7 +513,7 @@ export default function HomeScreen() {
                   )}
 
                   {topGoal &&
-                    page.accountId === null &&
+                    (page.accountId === null || pages.length === 1) &&
                     (() => {
                       const pct =
                         topGoal.targetAmount > 0
@@ -556,6 +573,15 @@ export default function HomeScreen() {
                                 </Text>
                               )}
                             </View>
+                            <View style={styles.goalMetaRow}>
+                              <Text style={styles.goalMeta}>
+                                {fmt(topGoal.savedAmount)} из{" "}
+                                {fmt(topGoal.targetAmount)} {sym}
+                              </Text>
+                              <Text style={styles.goalPct}>
+                                {pct.toFixed(0)}%
+                              </Text>
+                            </View>
                             <View style={styles.goalBarBg}>
                               <View
                                 style={[
@@ -568,18 +594,9 @@ export default function HomeScreen() {
                                 ]}
                               />
                             </View>
-                            <View style={styles.goalMetaRow}>
-                              <Text style={styles.goalMeta}>
-                                {fmt(topGoal.savedAmount)} из{" "}
-                                {fmt(topGoal.targetAmount)} {sym}
-                              </Text>
-                              <Text style={styles.goalPct}>
-                                {pct.toFixed(0)}%
-                              </Text>
-                            </View>
                           </View>
                           <TouchableOpacity
-                            style={styles.goalAddBtn}
+                            style={styles.circleBtn}
                             onPress={() => {
                               setAdjustInput("");
                               setAdjustOpen(true);
@@ -601,7 +618,7 @@ export default function HomeScreen() {
                   <View style={styles.sectionHeader}>
                     <Text style={styles.sectionTitle}>Последние операции</Text>
                     <TouchableOpacity
-                      style={styles.addBtn}
+                      style={styles.circleBtn}
                       onPress={() => setQuickAddOpen(true)}
                       activeOpacity={0.8}
                       accessibilityRole="button"
@@ -625,7 +642,20 @@ export default function HomeScreen() {
                 const tx = item.data;
                 const isIncome = tx.type === "income";
                 return (
-                  <View style={styles.txRow}>
+                  <TouchableOpacity
+                    style={styles.txRow}
+                    activeOpacity={0.7}
+                    onPress={() =>
+                      router.push({
+                        pathname: "/edit/[id]",
+                        params: { id: String(tx.id) },
+                      })
+                    }
+                    onLongPress={() =>
+                      setPendingDelete({ kind: "tx", id: tx.id })
+                    }
+                    delayLongPress={350}
+                  >
                     <View
                       style={[
                         styles.txIcon,
@@ -667,7 +697,7 @@ export default function HomeScreen() {
                         </Text>
                       )}
                     </View>
-                  </View>
+                  </TouchableOpacity>
                 );
               }}
               ListEmptyComponent={
@@ -762,6 +792,23 @@ export default function HomeScreen() {
           </View>
         </View>
       </Modal>
+      <ConfirmDialog
+        visible={pendingDelete !== null}
+        title="Удалить операцию?"
+        message="Отменить это действие будет нельзя"
+        destructive
+        onConfirm={async () => {
+          if (!pendingDelete) return;
+          try {
+            await deleteTransaction(pendingDelete.id);
+            setPendingDelete(null);
+            await load();
+          } catch (e) {
+            console.error(e);
+          }
+        }}
+        onCancel={() => setPendingDelete(null)}
+      />
     </View>
   );
 }
@@ -801,7 +848,8 @@ const makeStyles = (colors: ThemeColors) =>
     balanceCard: {
       backgroundColor: colors.surface,
       borderRadius: radius.l,
-      padding: 20,
+      padding: 16,
+      paddingVertical: 22,
       alignItems: "center",
       marginBottom: 24,
     },
@@ -881,13 +929,13 @@ const makeStyles = (colors: ThemeColors) =>
       flexDirection: "row",
       justifyContent: "space-between",
       alignItems: "center",
-      marginBottom: 12,
+      marginBottom: 4,
     },
     sectionTitle: { ...typeStyles.h2, color: colors.textPrimary },
-    addBtn: {
-      width: 30,
-      height: 30,
-      borderRadius: 15,
+    circleBtn: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
       alignItems: "center",
       justifyContent: "center",
       backgroundColor: colors.surface,
@@ -1052,15 +1100,6 @@ const makeStyles = (colors: ThemeColors) =>
       alignItems: "center",
       justifyContent: "space-between",
     },
-    goalAddBtn: {
-      width: 32,
-      height: 32,
-      borderRadius: 16,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: colors.background,
-      marginLeft: 4,
-    },
     adjustOverlay: {
       flex: 1,
       justifyContent: "flex-end",
@@ -1120,5 +1159,11 @@ const makeStyles = (colors: ThemeColors) =>
       ...typeStyles.body,
       color: colors.onAccent,
       fontWeight: "700",
+    },
+    balanceUsd: {
+      ...typeStyles.caption,
+      color: colors.textMuted,
+      fontSize: 12,
+      marginTop: 2,
     },
   });

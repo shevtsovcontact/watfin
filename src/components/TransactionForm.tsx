@@ -511,7 +511,7 @@ const makeStyles = (colors: ThemeColors) =>
       alignItems: "center",
       justifyContent: "center",
       gap: 6,
-      paddingVertical: 12,
+      height: 44, // фикс высоты
       borderRadius: radius.pill,
     },
     segmentExpense: { backgroundColor: colors.expense },
@@ -563,11 +563,13 @@ const makeStyles = (colors: ThemeColors) =>
     },
     accountChip: {
       paddingHorizontal: 14,
-      paddingVertical: 8,
+      height: 44, // было 8+8+16 (~32)
       borderRadius: radius.pill,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
+      alignItems: "center",
+      justifyContent: "center",
     },
     accountChipActive: {
       backgroundColor: colors.iceDeep,
@@ -631,8 +633,8 @@ const makeStyles = (colors: ThemeColors) =>
       justifyContent: "center",
       gap: 6,
       paddingHorizontal: 12,
-      height: 46,
-      borderRadius: radius.m,
+      height: 44, // было 46
+      borderRadius: radius.pill,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
@@ -672,12 +674,14 @@ const makeStyles = (colors: ThemeColors) =>
     },
     tagScroll: { gap: 6, paddingBottom: 4 },
     tagChip: {
+      height: 32, // было padding 4+4+14 (~22)
       paddingHorizontal: 10,
-      paddingVertical: 4,
       borderRadius: radius.pill,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
+      alignItems: "center",
+      justifyContent: "center",
     },
     tagChipActive: {
       backgroundColor: colors.iceDeep,
@@ -723,9 +727,9 @@ const makeStyles = (colors: ThemeColors) =>
       alignItems: "stretch",
     },
     receiptSquare: {
-      width: 46,
-      height: 46,
-      borderRadius: radius.m,
+      width: 44, // было 46 — выравниваем по высоте с date chips
+      height: 44,
+      borderRadius: radius.m, // оставляем «мягкий квадрат» — функционально это превью фото
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
@@ -734,8 +738,8 @@ const makeStyles = (colors: ThemeColors) =>
       overflow: "hidden",
     },
     receiptThumb: {
-      width: 46,
-      height: 46,
+      width: 44,
+      height: 44,
     },
     receiptRemoveBadge: {
       position: "absolute",
