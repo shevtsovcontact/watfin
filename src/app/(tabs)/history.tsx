@@ -14,6 +14,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import PagerView from "react-native-pager-view";
 import {
   Modal,
   Pressable,
@@ -161,6 +162,7 @@ export default function HistoryScreen() {
   const firstLoad = useRef(true);
   const flashRef = useRef<any>(null);
   const scrollY = useRef(0);
+  const pagerRef = useRef<any>(null);
 
   // --- Состояние вкладок и фильтров ---
   const [tab, setTab] = useState<HistoryTab>("operations");
@@ -522,7 +524,10 @@ export default function HistoryScreen() {
           <View style={styles.tabsRow}>
             <TouchableOpacity
               style={[styles.tab, tab === "operations" && styles.tabActive]}
-              onPress={() => setTab("operations")}
+              onPress={() => {
+                setTab("operations");
+                pagerRef.current?.setPage(0);
+              }}
             >
               <Text
                 style={[
@@ -535,7 +540,10 @@ export default function HistoryScreen() {
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.tab, tab === "stats" && styles.tabActive]}
-              onPress={() => setTab("stats")}
+              onPress={() => {
+                setTab("stats");
+                pagerRef.current?.setPage(1);
+              }}
             >
               <Text
                 style={[
@@ -740,94 +748,107 @@ export default function HistoryScreen() {
       )}
 
       {/* Тело экрана: скелетон -> список операций либо блок статистики. */}
-      {tab === "operations" ? (
-        loading ? (
-          <View style={styles.skeletonList}>
-            {[0, 1, 2, 3, 4, 5].map((i) => (
-              <View key={i} style={styles.skeletonRow}>
-                <Skeleton width={40} height={40} borderRadius={radius.m} />
-                <View style={styles.skeletonTextBlock}>
-                  <Skeleton width="70%" height={14} borderRadius={6} />
-                  <Skeleton width="40%" height={12} borderRadius={6} />
+
+      <PagerView
+        ref={pagerRef}
+        style={{ flex: 1 }}
+        initialPage={0}
+        onPageSelected={(e) => {
+          const index = e.nativeEvent.position;
+          setTab(index === 0 ? "operations" : "stats");
+        }}
+        scrollEnabled={!selectionActive}
+      >
+        <View key="operations" style={{ flex: 1 }}>
+          {loading ? (
+            <View style={styles.skeletonList}>
+              {[0, 1, 2, 3, 4, 5].map((i) => (
+                <View key={i} style={styles.skeletonRow}>
+                  <Skeleton width={40} height={40} borderRadius={radius.m} />
+                  <View style={styles.skeletonTextBlock}>
+                    <Skeleton width="70%" height={14} borderRadius={6} />
+                    <Skeleton width="40%" height={12} borderRadius={6} />
+                  </View>
+                  <Skeleton width={60} height={16} borderRadius={6} />
                 </View>
-                <Skeleton width={60} height={16} borderRadius={6} />
-              </View>
-            ))}
-          </View>
-        ) : (
-          <FlashList
-            ref={flashRef}
-            data={flatItems}
-            keyExtractor={renderKey}
-            getItemType={renderItemType}
-            extraData={selectedIds}
-            onScroll={(e) => {
-              scrollY.current = e.nativeEvent.contentOffset.y;
-            }}
-            scrollEventThrottle={16}
-            renderItem={({ item }) => {
-              // Заголовок-разделитель с датой.
-              if (item.kind === "section") {
+              ))}
+            </View>
+          ) : (
+            <FlashList
+              ref={flashRef}
+              data={flatItems}
+              keyExtractor={renderKey}
+              getItemType={renderItemType}
+              extraData={selectedIds}
+              onScroll={(e) => {
+                scrollY.current = e.nativeEvent.contentOffset.y;
+              }}
+              scrollEventThrottle={16}
+              renderItem={({ item }) => {
+                if (item.kind === "section") {
+                  return (
+                    <Text style={styles.sectionHeader}>
+                      {formatDateLabel(item.date)}
+                    </Text>
+                  );
+                }
+                const key = itemKey(item);
+                const selected = selectedIds.has(key);
+                if (item.kind === "tx") {
+                  return (
+                    <TransactionItem
+                      tx={item.data}
+                      selectable={selectionActive}
+                      selected={selected}
+                      onPress={handleTxPress}
+                      onLongPress={handleTxLongPress}
+                    />
+                  );
+                }
                 return (
-                  <Text style={styles.sectionHeader}>
-                    {formatDateLabel(item.date)}
-                  </Text>
-                );
-              }
-              const key = itemKey(item);
-              const selected = selectedIds.has(key);
-              if (item.kind === "tx") {
-                return (
-                  <TransactionItem
-                    tx={item.data}
+                  <TransferItem
+                    transfer={item.data}
                     selectable={selectionActive}
                     selected={selected}
-                    onPress={handleTxPress}
-                    onLongPress={handleTxLongPress}
+                    onPress={handleTransferPress}
+                    onLongPress={handleTransferLongPress}
                   />
                 );
+              }}
+              // Пусто из-за фильтров/поиска — просто текст,
+              // совершенно пустой период — полноценный EmptyState с CTA.
+              ListEmptyComponent={
+                hasQuery ||
+                categoryFilter !== null ||
+                tagFilter !== null ||
+                filter !== "all" ? (
+                  <Text style={styles.empty}>{emptyText}</Text>
+                ) : (
+                  <EmptyState
+                    icon="list-outline"
+                    title="Операций нет"
+                    description={
+                      period === "month"
+                        ? `За ${formatMonthLabel(month).toLowerCase()} ничего не записано. Добавь первую операцию или переключись на другой месяц.`
+                        : period === "today"
+                          ? "За сегодня ничего не записано."
+                          : "За последние 7 дней ничего не записано."
+                    }
+                    actionLabel="Добавить операцию"
+                    onAction={() => router.push("/add")}
+                  />
+                )
               }
-              return (
-                <TransferItem
-                  transfer={item.data}
-                  selectable={selectionActive}
-                  selected={selected}
-                  onPress={handleTransferPress}
-                  onLongPress={handleTransferLongPress}
-                />
-              );
-            }}
-            // Пусто из-за фильтров/поиска — просто текст,
-            // совершенно пустой период — полноценный EmptyState с CTA.
-            ListEmptyComponent={
-              hasQuery ||
-              categoryFilter !== null ||
-              tagFilter !== null ||
-              filter !== "all" ? (
-                <Text style={styles.empty}>{emptyText}</Text>
-              ) : (
-                <EmptyState
-                  icon="list-outline"
-                  title="Операций нет"
-                  description={
-                    period === "month"
-                      ? `За ${formatMonthLabel(month).toLowerCase()} ничего не записано. Добавь первую операцию или переключись на другой месяц.`
-                      : period === "today"
-                        ? "За сегодня ничего не записано."
-                        : "За последние 7 дней ничего не записано."
-                  }
-                  actionLabel="Добавить операцию"
-                  onAction={() => router.push("/add")}
-                />
-              )
-            }
-            contentContainerStyle={styles.listContent}
-            keyboardShouldPersistTaps="handled"
-          />
-        )
-      ) : (
-        <HistoryStats month={month} accountId={accountFilter} />
-      )}
+              contentContainerStyle={styles.listContent}
+              keyboardShouldPersistTaps="handled"
+            />
+          )}
+        </View>
+
+        <View key="stats" style={{ flex: 1 }}>
+          <HistoryStats month={month} accountId={accountFilter} />
+        </View>
+      </PagerView>
 
       {/* Bottom sheet с фильтрами: счёт, категория, теги, сохранённые. */}
       <Modal
