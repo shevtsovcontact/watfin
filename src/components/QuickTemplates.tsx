@@ -403,6 +403,7 @@ export default function QuickTemplates({ onAdded, accountId }: Props) {
               categories={categories}
               value={categoryId}
               onChange={setCategoryId}
+              categoryType={txType}
             />
 
             <Text style={styles.label}>Название шаблона</Text>

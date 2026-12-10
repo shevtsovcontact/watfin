@@ -135,6 +135,18 @@ const renderKey = (item: FlatItem) =>
 
 const renderItemType = (item: FlatItem) => item.kind;
 
+const filterLabel = (f: TxFilter) =>
+  f === "expense"
+    ? "Расходы"
+    : f === "income"
+      ? "Доходы"
+      : f === "transfer"
+        ? "Переводы"
+        : "Все";
+
+const periodShort = (p: "month" | "week" | "today", m: string) =>
+  p === "today" ? "Сегодня" : p === "week" ? "7 дней" : formatMonthLabel(m);
+
 /* ------------------------------------------------------------------ */
 /* Экран истории                                                       */
 /* ------------------------------------------------------------------ */
@@ -158,6 +170,10 @@ export default function HistoryScreen() {
   const [accountFilter, setAccountFilter] = useState<number | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [accountSheetOpen, setAccountSheetOpen] = useState(false);
+  const [typeSheetOpen, setTypeSheetOpen] = useState(false);
+  const [dateSheetOpen, setDateSheetOpen] = useState(false);
   const [query, setQuery] = useState("");
 
   // --- Состояние периода и данных ---
@@ -500,14 +516,6 @@ export default function HistoryScreen() {
         <>
           <View style={styles.titleRow}>
             <Text style={styles.title}>История</Text>
-            <TouchableOpacity
-              onPress={() => router.push("/search")}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="Поиск по всей истории"
-            >
-              <Ionicons name="search" size={22} color={colors.textPrimary} />
-            </TouchableOpacity>
           </View>
 
           {/* Переключатель «Операции / Статистика». */}
@@ -540,202 +548,156 @@ export default function HistoryScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* Чипы периода — только на вкладке «Операции». */}
-          {tab === "operations" && (
-            <View style={styles.periodRow}>
-              <TouchableOpacity
-                style={[
-                  styles.periodChip,
-                  period === "month" && styles.periodChipActive,
-                ]}
-                onPress={() => setPeriod("month")}
-                activeOpacity={0.7}
-              >
-                <Text
-                  style={[
-                    styles.periodText,
-                    period === "month" && styles.periodTextActive,
-                  ]}
-                >
-                  Месяц
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[
-                  styles.periodChip,
-                  period === "week" && styles.periodChipActive,
-                ]}
-                onPress={() => setPeriod("week")}
-                activeOpacity={0.7}
-              >
-                <Text
-                  style={[
-                    styles.periodText,
-                    period === "week" && styles.periodTextActive,
-                  ]}
-                >
-                  7 дней
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[
-                  styles.periodChip,
-                  period === "today" && styles.periodChipActive,
-                ]}
-                onPress={() => setPeriod("today")}
-                activeOpacity={0.7}
-              >
-                <Text
-                  style={[
-                    styles.periodText,
-                    period === "today" && styles.periodTextActive,
-                  ]}
-                >
-                  Сегодня
-                </Text>
-              </TouchableOpacity>
-            </View>
-          )}
-
-          {/* Период: навигация по месяцам либо статичная подпись. */}
-          {period === "month" ? (
-            <View style={styles.monthRow}>
-              <TouchableOpacity
-                style={styles.monthBtn}
-                onPress={() => changeMonth(-1)}
-              >
-                <Text style={styles.monthArrow}>‹</Text>
-              </TouchableOpacity>
-              {/* Тап по названию месяца возвращает к текущему. */}
-              <TouchableOpacity
-                style={styles.monthLabelWrap}
-                onPress={goToToday}
-                disabled={isCurrentMonth}
-              >
-                <Text
-                  style={[
-                    styles.monthLabel,
-                    !isCurrentMonth && styles.monthLabelLink,
-                  ]}
-                >
-                  {formatMonthLabel(month)}
-                </Text>
-                {!isCurrentMonth && (
-                  <Text style={styles.monthHint}>вернуться к текущему</Text>
-                )}
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.monthBtn}
-                onPress={() => changeMonth(1)}
-              >
-                <Text style={styles.monthArrow}>›</Text>
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <Text style={styles.periodLabel}>
-              {period === "today" ? "Сегодня" : "Последние 7 дней"}
-            </Text>
-          )}
-
           {tab === "operations" && (
             <>
-              {/* Поисковая строка с кнопкой очистки. */}
-              <View style={styles.searchRow}>
-                <TextInput
-                  style={styles.searchInput}
-                  value={query}
-                  onChangeText={setQuery}
-                  placeholder="Поиск по заметке, категории или счёту"
-                  placeholderTextColor={colors.textMuted}
-                  autoCorrect={false}
-                  returnKeyType="search"
-                />
-                {hasQuery && (
+              {searchOpen ? (
+                <View style={styles.searchExpanded}>
+                  <Ionicons name="search" size={16} color={colors.textMuted} />
+                  <TextInput
+                    style={styles.searchExpandedInput}
+                    value={query}
+                    onChangeText={setQuery}
+                    placeholder="Поиск по заметке, категории, счёту"
+                    placeholderTextColor={colors.textMuted}
+                    autoFocus
+                    autoCorrect={false}
+                    returnKeyType="search"
+                  />
                   <TouchableOpacity
-                    style={styles.clearBtn}
-                    onPress={() => setQuery("")}
+                    onPress={() => {
+                      setSearchOpen(false);
+                      setQuery("");
+                    }}
                     hitSlop={8}
                   >
-                    <Text style={styles.clearText}>✕</Text>
+                    <Ionicons name="close" size={18} color={colors.textMuted} />
                   </TouchableOpacity>
-                )}
-              </View>
+                </View>
+              ) : (
+                <View style={styles.toolbar}>
+                  <TouchableOpacity
+                    style={styles.toolbarIconBtn}
+                    onPress={() => setSearchOpen(true)}
+                    hitSlop={6}
+                  >
+                    <Ionicons
+                      name="search"
+                      size={18}
+                      color={colors.textSecondary}
+                    />
+                  </TouchableOpacity>
 
-              {/* Чипы типа операций + кнопка «Фильтры» с бейджем. */}
-              <View style={styles.filterRow}>
-                <FilterChip
-                  label="Все"
-                  active={filter === "all"}
-                  onPress={() => handleSetTypeFilter("all")}
-                />
-                <FilterChip
-                  label="Расходы"
-                  active={filter === "expense"}
-                  activeColor={colors.expense}
-                  onPress={() => handleSetTypeFilter("expense")}
-                />
-                <FilterChip
-                  label="Доходы"
-                  active={filter === "income"}
-                  activeColor={colors.income}
-                  onPress={() => handleSetTypeFilter("income")}
-                />
-                <FilterChip
-                  label="Переводы"
-                  active={filter === "transfer"}
-                  activeColor={colors.iceDeep}
-                  onPress={() => handleSetTypeFilter("transfer")}
-                />
-                <TouchableOpacity
-                  style={styles.filtersBtn}
-                  onPress={() => setFiltersOpen(true)}
-                  activeOpacity={0.7}
-                  accessibilityRole="button"
-                  accessibilityLabel="Фильтры"
-                >
-                  <Ionicons
-                    name="options-outline"
-                    size={18}
-                    color={colors.textSecondary}
-                  />
-                  {activeFilterCount > 0 && (
-                    <View style={styles.filtersBadge}>
-                      <Text style={styles.filtersBadgeText}>
-                        {activeFilterCount}
-                      </Text>
-                    </View>
-                  )}
-                </TouchableOpacity>
-              </View>
+                  <TouchableOpacity
+                    style={[
+                      styles.toolbarBtn,
+                      accountFilter !== null && styles.toolbarBtnActive,
+                    ]}
+                    onPress={() => setAccountSheetOpen(true)}
+                    activeOpacity={0.7}
+                  >
+                    <Text
+                      style={[
+                        styles.toolbarBtnText,
+                        accountFilter !== null && styles.toolbarBtnTextActive,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {accountFilter === null
+                        ? "Счёт"
+                        : (accounts.find((a) => a.id === accountFilter)?.name ??
+                          "Счёт")}
+                    </Text>
+                    <Ionicons
+                      name="chevron-down"
+                      size={12}
+                      color={
+                        accountFilter !== null
+                          ? colors.onAccent
+                          : colors.textMuted
+                      }
+                    />
+                  </TouchableOpacity>
 
-              {/* Активные доп. фильтры — удаляемые чипы под строкой фильтров. */}
-              {(accountFilter !== null ||
-                categoryFilter !== null ||
-                tagFilter !== null) && (
+                  <TouchableOpacity
+                    style={[
+                      styles.toolbarBtn,
+                      filter !== "all" && styles.toolbarBtnActive,
+                    ]}
+                    onPress={() => setTypeSheetOpen(true)}
+                    activeOpacity={0.7}
+                  >
+                    <Text
+                      style={[
+                        styles.toolbarBtnText,
+                        filter !== "all" && styles.toolbarBtnTextActive,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {filterLabel(filter)}
+                    </Text>
+                    <Ionicons
+                      name="chevron-down"
+                      size={12}
+                      color={
+                        filter !== "all" ? colors.onAccent : colors.textMuted
+                      }
+                    />
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[
+                      styles.toolbarBtn,
+                      period !== "month" && styles.toolbarBtnActive,
+                    ]}
+                    onPress={() => setDateSheetOpen(true)}
+                    activeOpacity={0.7}
+                  >
+                    <Text
+                      style={[
+                        styles.toolbarBtnText,
+                        period !== "month" && styles.toolbarBtnTextActive,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {periodShort(period, month)}
+                    </Text>
+                    <Ionicons
+                      name="chevron-down"
+                      size={12}
+                      color={
+                        period !== "month" ? colors.onAccent : colors.textMuted
+                      }
+                    />
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.toolbarIconBtn}
+                    onPress={() => setFiltersOpen(true)}
+                    hitSlop={6}
+                  >
+                    <Ionicons
+                      name="options-outline"
+                      size={18}
+                      color={colors.textSecondary}
+                    />
+                    {activeFilterCount > 0 && (
+                      <View style={styles.filtersBadge}>
+                        <Text style={styles.filtersBadgeText}>
+                          {activeFilterCount}
+                        </Text>
+                      </View>
+                    )}
+                  </TouchableOpacity>
+                </View>
+              )}
+
+              {(categoryFilter !== null || tagFilter !== null) && (
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
                   style={{ flexGrow: 0, flexShrink: 0 }}
                   contentContainerStyle={styles.activeFiltersRow}
                 >
-                  {accountFilter !== null && (
-                    <View style={styles.activeFilterChip}>
-                      <Text style={styles.activeFilterText}>
-                        {accounts.find((a) => a.id === accountFilter)?.name ??
-                          "Счёт"}
-                      </Text>
-                      <TouchableOpacity
-                        onPress={() => setAccountFilter(null)}
-                        hitSlop={6}
-                      >
-                        <Ionicons
-                          name="close"
-                          size={14}
-                          color={colors.textSecondary}
-                        />
-                      </TouchableOpacity>
-                    </View>
-                  )}
                   {categoryFilter !== null && (
                     <View style={styles.activeFilterChip}>
                       <Text style={styles.activeFilterText}>
@@ -895,53 +857,6 @@ export default function HistoryScreen() {
             </View>
             <ScrollView contentContainerStyle={styles.sheetContent}>
               {/* Счёт — показывается, только если счетов больше одного. */}
-              {accounts.length > 1 && (
-                <>
-                  <Text style={styles.sheetSectionLabel}>Счёт</Text>
-                  <View style={styles.sheetChips}>
-                    <TouchableOpacity
-                      style={[
-                        styles.sheetChip,
-                        accountFilter === null && styles.sheetChipActive,
-                      ]}
-                      onPress={() => setAccountFilter(null)}
-                      activeOpacity={0.7}
-                    >
-                      <Text
-                        style={[
-                          styles.sheetChipText,
-                          accountFilter === null && styles.sheetChipTextActive,
-                        ]}
-                      >
-                        Все счета
-                      </Text>
-                    </TouchableOpacity>
-                    {accounts.map((a) => {
-                      const active = accountFilter === a.id;
-                      return (
-                        <TouchableOpacity
-                          key={a.id}
-                          style={[
-                            styles.sheetChip,
-                            active && styles.sheetChipActive,
-                          ]}
-                          onPress={() => setAccountFilter(a.id)}
-                          activeOpacity={0.7}
-                        >
-                          <Text
-                            style={[
-                              styles.sheetChipText,
-                              active && styles.sheetChipTextActive,
-                            ]}
-                          >
-                            {a.name}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-                </>
-              )}
 
               {/* Категория — недоступна на вкладке «Переводы». */}
               {filter !== "transfer" && activeCategories.length > 0 && (
@@ -1047,6 +962,247 @@ export default function HistoryScreen() {
             <TouchableOpacity
               style={styles.sheetDone}
               onPress={() => setFiltersOpen(false)}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.sheetDoneText}>Готово</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Sheet «Счёт» */}
+      <Modal
+        visible={accountSheetOpen}
+        transparent
+        animationType="slide"
+        statusBarTranslucent
+        navigationBarTranslucent
+        onRequestClose={() => setAccountSheetOpen(false)}
+      >
+        <View style={styles.sheetOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setAccountSheetOpen(false)}
+          />
+          <View style={styles.sheet}>
+            <View style={styles.sheetHandle} />
+            <View style={styles.sheetHeader}>
+              <Text style={styles.sheetTitle}>Счёт</Text>
+              <TouchableOpacity
+                onPress={() => setAccountSheetOpen(false)}
+                hitSlop={8}
+              >
+                <Ionicons name="close" size={22} color={colors.textMuted} />
+              </TouchableOpacity>
+            </View>
+            <View style={styles.sheetContent}>
+              {accounts.length <= 1 ? (
+                <Text style={styles.empty}>Доступен только один счёт</Text>
+              ) : (
+                <View style={styles.sheetChips}>
+                  <TouchableOpacity
+                    style={[
+                      styles.sheetChip,
+                      accountFilter === null && styles.sheetChipActive,
+                    ]}
+                    onPress={() => {
+                      setAccountFilter(null);
+                      setAccountSheetOpen(false);
+                    }}
+                    activeOpacity={0.7}
+                  >
+                    <Text
+                      style={[
+                        styles.sheetChipText,
+                        accountFilter === null && styles.sheetChipTextActive,
+                      ]}
+                    >
+                      Все счёта
+                    </Text>
+                  </TouchableOpacity>
+                  {accounts.map((a) => (
+                    <TouchableOpacity
+                      key={a.id}
+                      style={[
+                        styles.sheetChip,
+                        accountFilter === a.id && styles.sheetChipActive,
+                      ]}
+                      onPress={() => {
+                        setAccountFilter(a.id);
+                        setAccountSheetOpen(false);
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      <Text
+                        style={[
+                          styles.sheetChipText,
+                          accountFilter === a.id && styles.sheetChipTextActive,
+                        ]}
+                      >
+                        {a.name}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              )}
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Sheet «Тип» */}
+      <Modal
+        visible={typeSheetOpen}
+        transparent
+        animationType="slide"
+        statusBarTranslucent
+        navigationBarTranslucent
+        onRequestClose={() => setTypeSheetOpen(false)}
+      >
+        <View style={styles.sheetOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setTypeSheetOpen(false)}
+          />
+          <View style={styles.sheet}>
+            <View style={styles.sheetHandle} />
+            <View style={styles.sheetHeader}>
+              <Text style={styles.sheetTitle}>Тип операции</Text>
+              <TouchableOpacity
+                onPress={() => setTypeSheetOpen(false)}
+                hitSlop={8}
+              >
+                <Ionicons name="close" size={22} color={colors.textMuted} />
+              </TouchableOpacity>
+            </View>
+            <View style={styles.sheetContent}>
+              <View style={styles.sheetChips}>
+                {(["all", "expense", "income", "transfer"] as TxFilter[]).map(
+                  (f) => (
+                    <TouchableOpacity
+                      key={f}
+                      style={[
+                        styles.sheetChip,
+                        filter === f && styles.sheetChipActive,
+                      ]}
+                      onPress={() => {
+                        handleSetTypeFilter(f);
+                        setTypeSheetOpen(false);
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      <Text
+                        style={[
+                          styles.sheetChipText,
+                          filter === f && styles.sheetChipTextActive,
+                        ]}
+                      >
+                        {filterLabel(f)}
+                      </Text>
+                    </TouchableOpacity>
+                  )
+                )}
+              </View>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Sheet «Дата» */}
+      <Modal
+        visible={dateSheetOpen}
+        transparent
+        animationType="slide"
+        statusBarTranslucent
+        navigationBarTranslucent
+        onRequestClose={() => setDateSheetOpen(false)}
+      >
+        <View style={styles.sheetOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setDateSheetOpen(false)}
+          />
+          <View style={styles.sheet}>
+            <View style={styles.sheetHandle} />
+            <View style={styles.sheetHeader}>
+              <Text style={styles.sheetTitle}>Период</Text>
+              <TouchableOpacity
+                onPress={() => setDateSheetOpen(false)}
+                hitSlop={8}
+              >
+                <Ionicons name="close" size={22} color={colors.textMuted} />
+              </TouchableOpacity>
+            </View>
+            <View style={styles.sheetContent}>
+              <View style={styles.sheetChips}>
+                {(["today", "week", "month"] as const).map((p) => (
+                  <TouchableOpacity
+                    key={p}
+                    style={[
+                      styles.sheetChip,
+                      period === p && styles.sheetChipActive,
+                    ]}
+                    onPress={() => setPeriod(p)}
+                    activeOpacity={0.7}
+                  >
+                    <Text
+                      style={[
+                        styles.sheetChipText,
+                        period === p && styles.sheetChipTextActive,
+                      ]}
+                    >
+                      {p === "today"
+                        ? "Сегодня"
+                        : p === "week"
+                          ? "7 дней"
+                          : "Месяц"}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              {period === "month" && (
+                <>
+                  <Text style={styles.sheetSectionLabel}>Месяц</Text>
+                  <View style={styles.monthRow}>
+                    <TouchableOpacity
+                      style={styles.monthBtn}
+                      onPress={() => changeMonth(-1)}
+                    >
+                      <Text style={styles.monthArrow}>‹</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.monthLabelWrap}
+                      onPress={goToToday}
+                      disabled={isCurrentMonth}
+                    >
+                      <Text
+                        style={[
+                          styles.monthLabel,
+                          !isCurrentMonth && styles.monthLabelLink,
+                        ]}
+                      >
+                        {formatMonthLabel(month)}
+                      </Text>
+                      {!isCurrentMonth && (
+                        <Text style={styles.monthHint}>
+                          вернуться к текущему
+                        </Text>
+                      )}
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.monthBtn}
+                      onPress={() => changeMonth(1)}
+                    >
+                      <Text style={styles.monthArrow}>›</Text>
+                    </TouchableOpacity>
+                  </View>
+                </>
+              )}
+            </View>
+            <TouchableOpacity
+              style={styles.sheetDone}
+              onPress={() => setDateSheetOpen(false)}
               activeOpacity={0.85}
             >
               <Text style={styles.sheetDoneText}>Готово</Text>
@@ -1489,5 +1645,67 @@ const makeStyles = (colors: ThemeColors) =>
       ...typeStyles.body,
       color: colors.onAccent,
       fontWeight: "700",
+    },
+    toolbar: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      paddingHorizontal: 16,
+      marginBottom: 8,
+    },
+    toolbarBtn: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 4,
+      height: 36,
+      paddingHorizontal: 6,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    toolbarBtnActive: {
+      backgroundColor: colors.iceDeep,
+      borderColor: colors.ice,
+    },
+    toolbarBtnText: {
+      ...typeStyles.caption,
+      fontSize: 12,
+      color: colors.textSecondary,
+      fontWeight: "600",
+      flexShrink: 1,
+    },
+    toolbarBtnTextActive: { color: colors.onAccent },
+    toolbarIconBtn: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    searchExpanded: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      marginHorizontal: 16,
+      marginBottom: 8,
+      paddingHorizontal: 12,
+      height: 36,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.ice,
+    },
+    searchExpandedInput: {
+      flex: 1,
+      ...typeStyles.body,
+      color: colors.textPrimary,
+      padding: 0,
+      height: 32,
     },
   });
