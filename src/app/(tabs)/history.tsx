@@ -13,7 +13,7 @@
  *   - одновременное раскрытие только одного свайп-элемента списка.
  */
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Modal,
   Pressable,
@@ -146,6 +146,10 @@ export default function HistoryScreen() {
   const router = useRouter();
   const toast = useToast();
 
+  const firstLoad = useRef(true);
+  const flashRef = useRef<any>(null);
+  const scrollY = useRef(0);
+
   // --- Состояние вкладок и фильтров ---
   const [tab, setTab] = useState<HistoryTab>("operations");
   const [filter, setFilter] = useState<TxFilter>("all");
@@ -182,7 +186,7 @@ export default function HistoryScreen() {
    * управляет индикатором, а данные остаются предыдущими.
    */
   const load = useCallback(async () => {
-    setLoading(true);
+    if (firstLoad.current) setLoading(true);
     try {
       let t: TransactionWithCategory[];
       let tr: TransferWithAccounts[];
@@ -203,6 +207,7 @@ export default function HistoryScreen() {
       setTransfers(tr);
     } finally {
       setLoading(false);
+      firstLoad.current = false;
     }
   }, [month, accountFilter, period]);
 
@@ -212,8 +217,20 @@ export default function HistoryScreen() {
       load();
       getAccounts().then(setAccounts);
       setSelectedIds(new Set());
+      // После возврата с edit/transfer восстановить позицию скролла.
+      const off = scrollY.current;
+      if (off > 0) {
+        setTimeout(() => {
+          flashRef.current?.scrollToOffset({ offset: off, animated: false });
+        }, 60);
+      }
     }, [load])
   );
+
+  useEffect(() => {
+    scrollY.current = 0;
+    flashRef.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [filter, period, month, accountFilter, categoryFilter, tagFilter, query]);
 
   // Категории, доступные для фильтра, — собираются из загруженных операций.
   const activeCategories = useMemo(() => {
@@ -777,10 +794,15 @@ export default function HistoryScreen() {
           </View>
         ) : (
           <FlashList
+            ref={flashRef}
             data={flatItems}
             keyExtractor={renderKey}
             getItemType={renderItemType}
             extraData={selectedIds}
+            onScroll={(e) => {
+              scrollY.current = e.nativeEvent.contentOffset.y;
+            }}
+            scrollEventThrottle={16}
             renderItem={({ item }) => {
               // Заголовок-разделитель с датой.
               if (item.kind === "section") {
