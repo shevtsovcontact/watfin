@@ -222,6 +222,10 @@ function RootLayoutInner() {
                 options={{ headerShown: false }}
               />
               <Stack.Screen
+                name="settings/rates"
+                options={{ headerShown: false }}
+              />
+              <Stack.Screen
                 name="settings/tags"
                 options={{ headerShown: false }}
               />

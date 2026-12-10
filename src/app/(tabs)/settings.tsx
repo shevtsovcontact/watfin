@@ -31,7 +31,7 @@ import * as Sharing from "expo-sharing";
 import * as DocumentPicker from "expo-document-picker";
 
 import { CURRENCIES } from "../../utils/currencies";
-import { getRates, refreshRates, type RatesInfo } from "../../db/rates";
+import { getRates, type RatesInfo } from "../../db/rates";
 import { getSetting, setSetting, getBudgetStartDay } from "../../db/settings";
 import {
   radius,
@@ -101,7 +101,6 @@ export default function SettingsScreen() {
 
   // --- Курсы валют ---
   const [rates, setRates] = useState<RatesInfo>(null);
-  const [refreshingRates, setRefreshingRates] = useState(false);
 
   // Загрузка статистики, курсов и даты последнего бэкапа при каждом фокусе.
   useFocusEffect(
@@ -120,28 +119,6 @@ export default function SettingsScreen() {
         .catch(() => {});
     }, [])
   );
-
-  /** Ручное обновление курсов конвертации валют. */
-  const handleRefreshRates = async () => {
-    setRefreshingRates(true);
-    try {
-      const r = await refreshRates();
-      if (r) {
-        setRates(r);
-        toast.show(`Курсы обновлены: ${r.date}`, "success");
-      } else {
-        toast.show(
-          humanError(
-            new Error("offline"),
-            "Не удалось получить курсы. Проверь сеть"
-          ),
-          "error"
-        );
-      }
-    } finally {
-      setRefreshingRates(false);
-    }
-  };
 
   /** Подпись «когда был последний бэкап» — с русскими склонениями. */
   const lastBackupLabel = useMemo(() => {
@@ -464,12 +441,11 @@ export default function SettingsScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* Ручное обновление курсов конвертации. */}
+      {/* Курсы валют — отдельный экран с просмотром и кнопкой обновления. */}
       <View style={styles.card}>
         <TouchableOpacity
           style={styles.row}
-          onPress={handleRefreshRates}
-          disabled={refreshingRates}
+          onPress={() => router.push("/settings/rates")}
           activeOpacity={0.6}
         >
           <Ionicons
@@ -477,17 +453,11 @@ export default function SettingsScreen() {
             size={20}
             color={colors.textSecondary}
           />
-          <Text style={styles.rowLabel}>
-            {refreshingRates ? "Обновляю…" : "Обновить курсы"}
-          </Text>
+          <Text style={styles.rowLabel}>Курсы валют</Text>
           <Text style={styles.rowValue} numberOfLines={1}>
             {rates ? `от ${rates.date}` : "не загружались"}
           </Text>
-          <Ionicons
-            name="refresh-outline"
-            size={18}
-            color={refreshingRates ? colors.textMuted : colors.gold}
-          />
+          <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
         </TouchableOpacity>
       </View>
 
