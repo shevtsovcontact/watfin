@@ -14,21 +14,17 @@
  */
 
 import { useCallback, useMemo, useRef, useState } from "react";
-import type { ComponentRef } from "react";
 import {
   FlatList,
-  NativeScrollEvent,
-  NativeSyntheticEvent,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
-  useWindowDimensions,
   View,
   Modal,
   Pressable,
   TextInput,
 } from "react-native";
+import PagerView from "react-native-pager-view";
 import { useFocusEffect, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 
@@ -53,9 +49,6 @@ import { getBalanceSummary, getMonthTotalsConverted } from "../../db/balance";
 import { symbolFor } from "../../utils/currencies";
 import { getActiveGoal, type Goal } from "../../db/goals";
 import { adjustGoal } from "../../db/goals";
-
-/** Тип ссылки на горизонтальный пейджер страниц. */
-type ScrollViewInstance = ComponentRef<typeof ScrollView>;
 
 /**
  * Страница пейджера: один счёт или сводная «Все счета».
@@ -151,8 +144,7 @@ export default function HomeScreen() {
   // Стили пересобираются только при смене темы.
   const styles = useMemo(() => makeStyles(colors), [colors]);
   // Ширина экрана = ширина страницы пейджера.
-  const { width: SCREEN_W } = useWindowDimensions();
-  const scrollRef = useRef<ScrollViewInstance>(null);
+  const pagerRef = useRef<any>(null);
 
   const [pages, setPages] = useState<Page[]>([]);
   const [loading, setLoading] = useState(true);
@@ -257,16 +249,10 @@ export default function HomeScreen() {
   // Защита на случай рассинхронизации индекса и числа страниц.
   const safeIndex = Math.min(pageIndex, Math.max(0, pages.length - 1));
 
-  /** Определение текущей страницы по моменту окончания прокрутки. */
-  const onMomentum = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const idx = Math.round(e.nativeEvent.contentOffset.x / SCREEN_W);
-    if (idx !== pageIndex) setPageIndex(idx);
-  };
-
   /** Переход на страницу по тапу на точку-индикатор. */
   const goTo = (idx: number) => {
     setPageIndex(idx);
-    scrollRef.current?.scrollTo({ x: idx * SCREEN_W, animated: true });
+    pagerRef.current?.setPage(idx);
   };
 
   if (error) {
@@ -374,20 +360,19 @@ export default function HomeScreen() {
 
       {/* Горизонтальный пейджер страниц. Ключ по числу страниц
           пересоздаёт скролл после добавления/удаления счёта. */}
-      <ScrollView
-        ref={scrollRef}
+      <PagerView
+        ref={pagerRef}
         key={pages.length}
-        contentOffset={{ x: safeIndex * SCREEN_W, y: 0 }}
-        horizontal
-        pagingEnabled
-        showsHorizontalScrollIndicator={false}
-        onMomentumScrollEnd={onMomentum}
-        scrollEnabled={showPager}
         style={{ flex: 1 }}
-        contentContainerStyle={{ flexGrow: 1 }}
+        initialPage={safeIndex}
+        onPageSelected={(e) => {
+          const idx = e.nativeEvent.position;
+          if (idx !== pageIndex) setPageIndex(idx);
+        }}
+        scrollEnabled={showPager}
       >
         {pages.map((page) => (
-          <View key={page.key} style={[styles.page, { width: SCREEN_W }]}>
+          <View key={page.key} style={styles.page}>
             <FlatList
               data={flatRecent(page.recent)}
               keyExtractor={(item) =>
@@ -726,7 +711,7 @@ export default function HomeScreen() {
             />
           </View>
         ))}
-      </ScrollView>
+      </PagerView>
 
       {/* Быстрые шаблоны и шторка быстрого добавления
           работают с счётом текущей страницы пейджера. */}
