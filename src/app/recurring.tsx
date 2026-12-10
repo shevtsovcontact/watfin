@@ -445,6 +445,11 @@ export default function RecurringScreen() {
                 categories={categories}
                 value={categoryId}
                 onChange={setCategoryId}
+                categoryType={txType}
+                onCategoryCreated={async (id) => {
+                  setCategories(await getCategories(txType));
+                  setCategoryId(id);
+                }}
               />
 
               <Text style={styles.label}>Повтор</Text>

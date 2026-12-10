@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Pressable,
   ScrollView,
@@ -145,6 +145,15 @@ export default function TransactionForm({
   const isAmountValid = !Number.isNaN(parsedAmount) && parsedAmount > 0;
   const canSave = isAmountValid && categoryId !== null && !saving;
   const amountColor = txType === "income" ? colors.income : colors.expense;
+
+  const handleCategoryCreated = useCallback(
+    async (newId: number) => {
+      const rows = await getCategories(txType);
+      setCategories(rows);
+      setCategoryId(newId);
+    },
+    [txType]
+  );
 
   const handleSave = async () => {
     if (!canSave || categoryId === null) return;
@@ -323,6 +332,8 @@ export default function TransactionForm({
           categories={categories}
           value={categoryId}
           onChange={setCategoryId}
+          onCategoryCreated={handleCategoryCreated}
+          categoryType={txType}
         />
 
         {categories.length === 0 && (
