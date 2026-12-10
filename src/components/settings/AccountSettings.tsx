@@ -91,7 +91,7 @@ export default function AccountSettings() {
       icon: "wallet",
       color: ACCOUNT_COLORS[1],
       initialBalance: "0",
-      currency: currencyCode, // дефолт = валюта отображения
+      currency: currencyCode,
       currencyLocked: false,
     });
   };
@@ -295,7 +295,7 @@ export default function AccountSettings() {
       <Modal
         visible={editor !== null}
         transparent
-        animationType="fade"
+        animationType="slide"
         statusBarTranslucent
         navigationBarTranslucent
         onRequestClose={() => setEditor(null)}
@@ -306,115 +306,131 @@ export default function AccountSettings() {
             onPress={() => setEditor(null)}
           />
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>
-              {editor?.id === null ? "Новый счёт" : "Изменить счёт"}
-            </Text>
-
-            <Text style={styles.label}>Название</Text>
-            <TextInput
-              style={styles.input}
-              value={editor?.name ?? ""}
-              onChangeText={(t) =>
-                setEditor((prev) => (prev ? { ...prev, name: t } : prev))
-              }
-              placeholder="Например: Карта"
-              placeholderTextColor={colors.textMuted}
-              autoFocus
-              maxLength={30}
-            />
-
-            <Text style={styles.label}>Текущий баланс</Text>
-            <TextInput
-              style={styles.input}
-              value={editor?.initialBalance ?? ""}
-              onChangeText={(t) =>
-                setEditor((prev) =>
-                  prev
-                    ? { ...prev, initialBalance: t.replace(/[^\d.,\-]/g, "") }
-                    : prev
-                )
-              }
-              placeholder="0"
-              placeholderTextColor={colors.textMuted}
-              keyboardType="decimal-pad"
-            />
-            <Text style={styles.hint}>
-              Реальный остаток на счёте. Приложение пересчитает начальный
-              остаток так, чтобы баланс совпал.
-            </Text>
-
-            <Text style={styles.label}>Иконка</Text>
-            <View style={styles.iconGrid}>
-              {ACCOUNT_ICONS.map((icon) => (
-                <TouchableOpacity
-                  key={icon}
-                  style={[
-                    styles.iconOption,
-                    editor?.icon === icon && styles.iconOptionActive,
-                  ]}
-                  onPress={() =>
-                    setEditor((prev) => (prev ? { ...prev, icon } : prev))
-                  }
-                >
-                  <Ionicons
-                    name={icon}
-                    size={20}
-                    color={
-                      editor?.icon === icon
-                        ? colors.onAccent
-                        : colors.textSecondary
-                    }
-                  />
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            <Text style={styles.label}>Цвет</Text>
-            <View style={styles.palette}>
-              {ACCOUNT_COLORS.map((c) => (
-                <TouchableOpacity
-                  key={c}
-                  style={[
-                    styles.colorSwatch,
-                    { backgroundColor: c },
-                    editor?.color === c && styles.colorSwatchActive,
-                  ]}
-                  onPress={() =>
-                    setEditor((prev) => (prev ? { ...prev, color: c } : prev))
-                  }
-                />
-              ))}
-            </View>
-
-            <Text style={styles.label}>Валюта</Text>
-            {editor?.currencyLocked ? (
-              <Text style={styles.hint}>
-                Валюта «{editor.currency}» зафиксирована — на счёте уже есть
-                операции. Смена валюты сделает суммы некорректными.
+            <View style={styles.handle} />
+            <View style={styles.cardHeader}>
+              <Text style={styles.cardTitle}>
+                {editor?.id === null ? "Новый счёт" : "Изменить счёт"}
               </Text>
-            ) : (
-              <View style={styles.currencyGrid}>
-                {CURRENCIES.map((c) => (
+              <TouchableOpacity onPress={() => setEditor(null)} hitSlop={8}>
+                <Ionicons name="close" size={22} color={colors.textMuted} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.cardBody}
+            >
+              <Text style={styles.label}>Название</Text>
+              <TextInput
+                style={styles.input}
+                value={editor?.name ?? ""}
+                onChangeText={(t) =>
+                  setEditor((prev) => (prev ? { ...prev, name: t } : prev))
+                }
+                placeholder="Например: Карта"
+                placeholderTextColor={colors.textMuted}
+                autoFocus
+                maxLength={30}
+              />
+
+              <Text style={styles.label}>Текущий баланс</Text>
+              <TextInput
+                style={styles.input}
+                value={editor?.initialBalance ?? ""}
+                onChangeText={(t) =>
+                  setEditor((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          initialBalance: t.replace(/[^\d.,\-]/g, ""),
+                        }
+                      : prev
+                  )
+                }
+                placeholder="0"
+                placeholderTextColor={colors.textMuted}
+                keyboardType="decimal-pad"
+              />
+              <Text style={styles.hintInline}>
+                Реальный остаток на счёте. Приложение пересчитает начальный
+                остаток так, чтобы баланс совпал.
+              </Text>
+
+              <Text style={styles.label}>Иконка</Text>
+              <View style={styles.iconGrid}>
+                {ACCOUNT_ICONS.map((icon) => (
                   <TouchableOpacity
-                    key={c.code}
+                    key={icon}
                     style={[
-                      styles.currencyChip,
-                      editor?.currency === c.code && styles.currencyChipActive,
+                      styles.iconOption,
+                      editor?.icon === icon && styles.iconOptionActive,
                     ]}
                     onPress={() =>
-                      setEditor((prev) =>
-                        prev ? { ...prev, currency: c.code } : prev
-                      )
+                      setEditor((prev) => (prev ? { ...prev, icon } : prev))
                     }
                   >
-                    <Text style={styles.currencySymbol}>{c.symbol}</Text>
-                    <Text style={styles.currencyCode}>{c.code}</Text>
+                    <Ionicons
+                      name={icon}
+                      size={20}
+                      color={
+                        editor?.icon === icon
+                          ? colors.onAccent
+                          : colors.textSecondary
+                      }
+                    />
                   </TouchableOpacity>
                 ))}
               </View>
-            )}
 
-            <View style={styles.modalActions}>
+              <Text style={styles.label}>Цвет</Text>
+              <View style={styles.palette}>
+                {ACCOUNT_COLORS.map((c) => (
+                  <TouchableOpacity
+                    key={c}
+                    style={[
+                      styles.colorSwatch,
+                      { backgroundColor: c },
+                      editor?.color === c && styles.colorSwatchActive,
+                    ]}
+                    onPress={() =>
+                      setEditor((prev) => (prev ? { ...prev, color: c } : prev))
+                    }
+                  />
+                ))}
+              </View>
+
+              <Text style={styles.label}>Валюта</Text>
+              {editor?.currencyLocked ? (
+                <Text style={styles.hint}>
+                  Валюта «{editor.currency}» зафиксирована — на счёте уже есть
+                  операции. Смена валюты сделает суммы некорректными.
+                </Text>
+              ) : (
+                <View style={styles.currencyGrid}>
+                  {CURRENCIES.map((c) => (
+                    <TouchableOpacity
+                      key={c.code}
+                      style={[
+                        styles.currencyChip,
+                        editor?.currency === c.code &&
+                          styles.currencyChipActive,
+                      ]}
+                      onPress={() =>
+                        setEditor((prev) =>
+                          prev ? { ...prev, currency: c.code } : prev
+                        )
+                      }
+                    >
+                      <Text style={styles.currencySymbol}>{c.symbol}</Text>
+                      <Text style={styles.currencyCode}>{c.code}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              )}
+            </ScrollView>
+
+            <View style={styles.cardFooter}>
               <TouchableOpacity
                 style={styles.cancelBtn}
                 onPress={() => setEditor(null)}
@@ -515,27 +531,57 @@ const makeStyles = (colors: ThemeColors) =>
       marginTop: 8,
       lineHeight: 18,
     },
+    hintInline: {
+      ...typeStyles.caption,
+      color: colors.textMuted,
+      marginTop: 6,
+      lineHeight: 16,
+    },
 
+    /* --- Bottom sheet --- */
     overlay: {
       flex: 1,
-      justifyContent: "center",
-      alignItems: "center",
+      justifyContent: "flex-end",
       backgroundColor: "rgba(0,0,0,0.5)",
-      padding: 24,
     },
     card: {
-      width: "100%",
-      maxWidth: 340,
       backgroundColor: colors.surface,
-      borderRadius: radius.l,
-      padding: 16,
+      borderTopLeftRadius: radius.l,
+      borderTopRightRadius: radius.l,
+      maxHeight: "92%",
+      paddingBottom: 20,
+    },
+    handle: {
+      width: 36,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: colors.border,
+      alignSelf: "center",
+      marginTop: 8,
+    },
+    cardHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: 16,
+      paddingVertical: 12,
     },
     cardTitle: {
       ...typeStyles.h2,
       color: colors.textPrimary,
-      textAlign: "center",
-      marginBottom: 8,
+      flex: 1,
     },
+    cardBody: {
+      paddingHorizontal: 16,
+      paddingBottom: 8,
+    },
+    cardFooter: {
+      flexDirection: "row",
+      gap: 8,
+      paddingHorizontal: 16,
+      paddingTop: 8,
+    },
+
     label: {
       ...typeStyles.caption,
       color: colors.textSecondary,
@@ -584,21 +630,20 @@ const makeStyles = (colors: ThemeColors) =>
     colorSwatchActive: {
       borderColor: colors.textPrimary,
     },
-    modalActions: { flexDirection: "row", gap: 8, marginTop: 20 },
     cancelBtn: {
       flex: 1,
-      paddingVertical: 12,
+      paddingVertical: 14,
       alignItems: "center",
-      borderRadius: radius.m,
+      borderRadius: radius.pill,
       borderWidth: 1,
       borderColor: colors.textMuted,
     },
     cancelText: { ...typeStyles.body, color: colors.textMuted },
     saveBtn: {
       flex: 1,
-      paddingVertical: 12,
+      paddingVertical: 14,
       alignItems: "center",
-      borderRadius: radius.m,
+      borderRadius: radius.pill,
       backgroundColor: colors.goldBright,
     },
     saveText: { ...typeStyles.body, color: colors.onAccent, fontWeight: "700" },
